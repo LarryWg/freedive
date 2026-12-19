@@ -126,6 +126,32 @@ class ReplyParserTest {
         assertEquals("é", checkedObject("""{"a":"\u00e9"}""").getString("a"))
     }
 
+    @Test fun truncatedEscapesFailAsInvalidInputNotOutOfBounds() {
+        for (bad in listOf("{\"a\":\"\\", """{"a":"\u12""", """{"a":"\u""")) {
+            val error = runCatching { checkedObject(bad) }.exceptionOrNull()
+            assertTrue(bad, error is IllegalArgumentException)
+        }
+    }
+
+    @Test fun integralFloatTokenCountsAreAccepted() {
+        val valid = envelope(open)
+        val floated = decode(valid.replace("\"prompt_tokens\":123", "\"prompt_tokens\":123.0"))
+        assertNull(floated.error)
+        assertEquals(PlannerUsage(123, 17), floated.usage)
+        assertEquals(PlannerError.INVALID_REPLY, decode(valid.replace("123", "123.5")).error)
+    }
+
+    @Test fun usageCountsAcceptLongAndStringEncodings() {
+        val usage = JSONObject().put("prompt_tokens", 123L).put("completion_tokens", "17")
+        assertEquals(PlannerUsage(123, 17), usage.usageCounts("prompt_tokens", "completion_tokens"))
+        val floats = JSONObject().put("prompt_tokens", 123.0).put("completion_tokens", 17)
+        assertEquals(PlannerUsage(123, 17), floats.usageCounts("prompt_tokens", "completion_tokens"))
+        assertTrue(runCatching {
+            JSONObject().put("prompt_tokens", -1L).put("completion_tokens", 17)
+                .usageCounts("prompt_tokens", "completion_tokens")
+        }.isFailure)
+    }
+
     @Test fun duplicateKeysAreRefusedAtEveryLevel() {
         assertRefused(listOf(
             """{"tap":1,"tap":1}""", """{"tap":1,"tap":2}""", """{"answer":"OK","answer":"later"}""",
