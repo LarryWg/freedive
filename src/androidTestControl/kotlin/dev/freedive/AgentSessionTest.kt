@@ -51,7 +51,8 @@ class AgentSessionTest {
     private fun shows(selector: BySelector, timeout: Long = 6_000) =
         assertTrue("Missing $selector. ${status()}", device.wait(Until.hasObject(selector), timeout))
     private fun ready(label: Int) = checkNotNull(device.wait(
-        Until.findObject(view(if (label == R.string.agent_allow) "screen_approve" else "agent_action").text(context.getString(label)).enabled(true)), 6_000
+        Until.findObject(view(if (label in setOf(R.string.agent_allow, R.string.agent_screen_allow)) "screen_approve" else "agent_action")
+            .text(context.getString(label)).enabled(true)), 6_000
     ))
 
     @Before fun connect() {
@@ -92,7 +93,7 @@ class AgentSessionTest {
         config.waitForIdleTimeout = delay
     }
 
-    private fun request(goal: String, start: Boolean = true): Socket {
+    private fun request(goal: String, start: Boolean = true, shared: Boolean = false): Socket {
         if (start) main { check(service.startGoal(goal)) }
         // A cold launch and its screen check can outlast the first model turn.
         server.soTimeout = if (start) 8_000 else 18_000
@@ -102,10 +103,10 @@ class AgentSessionTest {
             val status = device.findObject(view("screen_progress"))?.text
             throw AssertionError("No request for $goal. Pip status $status", timeout)
         }
-        return socket.apply { readGoal(goal) }
+        return socket.apply { readGoal(goal, shared) }
     }
 
-    private fun Socket.readGoal(goal: String) {
+    private fun Socket.readGoal(goal: String, shared: Boolean = false) {
         soTimeout = 5_000
         val input = getInputStream().bufferedReader(Charsets.ISO_8859_1)
         val headers = generateSequence { input.readLine() }.takeWhile { it.isNotEmpty() }.toList()
@@ -114,7 +115,7 @@ class AgentSessionTest {
         val sent = JSONObject(json.getJSONArray("messages").getJSONObject(1).getString("content"))
         lastRequest = sent
         assertEquals(goal, sent.getString("goal"))
-        if (!context.agentScreenAccess) assertFalse(sent.has("screen"))
+        if (!context.agentScreenAccess && !shared) assertFalse(sent.has("screen"))
         if (!context.agentScreenAccess) assertFalse(sent.has("namedApps"))
     }
 
@@ -124,7 +125,7 @@ class AgentSessionTest {
     }
 
     // Launcher suggestions may arrive while the model is replying.
-    private fun answerCard(goal: String, reply: String) {
+    private fun answerCard(goal: String, reply: String, shared: Boolean = false) {
         val app = lastRequest.getString("app")
         val until = SystemClock.uptimeMillis() + 6_000
         server.soTimeout = 160
@@ -135,7 +136,7 @@ class AgentSessionTest {
                 continue
             }
             next.use {
-                it.readGoal(goal)
+                it.readGoal(goal, shared)
                 assertEquals(app, lastRequest.getString("app"))
                 assertTrue(lastRequest.getString("lastResult").startsWith("The screen changed"))
                 it.reply(reply)
@@ -465,10 +466,21 @@ class AgentSessionTest {
         }
     }
 
-    @Test fun anInspectionCannotGrantItselfScreenAccess() {
+    private fun assertNoRequest() {
+        server.soTimeout = 1_500
+        val late = runCatching { server.accept().close() }.exceptionOrNull()
+        assertTrue("Unexpected request", late is SocketTimeoutException)
+    }
+
+    @Test fun anInspectionAsksBeforeSharingAndNotNowSendsNothing() {
         val home = device.currentPackageName
         request("the button at the top").use { it.reply("""{"inspect":true}""") }
+        ready(R.string.agent_screen_allow)
+        assertEquals(context.getString(R.string.agent_screen_ask), visible("screen_progress").text)
+        assertWatching(false)
+        visible("agent_decline").click()
         shows(By.text(context.getString(R.string.agent_needs_screen)))
+        assertNoRequest()
         assertWatching(false)
         assertEquals(home, device.currentPackageName)
     }
@@ -501,6 +513,32 @@ class AgentSessionTest {
         } finally {
             device.pressHome()
         }
+    }
+
+    @Test fun screenTextSharedForOneTaskEndsWithTheRun() {
+        val goal = "What is the button at the top?"
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        ready(R.string.agent_screen_allow).click()
+        val reply = """{"answer":"That opens search."}"""
+        request(goal, start = false, shared = true).use {
+            assertTrue(lastRequest.has("screen"))
+            assertWatching(true)
+            assertEquals(context.getString(R.string.agent_screen_once, "test"), visible("agent_state").text)
+            it.reply(reply)
+        }
+        answerCard(goal, reply, shared = true)
+        assertWatching(false)
+        visible("pip_answer_close").click()
+        visible("control_handle")
+        request(goal).use {
+            assertFalse(lastRequest.has("screen"))
+            it.reply("""{"inspect":true}""")
+        }
+        ready(R.string.agent_screen_allow)
+        assertWatching(false)
+        visible("screen_cancel").click()
+        visible("control_handle")
+        assertNoRequest()
     }
 
     @Test fun listingInstalledAppsRequiresOneApprovalAndCannotActOnItsOwn() {
@@ -807,10 +845,13 @@ class AgentSessionTest {
         assertWatching(false)
     }
 
-    @Test fun goalOnlySessionDoesNotAcceptScreenActions() {
+    @Test fun goalOnlySessionAsksBeforeScreenActions() {
         request("Find my camera").use { it.reply("""{"tap":1}""") }
-        shows(By.text(context.getString(R.string.agent_needs_screen)))
+        ready(R.string.agent_screen_allow)
+        visible("screen_cancel").click()
+        visible("control_handle")
         assertFalse(device.hasObject(view("screen_approve")))
+        assertNoRequest()
     }
 
     private fun Socket.sendInk(last: Boolean) {

@@ -27,6 +27,8 @@ These requests show the kind of goal you can give a model. Results depend on the
 
 Pip sends your request to [your selected model](custom-models.md). The model can reply, ask for clarification, propose a drawing or draft, open an app, search, or request the screen. With **Agent mode** on, Pip can share visible labels, available controls, app names and recent progress when needed. Screen content is data. Only your request gives instructions.
 
+With Agent mode off, a task that needs the screen pauses with **Pip needs to see this screen to continue**. **Allow for this task** shares screen text until the task ends. Screenshots and Live mode stay off, and the next task starts without it. **Not now** stops the task.
+
 **[Plan while listening](custom-models.md#plan-while-listening)** lets ChatGPT prepare a reply or a phone action from one stable partial transcript. The prediction includes just your words. A correction discards the earlier prediction.
 
 **[Live mode](custom-models.md#live-mode)** connects when you open the panel. While you speak, it can share changing screen content and partial transcripts. It can also follow the screen during a task.

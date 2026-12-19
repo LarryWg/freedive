@@ -61,15 +61,11 @@ internal class AgentStrip(
         typeface = ui.strong
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
-    private val action = line(14, Color.WHITE).apply {
-        gravity = Gravity.CENTER
-        typeface = ui.strong
-        maxLines = 2
-        filterTouchesWhenObscured = true
-        minWidth = ui.dp(52)
-        maxWidth = params.width / 3
-        minHeight = ui.dp(48)
-        setPadding(ui.dp(10), 0, ui.dp(10), 0)
+    private val action = button()
+    private val decline = button().apply {
+        id = R.id.agent_decline
+        visibility = View.GONE
+        background = ui.ripple(0xFF3E3C56.toInt(), 24)
     }
     var onBoundsChange: ((Rect) -> Unit)? = null
 
@@ -84,9 +80,27 @@ internal class AgentStrip(
             addView(title)
         }
         root.addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        root.addView(action, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+        val buttons = ui.column().apply {
+            addView(action, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END })
+            addView(decline, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                gravity = Gravity.END
+                topMargin = ui.dp(6)
+            })
+        }
+        root.addView(buttons, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             gravity = Gravity.CENTER_VERTICAL
         })
+    }
+
+    private fun button() = line(14, Color.WHITE).apply {
+        gravity = Gravity.CENTER
+        typeface = ui.strong
+        maxLines = 2
+        filterTouchesWhenObscured = true
+        minWidth = ui.dp(52)
+        maxWidth = params.width / 3
+        minHeight = ui.dp(48)
+        setPadding(ui.dp(10), 0, ui.dp(10), 0)
     }
 
     private fun line(size: Int, color: Int) = TextView(service).apply {
@@ -131,7 +145,8 @@ internal class AgentStrip(
 
     fun update(
         mood: PipMood, heading: String, text: String, button: Int = 0, approve: Boolean = false,
-        finished: Boolean = false, keepStop: Boolean = false, truncated: (() -> Unit)? = null, clicked: (() -> Unit)? = null
+        finished: Boolean = false, keepStop: Boolean = false, truncated: (() -> Unit)? = null,
+        refuse: Int = 0, refused: (() -> Unit)? = null, clicked: (() -> Unit)? = null
     ) {
         pip.mood = mood
         pip.stopping = !finished || keepStop
@@ -152,7 +167,17 @@ internal class AgentStrip(
         action.setOnClickListener {
             if (!action.isEnabled || approve && !title.fullyReadable()) return@setOnClickListener
             action.isEnabled = false
+            decline.isEnabled = false
             clicked?.invoke()
+        }
+        decline.visibility = if (refuse == 0) View.GONE else View.VISIBLE
+        decline.isEnabled = refused != null
+        if (refuse != 0) decline.setText(refuse)
+        decline.setOnClickListener {
+            if (!decline.isEnabled) return@setOnClickListener
+            decline.isEnabled = false
+            action.isEnabled = false
+            refused?.invoke()
         }
     }
 

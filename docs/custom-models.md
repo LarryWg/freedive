@@ -98,6 +98,7 @@ Other connections and unrecognized model IDs use provider defaults. Models can i
 
 - For [email drafts](control-commands.md#draft-an-email), the drafting request contains only your goal and drafting instructions. See [Plan while listening](#plan-while-listening) and [Live mode](#live-mode) for what may already have been shared while listening. The model cannot choose a recipient or send the email. Copying or opening the draft in a mail app takes a separate tap.
 - With **Agent mode** off, Pip can answer a general question, draw, search publicly or open a destination using your goal alone. The receiving app still gets its own search or launch request.
+- If the model then asks for the screen, Pip pauses and asks before sending anything. The prompt never shows the model's text. **Allow for this task** sends a fresh screen observation as text and the model decides again. The approval lasts until the task ends and is never saved. Changing the model or Agent mode ends the task. Screenshots, Live mode, calls and email drafts never use it. The prompt expires like other approvals.
 - Pip normally sends your words first. The model can respond directly, propose an action or ask to inspect the screen. **Live mode** can include the current screen with the first decision and stream updates while you speak or Pip works.
 - A follow-up from an answer card includes only the previous exchange as conversation context. It cannot grant permission for another action. Closing the card, changing models or leaving the app clears this context. Private draft requests exclude it.
 - With **Agent mode** on, a screen request can include visible labels and their action types, the current app name, apps mentioned in the goal and recent results. Filled editor values are omitted from the text list. Visible text elsewhere can still contain private information.
@@ -115,7 +116,7 @@ For Chat Completions, Pip allows 512 output tokens for a one-time plan, 1,024 fo
 
 Each agent turn returns one [action object](../src/control/kotlin/dev/freedive/AgentAction.kt). For example, `{"answer":"This setting silences notifications.","anchor":3}` asks Pip to show an answer near row 3. The optional anchor must identify a visible row on the current screen. Android chooses the card position locally.
 
-When the model needs phone context, it can return `{"inspect":true}` on a message-only turn. This requires Agent mode. Pip checks the foreground window and sends a fresh observation in a separate request. A reply cannot authorize a tap or mark a task complete.
+When the model needs phone context, it can return `{"inspect":true}` on a message-only turn. Without Agent mode, Pip asks before sharing. Pip checks the foreground window and sends a fresh observation in a separate request. A reply cannot authorize a tap or mark a task complete.
 
 For actions in another app, Android rechecks the target and observes the outcome before the next request. A model can return `{"select":4}` to tap a final tab. If the request ends at that tab, Android can finish locally after verifying that the same control became selected. A request to do something on that tab still needs evidence of the action.
 

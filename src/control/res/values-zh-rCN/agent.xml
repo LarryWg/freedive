@@ -19,7 +19,11 @@
     <string name="agent_retry">正在尝试其他方式…</string>
     <string name="agent_declined">Pip 无法处理这个请求。</string>
     <string name="agent_manual">请在应用中亲自完成此步骤。</string>
-    <string name="agent_needs_screen">此操作需要屏幕访问权限，请前往设置开启。</string>
+    <string name="agent_needs_screen">此操作需要屏幕访问权限，请在设置中开启智能体模式。</string>
+    <string name="agent_screen_ask">Pip 需要查看此屏幕才能继续。仅在本次任务中分享屏幕文字？</string>
+    <string name="agent_screen_allow">本次任务允许</string>
+    <string name="agent_screen_not_now">暂不</string>
+    <string name="agent_screen_once">%1$s，本次任务分享屏幕文字</string>
     <string name="agent_wait">等待应用响应…</string>
     <string name="agent_unverified">Pip 无法验证结果，请查看应用。</string>
     <string name="agent_evidence">屏幕显示 · %1$s</string>
