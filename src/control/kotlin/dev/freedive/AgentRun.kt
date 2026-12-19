@@ -4,8 +4,11 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock.elapsedRealtime
+import android.util.Log
 import android.view.MotionEvent
 import android.view.WindowManager
+import dev.freedive.AgentTiming.Mark
+import java.util.concurrent.atomic.AtomicLong
 
 private const val MAX_RUN_MS = 240_000L
 private const val SETTLE_MS = 4_500L
@@ -37,6 +40,7 @@ internal class AgentRun(
         onBoundsChange = ink::onBoundsChange
     }
     private val began = elapsedRealtime()
+    private val timing = if (BuildConfig.DEBUG) AgentTiming(::elapsedRealtime) else null
     private val draft = wantsEmailDraft(goal)
     private val consent = service.agentScreenAccess
     private val sharing = consent && !draft
@@ -202,6 +206,7 @@ internal class AgentRun(
 
     fun screenChanged(windowId: Int, window: Boolean, edited: Boolean = false) {
         if (!active || phase == Phase.PAUSED) return
+        if (phase == Phase.CHECKING) timing?.mark(Mark.CHANGED)
         if (edited && phase == Phase.STARTING && windowId == originWindow) return fail(R.string.agent_focus)
         if (!observing && launchReview == null && phase != Phase.CHECKING) {
             if (edited && windowId == source?.windowId) return fail(R.string.agent_focus)
@@ -311,6 +316,7 @@ internal class AgentRun(
     private fun plan(image: String?) {
         if (!guard()) return
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
+        timing?.turn(model = true)
         phase = Phase.PLANNING
         plannedWithImage = image != null
         // A goal-only turn must also leave the Realtime side channel paused.
@@ -343,15 +349,26 @@ internal class AgentRun(
                 if (!strokes.all { ink.append(it, bounds) }) fail(R.string.agent_canvas_missing)
             }
         }
+        val firstText = AtomicLong(-1)
+        // The phone model streams only for paper strokes.
+        val onText: ((String) -> Unit)? = if (timing == null || stream == null && model.config.phone) {
+            stream?.let { it::feed }
+        } else { part ->
+            firstText.compareAndSet(-1, elapsedRealtime())
+            stream?.feed(part)
+        }
         service.requests.execute {
             val result = if (token != generation || !valid() || tree.sessionSource() != expected || token != generation) {
                 PlannerResult(error = PlannerError.CANCELLED)
             } else {
                 val prediction = if (connection != null || service.earlyPlanning) early?.take(turn) else null
-                prediction ?: connection?.next(turn, stream?.let { it::feed }) ?: request.next(turn, stream?.let { it::feed })
+                prediction ?: connection?.next(turn, onText) ?: request.next(turn, onText)
             }
+            val replied = elapsedRealtime()
             main.post {
                 if (!active || client !== request || token != generation) return@post
+                timing?.mark(Mark.TEXT, firstText.get())
+                timing?.mark(Mark.REPLY, replied)
                 prepared = null
                 client = null
                 if (!guard()) return@post
@@ -401,6 +418,7 @@ internal class AgentRun(
 
     private fun retry(issue: String, failure: Int = R.string.agent_stuck) {
         lastIssue = failure
+        timing?.retried()
         if (!journal.retry(issue)) return fail(failure)
         if (!observing) service.watchContent(false)
         ink.clear()
@@ -515,7 +533,7 @@ internal class AgentRun(
     }
 
     private fun present(continueVoice: Boolean = false, show: () -> Boolean) {
-        stop()
+        stop("answered")
         call?.handoff()
         service.clearCursor()
         ink.clear()
@@ -606,9 +624,11 @@ internal class AgentRun(
         val review = decision == Decision.REVIEW || !quick
         reviewingLaunch = review && action is AgentAction.Open && goal.supplies(action.app)
         val token = generation
+        timing?.mark(Mark.PREVIEW)
         fun proceed() {
             if (!active || token != generation || phase !in setOf(Phase.PREVIEW, Phase.REVIEW)) return
             if (!guard()) return
+            timing?.mark(Mark.APPROVED)
             val observed = checkedScreen
             advance()
             if (!launching && !journal.begin(screen, action)) return retry("Already tried on this screen. Do something different.")
@@ -759,6 +779,7 @@ internal class AgentRun(
                 changedDestination = false
                 phase = Phase.CHECKING
                 feed?.follow(null)
+                timing?.mark(Mark.DISPATCH)
                 try {
                     service.startActivity(intent)
                 } catch (_: RuntimeException) {
@@ -815,7 +836,10 @@ internal class AgentRun(
                 return@read afterChange(100) { awaitLaunch(pending) }
             }
             if (current.packageName != pending.launch.packageName) return@read fail(R.string.agent_handoff)
-            if (pending.firstWindowAt == null) pending.firstWindowAt = elapsedRealtime()
+            if (pending.firstWindowAt == null) {
+                pending.firstWindowAt = elapsedRealtime()
+                timing?.mark(Mark.CHANGED)
+            }
             val handoff = !sharing || pending.action.launchOnly
             if (current != candidate) {
                 // A launch-only request checks the window across the transition without reading its contents.
@@ -877,6 +901,7 @@ internal class AgentRun(
     }
 
     private fun acceptLaunch(pending: PendingLaunch, current: SelectionSource, fresh: AgentScreen) {
+        timing?.mark(Mark.ACCEPTED)
         val launch = pending.launch
         val action = pending.action
         source = current
@@ -898,6 +923,7 @@ internal class AgentRun(
             val step = fresh.namedTarget(goal, action.target, action.pointOnly)
             if (step != null) {
                 if (!journal.nextTurn()) return fail(R.string.agent_limit)
+                timing?.turn(model = false)
                 feed?.follow(current.windowId)
                 if (step is AgentAction.Tap && fresh.item(step.id)?.target?.selected == true) {
                     return finishWithEvidence(action.target, selectedIn = fresh)
@@ -942,6 +968,7 @@ internal class AgentRun(
                 observing = false
                 phase = Phase.CHECKING
                 val finder = IconFinder(app, launcher)
+                timing?.mark(Mark.DISPATCH)
                 if (service.performGlobalAction(SystemNavigation.HOME.action)) later(90) { finder.scan() }
                 else fail(R.string.agent_unverified)
             }
@@ -1058,6 +1085,7 @@ internal class AgentRun(
                 if ((back || hide) && ime != service.keyboardVisible(onFailure = !ime)) return@read fail(R.string.agent_focus)
                 phase = Phase.CHECKING
                 feed?.follow(null)
+                timing?.mark(Mark.DISPATCH)
                 if (!service.performGlobalAction(key.action)) return@read fail(R.string.agent_unverified)
                 if (panel) {
                     return@read finish(text(R.string.agent_panel_handoff), PipMood.PAUSED)
@@ -1075,6 +1103,7 @@ internal class AgentRun(
                     if (tree.activeWindowId() != now.windowId) return@settled later(80) { check() }
                     fun arrived() {
                         main.removeCallbacks(timeout)
+                        timing?.mark(Mark.ACCEPTED)
                         source = now
                         if (!action.follow) {
                             val status = when {
@@ -1143,6 +1172,7 @@ internal class AgentRun(
                 pendingClick = false
                 if (sent) outcome(current, label, tapped = true) else fail(R.string.agent_focus)
             }
+            timing?.mark(Mark.DISPATCH)
             if (action is AgentAction.Swipe) {
                 service.agentSwipe(origin, observed, action.direction, { strip.bounds }, ::running, ::complete, target = area?.target)
             } else {
@@ -1229,6 +1259,7 @@ internal class AgentRun(
                     }
                     service.fly(target, step) {
                         if (!guard()) return@fly
+                        timing?.mark(Mark.DISPATCH)
                         if (step is ControlStep.Point) {
                             read({ tree.agentSnapshot(origin, ::valid) }) check@{ pointed ->
                                 if (!guard()) return@check
@@ -1284,6 +1315,7 @@ internal class AgentRun(
         val label = text(R.string.agent_submit)
         preview(AgentAction.Submit, label, Decision.REVIEW) {
             phase = Phase.CHECKING
+            timing?.mark(Mark.DISPATCH)
             read({ tree.agentSubmitFocusedSearch(origin, current.source, ::valid) }) { sent ->
                 if (!sent) return@read fail(R.string.agent_focus)
                 outcome(current, label)
@@ -1316,9 +1348,11 @@ internal class AgentRun(
                     if (remaining) return@read afterChange(120, ::check)
                     if (entry != null || after == null) return@read fail(R.string.agent_unverified)
                     journal.accepted(summary)
+                    timing?.mark(Mark.ACCEPTED)
                     return@read retry("Android accepted $summary. No labels changed. Filled fields are hidden. Do not repeat it.")
                 }
                 if (!guard()) return@read
+                timing?.mark(Mark.ACCEPTED)
                 val search = currentSearch
                 if (entry != null && search != null && search.packageName == now.packageName &&
                     search.query.equals(entry.text, true) && entry.target.isSearchControl()) {
@@ -1389,6 +1423,7 @@ internal class AgentRun(
         preview(action, label, if (canvas == null) Decision.DIRECT else Decision.REVIEW) {
             if (!guard()) return@preview
             val current = source ?: return@preview fail(R.string.agent_focus)
+            timing?.mark(Mark.DISPATCH)
             val shown = if (canvas == null) {
                 ink.show(action.drawing, strip.bounds) {
                     if (guard()) offerDrawing(action.drawing)
@@ -1410,7 +1445,7 @@ internal class AgentRun(
     }
 
     private fun offerDrawing(drawing: InkDrawing) {
-        stop()
+        stop("drawn")
         service.endVoiceFollowUp()
         service.clearCursor()
         val token = generation
@@ -1439,13 +1474,20 @@ internal class AgentRun(
         main.postDelayed({ dismiss() }, 90_000)
     }
 
-    private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
+    private fun fail(id: Int) {
+        if (active) timing?.reason = service.resources.getResourceEntryName(id)
+        finish(text(id), PipMood.ERROR)
+    }
 
     private fun finish(
         message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
     ) {
         if (!active) return
-        stop()
+        stop(when (mood) {
+            PipMood.DONE -> "done"
+            PipMood.PAUSED -> "handoff"
+            else -> "failed"
+        })
         if (!keepCursor) service.clearCursor()
         ink.clear()
         if (call != null) return call.finished(message, mood, if (keepCursor) source?.windowId else null)
@@ -1464,7 +1506,11 @@ internal class AgentRun(
         if (!resuming) main.postDelayed({ service.showHandle() }, 6_000L)
     }
 
-    private fun stop() {
+    private fun stop(end: String = "stopped") {
+        if (active) timing?.end(end)?.let {
+            AgentTiming.last = it
+            Log.i("PipTiming", it)
+        }
         active = false
         phase = Phase.FINISHED
         disconnect()

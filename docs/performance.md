@@ -113,3 +113,16 @@ adb logcat -d -s PipTiming:I | tail -12
 ```
 
 The test driver accepts other goals as `words_with_underscores=expected_visible_text`. Omit `agentTabPackage` for tasks that do not end on a selected tab. Remove the port mapping after the run.
+
+## Phase timings
+
+Debug builds log one JSON line, wrapped below, under `PipTiming` when a run ends. Release builds log nothing. The line holds only milliseconds, counts and a fixed outcome. It never includes the goal, screen text, labels or model output. Add `-r` to `am instrument` to receive the same object as `phases` in each trial's `freedive_eval` status, beside `firstPreviewMs`, `totalMs` and `verified`.
+
+```json
+{"end":"done","ms":2310,"turns":2,"calls":2,"retries":0,
+ "sent":[4,1480],"text":[690,2050],"reply":[720,2080],"preview":[735,2095],"approved":[735,2095],
+ "dispatch":[1010,2160],"changed":[1080,2190],"accepted":[1460,2290],
+ "spent":{"model":1316,"prepare":30,"review":0,"act":340,"settle":580}}
+```
+
+Each array has one entry per turn, in milliseconds from the start of the run. `-1` means the phase didn't happen. `sent` is the model request, `text` the first streamed text and `reply` the complete reply. `preview` and `approved` bracket the preview or approval. `dispatch` is the call to Android after the target recheck and cursor. `changed` is the first window or screen event afterwards. `accepted` is when Pip matched the result and moved on. `spent` sums these spans across turns. `end` is `done`, `answered`, `drawn`, `handoff`, `failed` with a string resource `reason`, or `stopped` when the run was closed. `calls` counts model turns. A launch that selects its named tab locally adds a turn without one. The phone model reports no `text` unless it streams a drawing, and a prediction made while listening has no `text` either.
