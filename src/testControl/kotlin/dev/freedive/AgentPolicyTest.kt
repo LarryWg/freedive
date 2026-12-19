@@ -549,7 +549,7 @@ class AgentPolicyTest {
         assertTrue(journal.retry("Stale"))
         assertFalse(journal.retry("Still stuck"))
         assertTrue(journal.history.isEmpty())
-        repeat(AGENT_TURN_LIMIT) {
+        repeat(TaskLength.SHORT.limits.turns) {
             assertTrue(journal.nextTurn())
             journal.observed("Move $it", "Page $it")
         }

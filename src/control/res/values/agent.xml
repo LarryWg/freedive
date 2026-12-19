@@ -12,7 +12,7 @@
     <string name="agent_goal_only">Ask Pip…</string>
     <string name="agent_starting">Getting ready…</string>
     <string name="agent_painting">Drawing…</string>
-    <string name="agent_limit">Reached the limit for this run. Try a smaller goal.</string>
+    <string name="agent_limit">Reached the limit for this run. Try a smaller goal or a longer task length in Settings.</string>
     <string name="agent_focus">The app or target changed. Start again when ready.</string>
     <string name="agent_private">Pip could not safely read this screen.</string>
     <string name="agent_seeing">Looking at this screen…</string>

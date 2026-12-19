@@ -40,7 +40,6 @@ internal sealed interface AgentAction {
 }
 
 internal const val AGENT_REPLY_LIMIT = 16_384
-internal const val AGENT_TURN_LIMIT = 20
 internal const val AGENT_HISTORY_LIMIT = 10
 
 internal data class PreviousExchange(val goal: String, val answer: String)

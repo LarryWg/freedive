@@ -170,7 +170,8 @@ class ControlService : AccessibilityService() {
         collapse()
         return try {
             handle?.visibility = View.GONE
-            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, previous, call, voiceSource)
+            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, previous, call, voiceSource,
+                taskLength.limits)
             agent = run
             run.start()
             true

@@ -1,7 +1,7 @@
 package dev.freedive
 
 // History distinguishes an accepted gesture from a verified result.
-internal class AgentJournal {
+internal class AgentJournal(private val turnLimit: Int = TaskLength.SHORT.limits.turns) {
     private val events = mutableListOf<String>()
     private val attempts = mutableSetOf<Pair<Int, AgentAction>>()
     private var lastSelection: String? = null
@@ -28,7 +28,7 @@ internal class AgentJournal {
     }
 
     fun nextTurn(): Boolean {
-        if (turns == AGENT_TURN_LIMIT) return false
+        if (turns >= turnLimit) return false
         turns++
         return true
     }

@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -15,6 +16,8 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.CompoundButton
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.Toast
 
@@ -72,6 +75,7 @@ class PipSettings : Activity() {
     private lateinit var vision: CompoundButton
     private lateinit var quick: CompoundButton
     private lateinit var followUp: CompoundButton
+    private lateinit var length: RadioGroup
     private var refreshing = false
     private var displayedModel: ModelSession? = null
 
@@ -106,6 +110,13 @@ class PipSettings : Activity() {
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
             }
+            length = RadioGroup(context).apply {
+                id = R.id.task_length
+                TaskLength.entries.forEach { line(lengthChoice(it), if (it == TaskLength.SHORT) 0 else 8) }
+                setOnCheckedChangeListener { _, checked ->
+                    if (!refreshing) TaskLength.entries.firstOrNull { it.viewId == checked }?.let { taskLength = it }
+                }
+            }
             setContentView(page {
                 header(R.string.pip_settings) { finish() }
                 section(R.string.pip_privacy)
@@ -134,6 +145,8 @@ class PipSettings : Activity() {
                             .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                     }
                 })
+                section(R.string.task_length)
+                line(length, 10)
             })
         }
     }
@@ -156,6 +169,21 @@ class PipSettings : Activity() {
                 refresh()
             }
         }
+    }
+
+    private fun ControlViews.lengthChoice(choice: TaskLength) = RadioButton(context).apply {
+        id = choice.viewId
+        minHeight = dp(56)
+        setPadding(dp(12), dp(12), dp(16), dp(12))
+        background = ripple(Color.WHITE, 22)
+        buttonTintList = ColorStateList.valueOf(mint)
+        textSize = if (compact) 15f else 16f
+        typeface = font
+        setTextColor(primaryText)
+        setLineSpacing(dp(3).toFloat(), 1f)
+        text = itemText(choice.title, getString(choice.detail))
+        isSaveEnabled = false
+        filterTouchesWhenObscured = true
     }
 
     override fun onResume() {
@@ -191,6 +219,7 @@ class PipSettings : Activity() {
         vision.isChecked = agentVision
         quick.isChecked = quickNavigation
         followUp.isChecked = followUpVoiceEnabled
+        length.check(taskLength.viewId)
         followUp.isEnabled = config != null && !config.isRealtime
         refreshing = false
         agent.isEnabled = config != null

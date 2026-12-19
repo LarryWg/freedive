@@ -8,7 +8,7 @@
     <string name="agent_goal">问问 Pip…</string>
     <string name="agent_goal_only">问问 Pip…</string>
     <string name="agent_starting">准备中…</string>
-    <string name="agent_limit">本次操作已达上限。请尝试更简单的目标。</string>
+    <string name="agent_limit">本次操作已达上限。请尝试更简单的目标，或在设置中选择更长的任务时长。</string>
     <string name="agent_focus">应用或目标已改变。准备好后请重新开始。</string>
     <string name="agent_private">Pip 无法安全读取此屏幕。</string>
     <string name="agent_seeing">正在查看屏幕…</string>

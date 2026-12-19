@@ -7,11 +7,9 @@ import android.os.SystemClock.elapsedRealtime
 import android.view.MotionEvent
 import android.view.WindowManager
 
-private const val MAX_RUN_MS = 240_000L
 private const val SETTLE_MS = 4_500L
 private const val LAUNCH_MS = 12_000L
 private const val SEARCH_LOAD_MS = 2_400L
-private const val APPROVAL_MS = 25_000L
 
 // One user goal per instance. No callback survives Stop or a new run.
 internal class AgentRun(
@@ -24,11 +22,12 @@ internal class AgentRun(
     readyStrip: AgentStrip? = null,
     private val previous: PreviousExchange? = null,
     private val call: LiveConversation.Delegation? = null,
-    private val voiceSource: SelectionSource? = null
+    private val voiceSource: SelectionSource? = null,
+    private val limits: AgentLimits = TaskLength.SHORT.limits
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
-    private val journal = AgentJournal()
+    private val journal = AgentJournal(limits.turns)
     private var lastIssue = R.string.agent_stuck
     private val ink = PipInkOverlay(service) { fail(R.string.agent_paper_lost) }
     private val answer = AnswerOverlay(service, manager)
@@ -80,7 +79,7 @@ internal class AgentRun(
         else model.config.model
     private val pauseButton get() = if (call == null) R.string.pause else R.string.stop
     private fun valid() = active && ModelSession.current === model && service.agentScreenAccess == consent &&
-        (!vision || service.agentVision) && (!live || service.agentLive) && elapsedRealtime() - began < MAX_RUN_MS
+        (!vision || service.agentVision) && (!live || service.agentLive) && elapsedRealtime() - began < limits.runMs
 
     private fun connect() {
         if (!model.config.isValid) return
@@ -112,7 +111,7 @@ internal class AgentRun(
         if (!validAgentGoal(goal)) return fail(R.string.model_refused)
         service.watchContent(false)
         connect()
-        main.postDelayed({ fail(R.string.agent_limit) }, MAX_RUN_MS)
+        main.postDelayed({ fail(R.string.agent_limit) }, limits.runMs)
         strip.update(PipMood.THINKING, heading, text(R.string.agent_starting))
         startWhenReady()
     }
@@ -646,7 +645,7 @@ internal class AgentRun(
                 truncated = { fail(R.string.agent_too_long) }) {
                 proceed()
             }
-            later(APPROVAL_MS) { if (phase == Phase.REVIEW) fail(R.string.preview_expired) }
+            later(limits.reviewMs) { if (phase == Phase.REVIEW) fail(R.string.preview_expired) }
         }
         // A list can replace a row or close a menu while the model is thinking.
         val page = screen ?: return show()
