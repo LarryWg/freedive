@@ -4,6 +4,7 @@ import android.util.Base64
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -72,7 +73,12 @@ class RealtimeChannelTest {
         fun read(type: String) = event().also { assertEquals(type, it.get("type")) }
 
         fun item() = read("conversation.item.create").getJSONObject("item")
-        fun disconnected() = input.exhausted()
+        // Cancel resets the socket if our last event is unread. Events the app sent first are still read.
+        fun disconnected() = try {
+            input.exhausted()
+        } catch (_: SocketException) {
+            true
+        }
         fun deleted() = read("conversation.item.delete").getString("item_id")
 
         fun begin(whileListening: Boolean = false): JSONArray {

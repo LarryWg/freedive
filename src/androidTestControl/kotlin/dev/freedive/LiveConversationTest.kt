@@ -134,7 +134,10 @@ class LiveConversationTest {
         device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
         assertTrue(device.wait(Until.hasObject(By.res("dev.freedive", "command")), 5000))
         device.waitForIdle()
-        assertNotEquals(before, controls.tree.activeWindowId())
+        // Home can stay the active window for a moment after the editor draws.
+        assertTrue("The editor did not become the active window", device.wait({
+            controls.tree.sessionSource()?.let { it.packageName == "dev.freedive" && it.windowId != before } == true
+        }, 5000))
     }
 
     @Test fun pointingStaysVisibleWhenTheCallReturnsToListening() {
