@@ -145,6 +145,7 @@ internal class ControlPanel(
     var previewedSearch: PhoneTask? = null
         private set
     var clicking = false
+    val bounds get() = Rect().also { root.getGlobalVisibleRect(it) }
 
     private var running = false
     val stopReady get() = running && stop.isShown && root.width == service.size && !root.hasWindowFocus()
@@ -757,6 +758,8 @@ internal class ControlPanel(
                 if (label == null) description else getString(R.string.screen_target, description, label)
             }
             is Drag -> getString(R.string.step_drag, step.source, step.destination)
+            is Pinch -> getString(if (step.zoomIn) R.string.agent_pinch_in else R.string.agent_pinch_out, step.label)
+            is DoubleTap -> getString(R.string.agent_double_tap, step.label)
             is Type -> getString(R.string.step_type, step.text, step.label ?: screen.resolve(step)?.label.orEmpty())
             is Point -> getString(R.string.step_point, step.label)
             is ReadSelection -> getString(R.string.step_read_selection, step.label)

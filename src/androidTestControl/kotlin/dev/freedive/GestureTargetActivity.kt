@@ -21,6 +21,10 @@ class GestureTargetActivity : Activity() {
     private var status: TextView? = null
     private var startX = 0f
     private var startY = 0f
+    private var spread = 0f
+    private var pinch: String? = null
+    private var lastTap = 0L
+    private var held = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -52,7 +56,18 @@ class GestureTargetActivity : Activity() {
             text = "Folder"
             setOnLongClickListener {
                 status?.text = "Held"
+                held = true
                 true
+            }
+            // After a long press, report a release over Draft.
+            setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_UP && held) {
+                    val target = Rect()
+                    source.getGlobalVisibleRect(target)
+                    if (target.contains(event.rawX.toInt(), event.rawY.toInt())) status?.text = "Placed"
+                    held = false
+                }
+                false
             }
             setOnDragListener { _, event ->
                 if (event.action == DragEvent.ACTION_DROP) status?.text = "Moved"
@@ -118,23 +133,38 @@ class GestureTargetActivity : Activity() {
         }
     }
 
+    private fun MotionEvent.spread() = Math.hypot((getX(1) - getX(0)).toDouble(), (getY(1) - getY(0)).toDouble()).toFloat()
+
     override fun onTouchEvent(event: MotionEvent?): Boolean {
         if (event == null) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 startX = event.x
                 startY = event.y
+                pinch = null
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> if (event.pointerCount == 2) spread = event.spread()
+            MotionEvent.ACTION_POINTER_UP -> if (event.pointerCount == 2) {
+                val end = event.spread()
+                pinch = when {
+                    end - spread > 50 -> "Wider"
+                    spread - end > 50 -> "Closer"
+                    else -> "Pinched"
+                }
             }
             MotionEvent.ACTION_UP -> {
                 val row = Rect()
                 status?.getGlobalVisibleRect(row)
-                status?.text = when {
+                val twice = event.eventTime - lastTap < 300
+                lastTap = event.eventTime
+                status?.text = pinch ?: when {
                     event.x - startX > 16 && row.contains(startX.toInt(), startY.toInt()) &&
                         row.contains(event.x.toInt(), event.y.toInt()) -> "Across"
                     event.x - startX > 50 -> "Right"
                     startX - event.x > 50 -> "Left"
                     event.y - startY > 50 -> "Down"
                     startY - event.y > 50 -> "Up"
+                    twice -> "Twice"
                     else -> "Tap"
                 }
             }

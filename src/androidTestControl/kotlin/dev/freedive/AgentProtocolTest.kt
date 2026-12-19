@@ -21,6 +21,24 @@ class AgentProtocolTest {
         )) assertNull(invalid, reply(invalid).action)
     }
 
+    @Test fun complexGesturesNameOneRowAndOnlyTheirArguments() {
+        assertEquals(AgentAction.Pinch(4, zoomIn = true), reply("""{"pinch":4,"zoom":"in"}""").action)
+        assertEquals(AgentAction.Pinch(4, zoomIn = false), reply("""{"zoom":"out","pinch":4}""").action)
+        assertEquals(AgentAction.DoubleTap(2), reply("""{"doubletap":2}""").action)
+        assertEquals(AgentAction.HoldDrag(3, 5), reply("""{"hold":3,"to":5}""").action)
+        assertEquals(AgentAction.Swipe(ScrollDirection.UP, fast = true), reply("""{"swipe":"up","fast":true}""").action)
+        assertEquals(AgentAction.Swipe(ScrollDirection.LEFT, 6, true), reply("""{"fast":true,"id":6,"swipe":"left"}""").action)
+        for (invalid in listOf(
+            """{"pinch":4}""", """{"pinch":4,"zoom":"sideways"}""", """{"pinch":4,"zoom":true}""",
+            """{"pinch":0,"zoom":"in"}""", """{"pinch":4,"zoom":"in","id":4}""", """{"tap":4,"zoom":"in"}""",
+            """{"zoom":"in"}""", """{"pinch":"Map","zoom":"in"}""", """{"pinch":4,"zoom":"in","zoom":"out"}""",
+            """{"doubletap":true}""", """{"doubletap":2,"to":3}""", """{"doubletap":2,"tap":2}""",
+            """{"hold":3,"to":3}""", """{"hold":3,"to":5,"id":3}""", """{"to":5}""", """{"hold":3,"to":"Coral"}""",
+            """{"swipe":"up","fast":false}""", """{"scroll":"down","fast":true}""", """{"tap":2,"fast":true}""",
+            """{"swipe":"up","fast":true,"to":2}"""
+        )) assertNull(invalid, reply(invalid).action)
+    }
+
     @Test fun navigationAndSubmitAreTypedOperations() {
         for (key in SystemNavigation.entries) {
             assertEquals(AgentAction.Navigate(key), reply("""{"${key.tool}":true}""").action)

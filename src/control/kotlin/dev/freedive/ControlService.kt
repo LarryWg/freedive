@@ -318,9 +318,9 @@ class ControlService : AccessibilityService() {
         flyTo(tip, swipe, step is ControlStep.Point, above, arrived)
     }
 
-    internal fun flySwipe(start: PointF, end: PointF, arrived: () -> Unit) {
+    internal fun flySwipe(start: PointF, end: PointF?, arrived: () -> Unit) {
         val tip = PointF(start.x - area.left, start.y - area.top)
-        flyTo(tip, PointF(end.x - start.x, end.y - start.y), false, true, arrived)
+        flyTo(tip, end?.let { PointF(it.x - start.x, it.y - start.y) }, false, true, arrived)
     }
 
     private fun flyTo(tip: PointF, swipe: PointF?, indicate: Boolean, above: Boolean, arrived: () -> Unit) {

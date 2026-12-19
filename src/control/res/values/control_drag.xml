@@ -1,4 +1,5 @@
 <resources>
     <string name="step_drag">Drag “%1$s” to “%2$s”</string>
+    <string name="step_hold_drag">Hold “%1$s” and move it to “%2$s”</string>
     <string name="screen_role_drag">Draggable</string>
 </resources>

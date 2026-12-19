@@ -485,7 +485,8 @@ internal class AgentRun(
                 when (action) {
                     is AgentAction.Done -> finishWithEvidence(action.evidence)
                     AgentAction.Submit -> submitFocusedSearch(current)
-                    is AgentAction.Swipe, is AgentAction.Drag -> gesture(action, current)
+                    is AgentAction.Swipe, is AgentAction.Drag, is AgentAction.HoldDrag, is AgentAction.Pinch,
+                    is AgentAction.DoubleTap -> gesture(action, current)
                     AgentAction.Wait -> {
                         if (!journal.begin(current, action)) return fail(R.string.agent_stuck)
                         strip.update(PipMood.THINKING, heading, text(R.string.agent_wait))
@@ -1116,21 +1117,39 @@ internal class AgentRun(
     private fun gesture(action: AgentAction, current: AgentScreen) {
         val origin = source ?: return fail(R.string.agent_focus)
         val observed = current.source
-        val area = (action as? AgentAction.Swipe)?.id?.let {
+        val id = when (action) {
+            is AgentAction.Swipe -> action.id
+            is AgentAction.Pinch -> action.id
+            is AgentAction.DoubleTap -> action.id
+            else -> null
+        }
+        val area = id?.let {
             current.item(it) ?: return retry("The requested area is not visible. Use the current IDs.")
         }
-        val from = (action as? AgentAction.Drag)?.let { current.item(it.from)?.target }
-        val to = (action as? AgentAction.Drag)?.let { current.item(it.to)?.target }
+        val (from, to) = when (action) {
+            is AgentAction.Drag -> current.item(action.from)?.target to current.item(action.to)?.target
+            is AgentAction.HoldDrag -> current.item(action.from)?.target to current.item(action.to)?.target
+            else -> null to null
+        }
+        val touch = !service.keyboardVisible()
         val label = when {
-            action is AgentAction.Swipe && observed.canAgentSwipe(area?.target) && !service.keyboardVisible() ->
+            action is AgentAction.Swipe && observed.canAgentSwipe(area?.target) && touch ->
                 text(when (action.direction) {
                     ScrollDirection.UP -> R.string.agent_swipe_up
                     ScrollDirection.DOWN -> R.string.agent_swipe_down
                     ScrollDirection.LEFT -> R.string.agent_swipe_left
                     ScrollDirection.RIGHT -> R.string.agent_swipe_right
-                }).let { if (area == null) it else text(R.string.agent_swipe_area, it, area.label) }
-            from != null && to != null && observed.canAgentDrag(from, to) -> text(R.string.step_drag, from.label, to.label)
-            else -> return retry("Gesture unavailable. Check for a keyboard, draggable source and visible destination.")
+                }).let { if (action.fast) text(R.string.agent_fling, it) else it }
+                    .let { if (area == null) it else text(R.string.agent_swipe_area, it, area.label) }
+            action is AgentAction.Pinch && area != null && observed.canAgentZoom(area.target) && touch ->
+                text(if (action.zoomIn) R.string.agent_pinch_in else R.string.agent_pinch_out, area.label)
+            action is AgentAction.DoubleTap && area != null && observed.canAgentZoom(area.target) && touch ->
+                text(R.string.agent_double_tap, area.label)
+            action is AgentAction.Drag && from != null && to != null && observed.canAgentDrag(from, to) ->
+                text(R.string.step_drag, from.label, to.label)
+            action is AgentAction.HoldDrag && from != null && to != null && observed.canAgentHoldDrag(from, to) && touch ->
+                text(R.string.step_hold_drag, from.label, to.label)
+            else -> return retry("Gesture unavailable. Check for a keyboard, a zoomable or hold row and a visible destination.")
         }
         strip.reveal(area?.target ?: from)
         preview(action, label, Decision.REVIEW) {
@@ -1143,10 +1162,17 @@ internal class AgentRun(
                 pendingClick = false
                 if (sent) outcome(current, label, tapped = true) else fail(R.string.agent_focus)
             }
-            if (action is AgentAction.Swipe) {
-                service.agentSwipe(origin, observed, action.direction, { strip.bounds }, ::running, ::complete, target = area?.target)
-            } else {
-                service.agentDrag(origin, observed, checkNotNull(from), checkNotNull(to), { strip.bounds }, ::running, ::complete)
+            val bar = { strip.bounds }
+            when (action) {
+                is AgentAction.Swipe ->
+                    service.agentSwipe(origin, observed, action.direction, bar, ::running, ::complete, area?.target, action.fast)
+                is AgentAction.Pinch ->
+                    service.agentPinch(origin, observed, checkNotNull(area).target, action.zoomIn, bar, ::running, ::complete)
+                is AgentAction.DoubleTap ->
+                    service.agentDoubleTap(origin, observed, checkNotNull(area).target, bar, ::running, ::complete)
+                is AgentAction.HoldDrag ->
+                    service.agentHoldDrag(origin, observed, checkNotNull(from), checkNotNull(to), bar, ::running, ::complete)
+                else -> service.agentDrag(origin, observed, checkNotNull(from), checkNotNull(to), bar, ::running, ::complete)
             }
         }
     }
