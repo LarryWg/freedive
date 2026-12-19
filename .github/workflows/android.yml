@@ -27,8 +27,7 @@ jobs:
           ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest testControlDebugUnitTest
           assembleDebug assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest assembleControlDebugAndroidTest
           lintTypedDebug lintAssistantDebug lintControlDebug
-          jacocoTypedDebugCoverageReport jacocoAssistantDebugCoverageReport jacocoControlDebugCoverageReport
-          
+          jacocoTypedDebugCoverageReport jacocoAssistantDebugCoverageReport jacocoControlDebugCoverageReport          
       - name: Check packaged permission sets
         run: |
           for apk in build/outputs/apk/{typed,assistant,control}/debug/*.apk
