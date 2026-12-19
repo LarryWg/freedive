@@ -27,7 +27,7 @@ jobs:
           ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest testControlDebugUnitTest
           assembleDebug assembleTypedDebugAndroidTest assembleAssistantDebugAndroidTest assembleControlDebugAndroidTest
           lintTypedDebug lintAssistantDebug lintControlDebug
-          jacocoTypedDebugCoverageReport jacocoAssistantDebugCoverageReport jacocoControlDebugCoverageReport          
+          jacocoTypedDebugCoverageReport jacocoAssistantDebugCoverageReport jacocoControlDebugCoverageReport
       - name: Check packaged permission sets
         run: |
           for apk in build/outputs/apk/{typed,assistant,control}/debug/*.apk
@@ -65,12 +65,12 @@ jobs:
             build/outputs/apk/androidTest/control/debug/*.apk
           if-no-files-found: error
           retention-days: 7
-          - uses: actions/upload-artifact@v7
-            with:
-            name: freedive-coverage
-            path: build/reports/jacoco/
-            if-no-files-found: error
-            retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: freedive-coverage
+          path: build/reports/jacoco/
+          if-no-files-found: error
+          retention-days: 7
   devices:
     name: ${{ matrix.suite }}
     needs: build
