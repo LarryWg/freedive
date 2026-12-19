@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.app.KeyguardManager
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -24,11 +25,12 @@ internal class AgentRun(
     readyStrip: AgentStrip? = null,
     private val previous: PreviousExchange? = null,
     private val call: LiveConversation.Delegation? = null,
-    private val voiceSource: SelectionSource? = null
+    private val voiceSource: SelectionSource? = null,
+    private val continued: Continuation? = null
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
-    private val journal = AgentJournal()
+    private val journal = AgentJournal(continued?.history.orEmpty())
     private var lastIssue = R.string.agent_stuck
     private val ink = PipInkOverlay(service) { fail(R.string.agent_paper_lost) }
     private val answer = AnswerOverlay(service, manager)
@@ -80,8 +82,9 @@ internal class AgentRun(
         else if (live) text(R.string.agent_live_active, model.config.model.removePrefix("realtime/"))
         else model.config.model
     private val pauseButton get() = if (call == null) R.string.pause else R.string.stop
-    private fun valid() = active && ModelSession.current === model && service.agentScreenAccess == consent &&
-        (!vision || service.agentVision) && (!live || service.agentLive) && elapsedRealtime() - began < MAX_RUN_MS
+    private fun unchanged() = ModelSession.current === model && service.agentScreenAccess == consent &&
+        (!vision || service.agentVision) && (!live || service.agentLive)
+    private fun valid() = active && unchanged() && elapsedRealtime() - began < MAX_RUN_MS
 
     private fun connect() {
         if (!model.config.isValid) return
@@ -106,8 +109,19 @@ internal class AgentRun(
         // Accessibility gestures can arrive from Android's virtual device (-1) or device 0.
         val own = pendingClick && event.deviceId in -1..0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN
         if (own || ink.touching) return
-        if (active) finish(text(R.string.agent_taken_over), PipMood.PAUSED, state = R.string.agent_stopped)
-        else service.showHandle()
+        if (!active) {
+            service.showHandle()
+            return
+        }
+        val next = journal.handover(continued?.count ?: 0)?.takeIf { call == null && unchanged() }
+        val message = if (next == null) R.string.agent_taken_over else R.string.agent_taken_over_continue
+        finish(text(message), PipMood.PAUSED, state = R.string.agent_stopped, next = next)
+    }
+
+    // A new run observes the screen again. Approvals and dispatched gestures never carry over.
+    private fun continueAfter(next: Continuation) {
+        val locked = service.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (locked || !unchanged() || !service.beginAgent(goal, model, null, continued = next)) service.showHandle()
     }
 
     fun start() {
@@ -522,8 +536,7 @@ internal class AgentRun(
             if (call != null) return finish(action.text, PipMood.DONE)
             present(continueVoice = true) {
                 answer.show(action, placement) { next ->
-                    ModelSession.current === model && service.agentScreenAccess == consent &&
-                        (!vision || service.agentVision) && (!live || service.agentLive) &&
+                    unchanged() &&
                         service.beginAgent(next, model, origin.windowId, previous = PreviousExchange(goal, action.text))
                 }
             }
@@ -1355,20 +1368,20 @@ internal class AgentRun(
             PipMood.DONE -> R.string.agent_done
             PipMood.PAUSED -> R.string.agent_handed_off
             else -> R.string.agent_stopped
-        }
+        },
+        next: Continuation? = null
     ) {
         if (!active) return
         stop()
         if (!keepCursor) service.clearCursor()
         ink.clear()
         if (call != null) return call.finished(message, mood, if (keepCursor) source?.windowId else null)
-        val resuming = (mood == PipMood.DONE || verifiedLaunch) &&
+        val resuming = next == null && (mood == PipMood.DONE || verifiedLaunch) &&
             source?.let { service.queueVoiceFollowUp(this, it) } == true
         if (!resuming) service.endVoiceFollowUp()
-        strip.update(mood, text(if (resuming) R.string.pip_follow_up_soon else state), message,
-            if (resuming) R.string.stop else R.string.close, finished = true, keepStop = resuming) {
-            service.showHandle()
-        }
+        val button = if (resuming) R.string.stop else if (next != null) R.string.agent_continue else R.string.close
+        strip.update(mood, text(if (resuming) R.string.pip_follow_up_soon else state), message, button,
+            finished = true, keepStop = resuming) { if (next == null) service.showHandle() else continueAfter(next) }
         if (!resuming) main.postDelayed({ service.showHandle() }, 6_000L)
     }
 

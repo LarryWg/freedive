@@ -1,8 +1,14 @@
 package dev.freedive
 
+internal const val AGENT_CONTINUE_LIMIT = 3
+internal const val AGENT_TAKEN_OVER = "User took over the screen → Pip stopped, check the current screen"
+
+// Continuing after a takeover keeps the record but starts turns, retries and approvals again.
+internal data class Continuation(val history: List<String>, val count: Int)
+
 // History distinguishes an accepted gesture from a verified result.
-internal class AgentJournal {
-    private val events = mutableListOf<String>()
+internal class AgentJournal(earlier: List<String> = emptyList()) {
+    private val events = earlier.takeLast(AGENT_HISTORY_LIMIT).toMutableList()
     private val attempts = mutableSetOf<Pair<Int, AgentAction>>()
     private var lastSelection: String? = null
     private var waits = 0
@@ -55,6 +61,9 @@ internal class AgentJournal {
     fun accepted(summary: String) {
         events.add("$summary → accepted, no visible label changed")
     }
+
+    fun handover(count: Int) = if (count >= AGENT_CONTINUE_LIMIT) null
+        else Continuation((events + AGENT_TAKEN_OVER).takeLast(AGENT_HISTORY_LIMIT), count + 1)
 
     fun retry(issue: String): Boolean {
         feedback = issue

@@ -19,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -140,6 +141,16 @@ class AgentSessionTest {
         } catch (_: IOException) {
             // Android may already have disconnected the cancelled request.
         }
+    }
+
+    private fun touchBelowTheStrip() {
+        val strip = visible("agent_panel").visibleBounds
+        device.click(device.displayWidth / 2, (strip.bottom + device.displayHeight) / 2)
+    }
+
+    private fun assertNoRequest() {
+        server.soTimeout = 1_500
+        assertThrows(SocketTimeoutException::class.java) { server.accept().close() }
     }
 
     private fun assertWatching(expected: Boolean) {
@@ -672,14 +683,55 @@ class AgentSessionTest {
     @Test fun touchingTheScreenStopsAndExplainsWhy() {
         val before = device.currentPackageName
         request("Open Clock").use { request ->
-            val strip = visible("agent_panel").visibleBounds
-            device.click(device.displayWidth / 2, (strip.bottom + device.displayHeight) / 2)
-            assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_taken_over))), 6_000))
+            touchBelowTheStrip()
+            assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_taken_over_continue))), 6_000))
             request.lateReply()
         }
         SystemClock.sleep(1_300)
         assertFalse(device.hasObject(view("screen_approve")))
         assertEquals(before, device.currentPackageName)
+    }
+
+    @Test fun continueAfterATakeoverAsksAgainWithTheEarlierHistory() {
+        val before = device.currentPackageName
+        request("Open Clock").use { request ->
+            touchBelowTheStrip()
+            ready(R.string.agent_continue)
+            request.lateReply()
+        }
+        ready(R.string.agent_continue).click()
+        request("Open Clock", start = false).use {
+            val history = lastRequest.getJSONArray("history")
+            assertEquals(AGENT_TAKEN_OVER, history.getString(history.length() - 1))
+            it.reply("""{"blocked":true}""")
+        }
+        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_declined))), 6_000))
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertEquals(before, device.currentPackageName)
+    }
+
+    @Test fun continueIsNotOfferedOrStartedAfterTheModelChanges() {
+        fun other() = ModelSession(PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "other"), null)
+        request("Open Clock").use { request ->
+            main { ModelSession.current = other() }
+            // The change can end the run before the touch arrives, so only the absence of Continue is certain.
+            touchBelowTheStrip()
+            assertFalse(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_continue))), 1_500))
+            request.lateReply()
+        }
+        assertNoRequest()
+
+        main { ModelSession.current = other() }
+        request("Open Clock").use { request ->
+            touchBelowTheStrip()
+            val proceed = ready(R.string.agent_continue)
+            main { ModelSession.current = other() }
+            proceed.click()
+            request.lateReply()
+        }
+        assertNoRequest()
+        assertFalse(device.hasObject(view("agent_panel")))
+        assertFalse(device.hasObject(By.pkg("com.google.android.deskclock")))
     }
 
     @Test fun pauseCancelsTheFirstTurnAndResumeMakesANewRequest() {
