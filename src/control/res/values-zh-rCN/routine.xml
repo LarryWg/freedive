@@ -1,0 +1,26 @@
+<resources>
+    <string name="routine_title">常用任务</string>
+    <string name="routine_detail">已完成并保存、可再次运行的任务</string>
+    <string name="routine_intro">在任务记录中保存已完成的任务。常用任务会以相同目标开始新任务。屏幕仍然一致时，Pip 会重复保存的步骤，之后由模型继续。</string>
+    <string name="routine_shortcuts">显示在应用图标上</string>
+    <string name="routine_shortcuts_detail">长按 Freedive 图标即可运行最多 4 个常用任务。手机锁定时不会运行。</string>
+    <string name="routine_empty">还没有常用任务。在任务记录中打开一个已完成的任务，然后点按“保存为常用任务”。</string>
+    <string name="routine_save">保存为常用任务</string>
+    <string name="routine_name">常用任务名称</string>
+    <string name="routine_saved">已保存常用任务及其步骤</string>
+    <string name="routine_saved_goal">已保存常用任务，仅包含目标</string>
+    <string name="routine_full">已有 20 个常用任务。请先删除一个。</string>
+    <string name="routine_invalid">此目标无法保存为常用任务。</string>
+    <string name="routine_deleted">此常用任务已删除。</string>
+    <string name="routine_goal_only">仅目标</string>
+    <string name="routine_goal_only_detail">此任务输入了文字、需要你的批准，或使用了 Pip 无法重复的步骤。模型会重新规划每一步。</string>
+    <string name="routine_run">运行</string>
+    <string name="routine_run_detail">开始新任务。Pip 会检查屏幕并预览每个保存的步骤。如有不同，由模型继续。不会沿用之前的批准。</string>
+    <string name="routine_rename">重命名</string>
+    <string name="routine_delete">删除</string>
+    <string name="routine_delete_confirm">要删除“%1$s”吗？其快捷方式也会被移除。</string>
+    <string name="routine_heading">常用任务，第 %1$d 步，共 %2$d 步</string>
+    <plurals name="routine_steps">
+        <item quantity="other">%d 个已保存步骤</item>
+    </plurals>
+</resources>

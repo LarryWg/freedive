@@ -24,7 +24,8 @@ internal class AgentRun(
     readyStrip: AgentStrip? = null,
     private val previous: PreviousExchange? = null,
     private val call: LiveConversation.Delegation? = null,
-    private val voiceSource: SelectionSource? = null
+    private val voiceSource: SelectionSource? = null,
+    saved: List<RoutineStep> = emptyList()
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
@@ -73,11 +74,15 @@ internal class AgentRun(
     private var changedAgain = false
     @Volatile private var generation = 0L
     @Volatile private var active = true
+    // Saved steps run locally until one no longer matches. The model continues from there.
+    private val routine = ArrayDeque(if (call == null) saved else emptyList())
+    private val routineSize = routine.size
+    private var routineStep: String? = null
 
     private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, PAUSED, ACTING, CHECKING, FINISHED }
 
     private fun text(id: Int, vararg args: Any) = service.getString(id, *args)
-    private val heading get() = if (call != null) text(R.string.call_title)
+    private val heading get() = routineStep ?: if (call != null) text(R.string.call_title)
         else if (live) text(R.string.agent_live_active, model.config.model.removePrefix("realtime/"))
         else model.config.model
     private val pauseButton get() = if (call == null) R.string.pause else R.string.stop
@@ -278,7 +283,7 @@ internal class AgentRun(
         if (!guard()) return
         screen = fresh
         if (finishSearch(fresh)) return
-        if (vision && fresh.source.visionSafe) {
+        if (vision && fresh.source.visionSafe && routine.isEmpty()) {
             feed?.imageFor(fresh)?.let { return plan(it) }
             feed?.follow(null)
             val token = generation
@@ -314,6 +319,7 @@ internal class AgentRun(
         if (!guard()) return
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
+        if (replay()) return
         plannedWithImage = image != null
         // A goal-only turn must also leave the Realtime side channel paused.
         feed?.follow(if (observing) source?.takeUnless(tree::isSettings)?.windowId else null)
@@ -374,6 +380,7 @@ internal class AgentRun(
         if (!active || phase !in setOf(Phase.PLANNING, Phase.PREVIEW)) return
         if (call != null) return LiveCallService.stop()
         service.endVoiceFollowUp()
+        routineStep = null
         advance()
         disconnect()
         client?.cancel()
@@ -401,7 +408,54 @@ internal class AgentRun(
         changedAgain = false
     }
 
+    // A saved step is checked locally. Its errors are not the model's to fix.
+    private fun replay(): Boolean {
+        if (routineStep != null) {
+            routineStep = null
+            if (routine.isEmpty()) journal.note("Ran all $routineSize saved routine steps. Check the screen, then finish or continue.")
+        }
+        val step = routine.firstOrNull() ?: return false
+        val origin = source ?: return false
+        plannedWithImage = false
+        fun perform(action: AgentAction) {
+            routineStep = text(R.string.routine_heading, routineSize - routine.size + 1, routineSize)
+            consider(action)
+        }
+        when (step.kind) {
+            RoutineKind.OPEN -> withDirectory {
+                if (apps.uniqueApp(step.label)?.packageName == step.pkg) perform(AgentAction.Open(step.label)) else handBack()
+            }
+            RoutineKind.HOME, RoutineKind.BACK -> {
+                val key = if (step.kind == RoutineKind.HOME) SystemNavigation.HOME else SystemNavigation.BACK
+                if (!sharing || step.kind == RoutineKind.BACK && origin.packageName != step.pkg) handBack()
+                else perform(AgentAction.Navigate(key, follow = routine.size > 1))
+            }
+            RoutineKind.TAP, RoutineKind.SCROLL -> {
+                val current = screen
+                if (!sharing || tree.isSettings(origin)) handBack()
+                else if (current == null && !observing) {
+                    observing = true
+                    service.watchContent(true)
+                    withDirectory { observe() }
+                } else current?.routineAction(step, goal)?.takeUnless { service.keyboardVisible() }?.let(::perform) ?: handBack()
+            }
+        }
+        return true
+    }
+
+    private fun handBack() {
+        journal.note("Saved routine ran ${routineSize - routine.size} of $routineSize steps. " +
+            "The next step did not match this screen. Continue the goal from here.")
+        routineStep = null
+        routine.clear()
+        ink.clear()
+        phase = Phase.OBSERVING
+        strip.update(PipMood.THINKING, heading, text(R.string.agent_thinking))
+        afterChange(100) { observe() }
+    }
+
     private fun retry(issue: String, failure: Int = R.string.agent_stuck) {
+        if (routineStep != null) return handBack()
         lastIssue = failure
         if (!journal.retry(issue)) return fail(failure)
         if (!observing) service.watchContent(false)
@@ -591,9 +645,10 @@ internal class AgentRun(
 
     private fun preview(
         action: AgentAction, label: String, decision: Decision, requireSameScreen: Boolean = false,
-        step: String = label, run: () -> Unit
+        step: String = label, move: RoutineStep? = null, run: () -> Unit
     ) {
         if (!guard()) return
+        if (routineStep != null && decision != Decision.DIRECT) return handBack()
         if (decision == Decision.MANUAL) return fail(R.string.agent_manual)
         if (decision == Decision.MISSING) return retry("The requested control is unavailable. Choose a different action.")
         val launching = action is AgentAction.Launch
@@ -612,7 +667,8 @@ internal class AgentRun(
             if (!launching && !journal.begin(screen, action)) return retry("Already tried on this screen. Do something different.")
             if (action !is AgentAction.Tap) output = null
             phase = Phase.ACTING
-            journal.step(step)
+            journal.step(step, move?.takeIf { decision == Decision.DIRECT })
+            if (routineStep != null) routine.removeFirst()
             strip.update(PipMood.WORKING, heading, label)
             val origin = source
             if ((review || launching) && observed != null && origin != null) {
@@ -722,7 +778,10 @@ internal class AgentRun(
         val step = if (action is AgentAction.Search || action is AgentAction.AppSearch && launch.nativeSearch) {
             text(R.string.history_searched, launch.label)
         } else label
-        preview(action, label, decision, requireSameScreen = browser, step = step) {
+        val move = if (action is AgentAction.Open && !launch.systemPage) {
+            RoutineStep(RoutineKind.OPEN, launch.label, launch.packageName)
+        } else null
+        preview(action, label, decision, requireSameScreen = browser, step = step, move = move) {
             read({ launch.checkedIntent(service) }) dispatch@{ intent ->
                 if (!guard()) return@dispatch
                 if (intent == null) {
@@ -1023,7 +1082,12 @@ internal class AgentRun(
             else -> false
         }
         val label = text(key.label)
-        preview(action, label, if (review) Decision.REVIEW else Decision.DIRECT) {
+        val move = when (key) {
+            SystemNavigation.HOME -> RoutineStep(RoutineKind.HOME)
+            SystemNavigation.BACK -> RoutineStep(RoutineKind.BACK, pkg = origin.packageName)
+            else -> null
+        }
+        preview(action, label, if (review) Decision.REVIEW else Decision.DIRECT, move = move) {
             read({
                 val launcher = if (key == SystemNavigation.HOME) service.homePackage() else null
                 val baseline = if (before != null) tree.agentSnapshot(origin, ::valid) else null
@@ -1172,7 +1236,12 @@ internal class AgentRun(
         }
         if (action !is AgentAction.Scroll && decision != Decision.MANUAL) strip.reveal(item.target)
         val entered = if (action is AgentAction.Type) text(R.string.history_entered) else label
-        preview(action, label, decision, step = entered) {
+        val move = when (action) {
+            is AgentAction.Tap -> RoutineStep(RoutineKind.TAP, item.label, current.source.packageName)
+            is AgentAction.Scroll -> RoutineStep(RoutineKind.SCROLL, action.direction.name, current.source.packageName)
+            else -> null
+        }
+        preview(action, label, decision, step = entered, move = move) {
             val origin = source ?: return@preview fail(R.string.agent_focus)
             read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
                 if (!guard()) return@read
