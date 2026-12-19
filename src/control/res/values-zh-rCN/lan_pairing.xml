@@ -5,6 +5,7 @@
     <string name="pair_hint">freedive-pair:1:…</string>
     <string name="pair_scan">扫描二维码</string>
     <string name="pair_scan_failed">无法扫描。请重试或粘贴配对码。</string>
+    <string name="pair_scan_downloading">扫描器仍在下载。请稍后重试或粘贴配对码。</string>
     <string name="pair_ready">已与 %1$s（端口 %2$d）配对。</string>
     <string name="pair_malformed">配对码不完整。请复制全部内容或扫描二维码。</string>
     <string name="pair_public">此地址不在私有网络中。请只与同一 Wi-Fi 或 Tailscale 中的电脑配对。</string>

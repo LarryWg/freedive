@@ -22,6 +22,8 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -515,7 +517,7 @@ class ModelSettings : Activity() {
                         setOnClickListener {
                             scanPairing(code) {
                                 pairStatus.setTextColor(rose)
-                                pairStatus.setText(R.string.pair_scan_failed)
+                                pairStatus.setText(it)
                             }
                         }
                     })
@@ -542,11 +544,18 @@ class ModelSettings : Activity() {
     }
 
     // Google Play services scans without the camera permission and returns only the text.
-    private fun scanPairing(code: EditText, failed: () -> Unit) {
+    private fun scanPairing(code: EditText, problem: (Int) -> Unit) {
         val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(this, options).startScan()
-            .addOnSuccessListener { if (!isDestroyed) code.setText(it.rawValue.orEmpty()) }
-            .addOnFailureListener { if (!isDestroyed) failed() }
+        val scanner = GmsBarcodeScanning.getClient(this, options)
+        ModuleInstall.getClient(this).installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
+            .addOnSuccessListener { response ->
+                if (isDestroyed) return@addOnSuccessListener
+                if (!response.areModulesAlreadyInstalled()) return@addOnSuccessListener problem(R.string.pair_scan_downloading)
+                scanner.startScan()
+                    .addOnSuccessListener { if (!isDestroyed) code.setText(it.rawValue.orEmpty()) }
+                    .addOnFailureListener { if (!isDestroyed) problem(R.string.pair_scan_failed) }
+            }
+            .addOnFailureListener { if (!isDestroyed) problem(R.string.pair_scan_failed) }
     }
 
     private fun showModels(
