@@ -23,7 +23,7 @@
 
 在 Android 12 或更高版本的手机上安装 [**Freedive 控制**](https://github.com/LarryWg/freedive/releases/latest)，也可以[从源码构建](docs/ANDROID.md)。
 
-1. 打开 Freedive，轻点**选择模型**。可以登录已有账号、输入 API 密钥、连接自己的服务器或在支持的手机上使用 Gemini Nano。
+1. 打开 Freedive，轻点**选择模型**。可以登录已有账号、输入 API 密钥、连接自己的服务器或在支持的手机上使用 Gemini Nano。如需在自己的电脑上免费运行模型，请参阅[在电脑上运行模型](docs/local-models.md)（英文）。
 2. 轻点**设置 Pip**，在 Android 无障碍设置中启用 **Freedive 控制**。
 3. 在 Freedive 设置中打开**智能体模式**，允许模型查看屏幕上可见的文字和控件。Android 14 及以上版本还可单独开启截屏分享。两项功能默认关闭。
 4. 轻点**显示 Pip**，打开另一个应用，再轻点悬浮的 Pip。输入“打开我的通讯录”，或轻点麦克风说出这句话。也可以通过[快捷设置中的「问问 Pip」或助理手势](docs/ANDROID.md#optional-assistant)唤起 Pip。

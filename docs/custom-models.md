@@ -64,7 +64,7 @@ When Pip recognizes a request to draft an email, it disconnects Live mode for th
 
 ## Connect a server
 
-A custom server needs a base URL ending in `/v1` and a model ID. Use HTTPS for remote connections. Enter a bearer key only in the key field. The only HTTP exception is a keyless server on `127.0.0.1`. That address refers to the phone itself. For a development server running on your computer, see [USB testing](device-testing.md#test-with-your-own-model).
+A custom server needs a base URL ending in `/v1` and a model ID. Use HTTPS for remote connections. Enter a bearer key only in the key field. The only HTTP exception is a keyless server on `127.0.0.1`. That address refers to the phone itself. To run a free model on your computer, see [Run a model on your computer](local-models.md). For automated checks against your own server, see [USB testing](device-testing.md#test-with-your-own-model).
 
 The picker uses `GET /models` under the base URL. Choose a model that returns strict JSON and has enough context for the target screen. Enable images only for a model that accepts them.
 

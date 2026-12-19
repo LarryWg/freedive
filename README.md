@@ -23,7 +23,7 @@
 
 Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/latest) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
 
-1. Open Freedive and tap **Choose a model**. Sign in, enter an API key, connect a server or use Gemini Nano on a supported phone.
+1. Open Freedive and tap **Choose a model**. Sign in, enter an API key, connect a server or use Gemini Nano on a supported phone. To use a free model on your computer, see [Run a model on your computer](docs/local-models.md).
 2. Tap **Set up Pip** and enable **Freedive Control** in Android Accessibility.
 3. In Freedive settings, turn on **Agent mode** to share visible text and controls with your model. On Android 14 or later you can also share screenshots. Both options start off.
 4. Tap **Show Pip**, open another app and tap the floating Pip. Type *“Bring up my address book”* or tap the mic and say it. You can also open Pip with the [Ask Pip tile or assistant gesture](docs/ANDROID.md#optional-assistant).
