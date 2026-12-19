@@ -50,6 +50,7 @@
     <item type="id" name="model_input_rate" />
     <item type="id" name="model_output_rate" />
     <item type="id" name="model_apply" />
+    <item type="id" name="model_download" />
     <item type="id" name="model_reset" />
     <item type="id" name="model_quote" />
     <item type="id" name="model_prompt" />
@@ -66,6 +67,10 @@
     <string name="phone_checking">Checking whether Gemini Nano is ready…</string>
     <string name="phone_ready">Gemini Nano is ready.</string>
     <string name="phone_unavailable">Gemini Nano is unavailable on this phone right now. Choose another provider or try again later.</string>
+    <string name="phone_downloadable">This phone supports Gemini Nano, but the model is not downloaded. The download is large. Use Wi-Fi if your data plan is limited.</string>
+    <string name="phone_download">Download Gemini Nano</string>
+    <string name="phone_downloading">Downloading Gemini Nano… Android can wait for Wi-Fi or charging before it continues.</string>
+    <string name="phone_download_failed">The download did not finish. Try again later.</string>
     <string name="model_with_key">API key</string>
     <string name="model_server">Connect a server</string>
     <string name="model_server_hint">Ollama, LM Studio or a custom server</string>

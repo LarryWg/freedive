@@ -1,5 +1,6 @@
 package dev.freedive
 
+import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.StreamingCallback
@@ -10,6 +11,7 @@ import com.google.mlkit.genai.prompt.TextPart
 import com.google.mlkit.genai.prompt.generateContentRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
@@ -23,8 +25,43 @@ private suspend fun <T> withPhoneModel(block: suspend (GenerativeModel) -> T): T
     }
 }
 
-internal fun phoneModelAvailable() = try {
-    runBlocking { withTimeout(5000L) { withPhoneModel { true } == true } }
+internal enum class PhoneSetup { READY, DOWNLOAD, DOWNLOADING, UNAVAILABLE }
+
+internal fun phoneSetup(status: Int) = when (status) {
+    FeatureStatus.AVAILABLE -> PhoneSetup.READY
+    FeatureStatus.DOWNLOADABLE -> PhoneSetup.DOWNLOAD
+    FeatureStatus.DOWNLOADING -> PhoneSetup.DOWNLOADING
+    else -> PhoneSetup.UNAVAILABLE
+}
+
+internal fun phoneModelSetup() = try {
+    runBlocking {
+        withTimeout(5000L) {
+            val model = Generation.getClient()
+            try {
+                phoneSetup(model.checkStatus())
+            } finally {
+                model.close()
+            }
+        }
+    }
+} catch (_: Exception) {
+    PhoneSetup.UNAVAILABLE
+}
+
+// Start only after the user taps Download. Android may wait for Wi-Fi or charging.
+internal fun downloadPhoneModel() = try {
+    runBlocking {
+        val model = Generation.getClient()
+        try {
+            val end = model.download().first {
+                it is DownloadStatus.DownloadCompleted || it is DownloadStatus.DownloadFailed
+            }
+            end is DownloadStatus.DownloadCompleted && model.checkStatus() == FeatureStatus.AVAILABLE
+        } finally {
+            model.close()
+        }
+    }
 } catch (_: Exception) {
     false
 }

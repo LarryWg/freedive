@@ -52,6 +52,10 @@
     <string name="phone_checking">正在检查 Gemini Nano 是否可用…</string>
     <string name="phone_ready">Gemini Nano 已就绪。</string>
     <string name="phone_unavailable">这部手机暂时无法使用 Gemini Nano。请选择其他服务商或稍后重试。</string>
+    <string name="phone_downloadable">这部手机支持 Gemini Nano，但尚未下载模型。模型文件较大，流量有限时请使用 Wi-Fi。</string>
+    <string name="phone_download">下载 Gemini Nano</string>
+    <string name="phone_downloading">正在下载 Gemini Nano…安卓可能会等到连接 Wi-Fi 或充电后再继续。</string>
+    <string name="phone_download_failed">下载未完成。请稍后重试。</string>
     <string name="model_with_key">API 密钥</string>
     <string name="model_server">连接服务器</string>
     <string name="model_server_hint">Ollama、LM Studio 或自定义服务器</string>

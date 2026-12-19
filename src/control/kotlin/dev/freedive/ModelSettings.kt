@@ -22,9 +22,11 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
+import androidx.core.view.isVisible
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
 internal data class TokenRates(val input: BigDecimal, val output: BigDecimal) {
     fun estimate(context: Context) = context.getString(
@@ -243,21 +245,42 @@ class ModelSettings : Activity() {
                         finish()
                     }
                 }
+                val download = button(R.string.phone_download, R.id.model_download, mint).apply {
+                    visibility = View.GONE
+                }
+                fun show(setup: PhoneSetup, failed: Boolean = false) {
+                    if (isDestroyed || findViewById<View>(R.id.model_status) !== status) return
+                    status.setText(when (setup) {
+                        PhoneSetup.READY -> R.string.phone_ready
+                        PhoneSetup.DOWNLOAD -> if (failed) R.string.phone_download_failed else R.string.phone_downloadable
+                        PhoneSetup.DOWNLOADING -> R.string.phone_downloading
+                        PhoneSetup.UNAVAILABLE -> R.string.phone_unavailable
+                    })
+                    use.isVisible = setup == PhoneSetup.READY
+                    download.isVisible = setup == PhoneSetup.DOWNLOAD
+                }
+                download.setOnClickListener {
+                    download.isVisible = false
+                    status.setText(R.string.phone_downloading)
+                    // A download can outlast this page, so keep it off the shared worker.
+                    thread(isDaemon = true, name = "phone-model-download") {
+                        val done = downloadPhoneModel()
+                        val setup = phoneModelSetup()
+                        runOnUiThread { show(setup, failed = !done) }
+                    }
+                }
                 setContentView(page {
                     header(provider.title) { finish() }
                     line(label(R.string.phone_disclosure), 24)
                     line(status, 20)
                     line(use)
+                    line(download)
                     line(change)
                     line(forget)
                 })
                 worker.execute {
-                    val available = phoneModelAvailable()
-                    runOnUiThread {
-                        if (isDestroyed || findViewById<View>(R.id.model_status) !== status) return@runOnUiThread
-                        status.setText(if (available) R.string.phone_ready else R.string.phone_unavailable)
-                        if (available) use.visibility = View.VISIBLE
-                    }
+                    val setup = phoneModelSetup()
+                    runOnUiThread { show(setup) }
                 }
                 return
             }
