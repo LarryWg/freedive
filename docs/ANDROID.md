@@ -26,6 +26,8 @@ If a build, install or setup step fails, see [Troubleshooting](troubleshooting.m
 
 ## Try a command
 
+On first launch, a short guide covers steps 1 and 2 and offers two requests to try. Reopen it from **Settings → Setup guide**.
+
 1. Open **Freedive → Choose a model** and select a [connection](custom-models.md). To use a free model on your computer, see [Run a model on your computer](local-models.md).
 2. Tap **Set up Pip**. Read what Accessibility allows, then enable **Freedive Control** in Android settings. If Android restricts a sideloaded app, review [Android’s guidance](https://support.google.com/android/answer/12623953) and the origin of the APK first.
 3. Return to Freedive, open **Settings** and choose **Agent mode** for tasks that need the screen. This shares visible text and controls with the selected model. **Share screenshots** is a separate choice on Android 14+.

@@ -86,6 +86,9 @@ class ControlActivity : Activity() {
             }
             setContentView(homePage(header, composer()))
         }
+        if (opensSetup(setupSeen, intent.hasCategory(Intent.CATEGORY_LAUNCHER), state != null)) {
+            startActivity(Intent(this, SetupGuide::class.java))
+        }
     }
 
     private fun ControlViews.spaceAboveKeyboard(insets: WindowInsets): Int {
