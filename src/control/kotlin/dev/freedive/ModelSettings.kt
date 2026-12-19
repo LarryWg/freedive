@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -22,9 +24,11 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
+import androidx.core.view.isVisible
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 internal data class TokenRates(val input: BigDecimal, val output: BigDecimal) {
     fun estimate(context: Context) = context.getString(
@@ -165,6 +169,10 @@ internal fun EditText.onEdit(changed: () -> Unit) {
 
 class ModelSettings : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val phoneToken = Any()
+    private var phoneWatch: PhoneSetupWatch? = null
+    private var phonePage: (() -> Unit)? = null
     private var lookup: PlannerClient? = null
     private var picker: AlertDialog? = null
     private var login: ProviderLogin? = null
@@ -188,6 +196,7 @@ class ModelSettings : Activity() {
 
     private fun providers(problem: Int? = null): Unit = with(ControlViews(this)) {
         cancelLookup()
+        leavePhonePage()
         setContentView(page {
             header(R.string.model_title) { finish() }
             if (problem != null) line(label(problem, 15, rose))
@@ -250,6 +259,7 @@ class ModelSettings : Activity() {
     }
 
     private fun configure(provider: ModelProvider, previous: ModelSession?) {
+        leavePhonePage()
         with(ControlViews(this)) {
             val change = button(R.string.model_change, R.id.model_provider).apply {
                 setOnClickListener { providers() }
@@ -276,22 +286,48 @@ class ModelSettings : Activity() {
                         finish()
                     }
                 }
+                val download = button(R.string.phone_download, R.id.model_download, mint).apply {
+                    visibility = View.GONE
+                }
+                fun show(setup: PhoneSetup, failed: Boolean = false) {
+                    if (isDestroyed || findViewById<View>(R.id.model_status) !== status) return
+                    status.setText(when (setup) {
+                        PhoneSetup.READY -> R.string.phone_ready
+                        PhoneSetup.DOWNLOAD -> if (failed) R.string.phone_download_failed else R.string.phone_downloadable
+                        PhoneSetup.DOWNLOADING -> R.string.phone_downloading
+                        PhoneSetup.UNAVAILABLE -> R.string.phone_unavailable
+                    })
+                    use.isVisible = setup == PhoneSetup.READY
+                    download.isVisible = setup == PhoneSetup.DOWNLOAD
+                }
+                fun watch() {
+                    stopPhoneWatch()
+                    val watch = PhoneSetupWatch(
+                        check = ::phoneModelSetup,
+                        download = PhoneDownload.shared,
+                        later = { delay, task -> main.postDelayed({ checkPhone(task) }, phoneToken, delay) },
+                        shown = { setup, failed -> runOnUiThread { show(setup, failed) } },
+                    )
+                    phoneWatch = watch
+                    checkPhone(watch::refresh)
+                }
+                download.setOnClickListener {
+                    download.isVisible = false
+                    status.setText(R.string.phone_downloading)
+                    PhoneDownload.shared.start()
+                    watch()
+                }
                 setContentView(page {
                     header(provider.title) { finish() }
                     line(label(R.string.phone_disclosure), 24)
                     line(status, 20)
                     line(use)
+                    line(download)
                     line(change)
                     line(forget)
                 })
-                worker.execute {
-                    val available = phoneModelAvailable()
-                    runOnUiThread {
-                        if (isDestroyed || findViewById<View>(R.id.model_status) !== status) return@runOnUiThread
-                        status.setText(if (available) R.string.phone_ready else R.string.phone_unavailable)
-                        if (available) use.visibility = View.VISIBLE
-                    }
-                }
+                phonePage = ::watch
+                watch()
                 return
             }
 
@@ -711,6 +747,26 @@ class ModelSettings : Activity() {
         super.onResume()
         resumed = true
         returned()
+        if (phoneWatch == null && findViewById<View>(R.id.model_status) != null) phonePage?.invoke()
+    }
+
+    private fun checkPhone(task: () -> Unit) {
+        if (isDestroyed || isFinishing) return
+        try {
+            worker.execute(task)
+        } catch (_: RejectedExecutionException) {
+        }
+    }
+
+    private fun stopPhoneWatch() {
+        phoneWatch?.stop()
+        phoneWatch = null
+        main.removeCallbacksAndMessages(phoneToken)
+    }
+
+    private fun leavePhonePage() {
+        stopPhoneWatch()
+        phonePage = null
     }
 
     private fun cancelLookup() {
@@ -721,12 +777,14 @@ class ModelSettings : Activity() {
 
     override fun onPause() {
         resumed = false
+        stopPhoneWatch()
         cancelLookup()
         picker?.dismiss()
         super.onPause()
     }
 
     override fun onDestroy() {
+        leavePhonePage()
         cancelLogin()
         worker.shutdown()
         super.onDestroy()

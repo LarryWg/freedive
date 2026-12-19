@@ -68,7 +68,7 @@ A custom server needs a base URL ending in `/v1` and a model ID. Use HTTPS for r
 
 The picker uses `GET /models` under the base URL. Choose a model that returns strict JSON and has enough context for the target screen. Enable images only for a model that accepts them.
 
-[Gemini Nano](https://developers.google.com/ml-kit/genai/prompt/android/get-started) uses Android’s model through ML Kit. Availability depends on the phone. It uses a shorter prompt and text controls. If Android reports that it is unavailable, the picker explains the status.
+[Gemini Nano](https://developers.google.com/ml-kit/genai/prompt/android/get-started) uses Android’s model through ML Kit. Availability depends on the phone. It uses a shorter prompt and text controls. If the phone supports the model but has not downloaded it, the picker shows **Download Gemini Nano**. The download starts only after you tap it. If Android reports that it is unavailable, the picker explains the status.
 
 ## Sessions and streaming
 
