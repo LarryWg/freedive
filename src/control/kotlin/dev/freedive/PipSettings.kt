@@ -124,6 +124,10 @@ class PipSettings : Activity() {
                     R.drawable.model_next, R.id.pip_entries).apply {
                     setOnClickListener { startActivity(Intent(context, PipEntrySettings::class.java)) }
                 })
+                line(option(R.string.history_title, R.string.history_detail, R.drawable.pip_history,
+                    R.drawable.model_next, R.id.pip_history).apply {
+                    setOnClickListener { startActivity(Intent(context, PipHistory::class.java)) }
+                })
                 line(mic)
                 line(followUp)
                 line(quick)

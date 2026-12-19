@@ -61,6 +61,12 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
 - **Done** can quote a visible result, identify a selected tab, confirm a local numerical comparison, point to a target or finish Pip’s own drawing. **Check the result** means another app needs you to verify the outcome. A model can still choose the wrong control or misinterpret a label.
 
+## Task history
+
+In Pip **Settings**, open **Task history** and turn on **Keep task history**. It starts off. Pip then keeps your last 50 goals on this phone with the time, duration, model, result and the steps it took, such as *Tap “Alarm”*. Typed text, answers, drafts, screen rows and screenshots are never saved. A typed step appears as *Entered text in a field*. Tasks started during a [Live session](custom-models.md#live-sessions) call are not saved.
+
+Tap a task to see its steps. **Run again** starts a new task with the same goal. Nothing is replayed: Pip reads the screen again, previews each step and asks for approval as usual. **Clear history** or turning the setting off deletes the saved tasks. History is excluded from Android backups and device transfers.
+
 ## Across apps
 
 Open Pip from the floating button, the **Ask Pip** Quick Settings tile or the launcher shortcut. You can also select Freedive as your Android assistant. If the app changes as the prompt opens, tap the handle again over the app you want.

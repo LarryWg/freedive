@@ -1,0 +1,29 @@
+<resources>
+    <item type="id" name="pip_history" />
+    <item type="id" name="history_keep" />
+    <item type="id" name="history_clear" />
+    <item type="id" name="history_list" />
+    <item type="id" name="history_run_again" />
+    <string name="history_title">Task history</string>
+    <string name="history_detail">Recent goals and the steps Pip took</string>
+    <string name="history_keep">Keep task history</string>
+    <string name="history_keep_detail">Saves your last 50 goals on this phone with the steps Pip took. Never typed text, answers or screenshots. Not backed up. Turning it off deletes the history.</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_confirm">Delete all saved tasks from this phone? This can’t be undone.</string>
+    <string name="history_empty">No saved tasks yet.</string>
+    <string name="history_off">Task history is off.</string>
+    <string name="history_run_again">Run again</string>
+    <string name="history_run_again_detail">Starts a new task with the same goal. Nothing is replayed: Pip reads the screen again and previews each step.</string>
+    <string name="history_no_steps">Pip didn’t take any steps.</string>
+    <string name="history_answered">Answered</string>
+    <string name="history_draft">Showed a draft</string>
+    <string name="history_entered">Entered text in a field</string>
+    <string name="history_searched">Search %1$s</string>
+    <string name="history_stopped">You stopped it</string>
+    <string name="history_item">%1$s, %2$s</string>
+    <string name="history_step">%1$d. %2$s</string>
+    <plurals name="history_steps">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
+</resources>
