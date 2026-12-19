@@ -4,7 +4,7 @@ Child mode lets Pip babysit a phone you hand to a child. The child stays in apps
 
 ## Start
 
-In **Control**, open **Settings → Child mode (preview)**.
+Open **Control** and switch to the **Child mode** tab next to **Pip**. All child mode setup is on that tab.
 
 1. Choose the approved apps. Android Settings, system installers and Freedive's own screens can't be approved.
 2. Choose who answers:
@@ -15,7 +15,7 @@ In **Control**, open **Settings → Child mode (preview)**.
 4. Set a 4 to 6 digit PIN and a time limit of 15, 30 or 60 minutes, or no limit.
 5. Tap **Start child mode**. Pip opens the first approved app.
 
-Pip's handle shows a lock while child mode is on.
+Pip's handle shows a lock while child mode is on. The tab shows that child mode is on and offers no setup until the PIN ends it.
 
 ## What Pip does
 
@@ -47,4 +47,4 @@ Tap **For grown-ups** on Pip's prompt, or tap the handle when no model is set. E
 
 ## Tests
 
-`ChildModeTest` covers the label rules, PIN hashing and cooldown, the window decision, the time limit, the cover union, consent and the child action policy. `ChildModeDeviceTest` checks that the child's words stay in the user message, that model covers arrive only as row IDs and that setup refuses to start without an approved app. The device tests pass on an Android 15 emulator. Neither has been run on a physical phone.
+`ChildModeTest` covers the label rules, PIN hashing and cooldown, the window decision, the time limit, the cover union, consent and the child action policy. `ChildModeDeviceTest` checks that the child's words stay in the user message, that model covers arrive only as row IDs, the tab's TalkBack roles and selected state, and that setup refuses to start without an approved app or a matching 4 to 6 digit PIN. `ChildModeFlowTest` starts child mode from the tab, then checks that a wrong PIN keeps it on and the right PIN ends it. It needs the Accessibility service, so run it with `-e controlVoice true`. The device tests pass on an Android 15 emulator. Neither has been run on a physical phone.

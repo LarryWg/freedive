@@ -1,6 +1,5 @@
 <resources>
-    <string name="child_mode">儿童模式（预览）</string>
-    <string name="child_mode_detail">Pip 在你批准的应用里照看孩子</string>
+    <string name="control_tab_child">儿童模式</string>
     <string name="child_intro">把手机交给孩子，让 Pip 来照看。Pip 会和孩子聊天，在你选的应用里帮忙，孩子离开时会带他们回来。购买、广告、安装、聊天和分享按钮会被遮住。输入你的 PIN 才能结束儿童模式。</string>
     <string name="child_apps">批准的应用</string>
     <string name="child_loading">正在查找应用…</string>
@@ -26,8 +25,9 @@
     </plurals>
     <string name="child_no_limit">不限时</string>
     <string name="child_limits">开始之前</string>
-    <string name="child_limits_detail">儿童模式只是辅助，不是锁。孩子如果进入 Android 设置，就能关闭 Pip；遮挡也可能漏掉没有标签的按钮或游戏。想更牢靠，请在“设置 → 安全”中同时开启屏幕固定。</string>
+    <string name="child_limits_detail">儿童模式仍是预览版，只是辅助，不是锁。孩子如果进入 Android 设置，就能关闭 Pip；遮挡也可能漏掉没有标签的按钮或游戏。想更牢靠，请在“设置 → 安全”中同时开启屏幕固定。</string>
     <string name="child_start">开始儿童模式</string>
+    <string name="child_running">儿童模式已开启。点按 Pip 并输入 PIN 即可结束。</string>
     <string name="child_need_app">请至少选择一个应用</string>
     <string name="child_need_pin">请使用 4 到 6 位数字的 PIN</string>
     <string name="child_pin_mismatch">两次输入的 PIN 不一致</string>

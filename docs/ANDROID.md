@@ -60,7 +60,7 @@ To draw inside a compatible app, open a blank canvas and name it in your request
 
 ### Child mode
 
-Open **Settings → Child mode (preview)** to hand the phone to a child with Pip as the babysitter. Pip keeps them in approved apps, covers purchases, ads and chat, and ends with your PIN. See [what it does, consent and limits](child-mode.md).
+Switch to the **Child mode** tab in Control to hand the phone to a child with Pip as the babysitter. Pip keeps them in approved apps, covers purchases, ads and chat, and ends with your PIN. See [what it does, consent and limits](child-mode.md).
 
 ## Phone tools
 

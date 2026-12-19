@@ -3,7 +3,6 @@ package dev.freedive
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.res.ColorStateList
-import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
 import android.view.View
@@ -14,48 +13,34 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Switch
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.isVisible
 
-class ChildSettings : Activity() {
-    private val ui by lazy { ControlViews(this) }
+// The Child mode tab of the Control screen.
+internal class ChildSetup(private val host: Activity, private val ui: ControlViews) {
     private val boxes = mutableListOf<CheckBox>()
-    private lateinit var list: LinearLayout
-    private lateinit var models: RadioGroup
-    private lateinit var phone: RadioButton
-    private lateinit var cloud: RadioButton
-    private lateinit var screen: Switch
-    private lateinit var pin: EditText
-    private lateinit var again: EditText
-    private lateinit var limits: RadioGroup
-    private val model = ModelSession.current
+    private val list = ui.column()
+    private val phone: RadioButton
+    private val cloud: RadioButton
+    private val models: RadioGroup
+    private val screen: Switch
+    private val pin: EditText
+    private val again: EditText
+    private val limits: RadioGroup
+    private val form: LinearLayout
+    private val running: TextView
     private var agreed: String? = null
+    private var loading = false
+    val view: LinearLayout
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
-        preparePipWindow()
+    init {
         with(ui) {
-            list = column()
             phone = choice(R.string.child_model_phone, R.id.child_model_phone).apply { available(false) }
             cloud = choice(R.string.child_model_cloud, R.id.child_model_cloud)
-            val config = model?.config
-            val cloudReady = config != null && !config.phone && config.isValid && !config.isRealtime
-            cloud.isVisible = cloudReady
-            if (cloudReady) cloud.text = getString(R.string.child_model_cloud_named, cloudName())
-            models = RadioGroup(this@ChildSettings).apply {
-                addView(choice(R.string.child_model_none, R.id.child_model_none))
-                addView(phone)
-                addView(cloud)
-                check(R.id.child_model_none)
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked == R.id.child_model_cloud && agreed != config?.childTag) agree()
-                    screen.isEnabled = checked != R.id.child_model_none
-                    if (!screen.isEnabled) screen.isChecked = false
-                }
-            }
-            screen = Switch(this@ChildSettings).apply {
+            screen = Switch(host).apply {
                 id = R.id.child_screen
-                text = itemText(R.string.child_screen, getString(R.string.child_screen_detail))
+                text = itemText(R.string.child_screen, host.getString(R.string.child_screen_detail))
                 typeface = font
                 textSize = 16f
                 setTextColor(primaryText)
@@ -64,22 +49,32 @@ class ChildSettings : Activity() {
                 isSaveEnabled = false
                 filterTouchesWhenObscured = true
             }
+            models = RadioGroup(host).apply {
+                addView(choice(R.string.child_model_none, R.id.child_model_none))
+                addView(phone)
+                addView(cloud)
+                check(R.id.child_model_none)
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked == R.id.child_model_cloud && agreed != ModelSession.current?.config?.childTag) agree()
+                    screen.isEnabled = checked != R.id.child_model_none
+                    if (!screen.isEnabled) screen.isChecked = false
+                }
+            }
             pin = pinField(R.string.child_pin_hint, R.id.child_pin)
             again = pinField(R.string.child_pin_again, R.id.child_pin_again)
-            limits = RadioGroup(this@ChildSettings).apply {
+            limits = RadioGroup(host).apply {
                 for (minutes in listOf(15, 30, 60, 0)) addView(choice(0, View.generateViewId()).apply {
                     tag = minutes
-                    text = if (minutes == 0) getString(R.string.child_no_limit)
-                        else resources.getQuantityString(R.plurals.child_minutes, minutes, minutes)
+                    text = if (minutes == 0) host.getString(R.string.child_no_limit)
+                        else host.resources.getQuantityString(R.plurals.child_minutes, minutes, minutes)
                     if (minutes == 30) isChecked = true
                 })
             }
-            setContentView(page {
-                header(R.string.child_mode) { finish() }
-                line(label(R.string.child_intro), 16)
+            list.line(label(R.string.child_loading), 0)
+            form = column().apply {
+                line(label(R.string.child_intro), 0)
                 section(R.string.child_apps)
                 line(list, 4)
-                list.line(label(R.string.child_loading), 0)
                 section(R.string.child_model)
                 line(label(R.string.child_model_detail), 4)
                 line(models, 4)
@@ -94,24 +89,41 @@ class ChildSettings : Activity() {
                 line(button(R.string.child_start, R.id.child_start, primaryText).apply {
                     setOnClickListener { start() }
                 }, 24)
-            })
+            }
+            running = label(R.string.child_running, color = primaryText).apply { id = R.id.child_running }
+            view = column().apply {
+                line(running, 0)
+                line(form, 0)
+            }
         }
+    }
+
+    fun show() {
+        // A running session can only end with the PIN.
+        val active = ChildPrefs(host).active
+        running.isVisible = active
+        form.isVisible = !active
+        val config = ModelSession.current?.config
+        val ready = config != null && !config.phone && config.isValid && !config.isRealtime
+        cloud.isVisible = ready
+        if (ready) cloud.text = host.getString(R.string.child_model_cloud_named, cloudName())
+        if (models.checkedRadioButtonId == R.id.child_model_cloud && (!ready || agreed != config?.childTag)) {
+            models.check(R.id.child_model_none)
+        }
+        if (loading || boxes.isNotEmpty()) return
+        loading = true
         Thread {
-            val apps = agentDirectory().entries()
-            val ready = phoneModelAvailable()
-            runOnUiThread { if (!isDestroyed) fill(apps, ready) }
+            val apps = host.agentDirectory().entries()
+            val phoneReady = phoneModelAvailable()
+            host.runOnUiThread { if (!host.isDestroyed) fill(apps, phoneReady) }
         }.start()
     }
 
-    override fun onResume() {
-        super.onResume()
-        // A running session can only end with the PIN.
-        if (ChildPrefs(this).active) finish()
-    }
+    private fun cloudName() = ModelSession.current?.config?.let {
+        host.getString(it.provider.title) + " (" + it.model + ")"
+    }.orEmpty()
 
-    private fun cloudName() = model?.config?.let { getString(it.provider.title) + " (" + it.model + ")" }.orEmpty()
-
-    private fun ControlViews.choice(title: Int, viewId: Int) = RadioButton(this@ChildSettings).apply {
+    private fun ControlViews.choice(title: Int, viewId: Int) = RadioButton(host).apply {
         id = viewId
         if (title != 0) setText(title)
         typeface = font
@@ -140,7 +152,7 @@ class ChildSettings : Activity() {
         list.removeAllViews()
         if (apps.isEmpty()) list.line(label(R.string.child_no_apps), 0)
         for (app in apps) {
-            val box = CheckBox(this@ChildSettings).apply {
+            val box = CheckBox(host).apply {
                 text = app.label
                 tag = app.packageName
                 typeface = font
@@ -155,18 +167,18 @@ class ChildSettings : Activity() {
             list.line(box, 0)
         }
         phone.available(phoneReady)
-        if (!phoneReady) phone.text = getString(R.string.child_model_phone_missing)
+        if (!phoneReady) phone.text = host.getString(R.string.child_model_phone_missing)
         else if (models.checkedRadioButtonId == R.id.child_model_none) models.check(R.id.child_model_phone)
     }
 
     // A cloud model needs a separate, explicit yes from the parent.
     private fun agree() {
-        val tag = model?.config?.childTag ?: return models.check(R.id.child_model_none)
+        val tag = ModelSession.current?.config?.childTag ?: return models.check(R.id.child_model_none)
         with(ui) {
-            val dialog = AlertDialog.Builder(this@ChildSettings).create()
+            val dialog = AlertDialog.Builder(host).create()
             dialog.setView(page {
                 line(title(R.string.child_cloud_title, 24), 8)
-                line(label(size = 15).apply { text = getString(R.string.child_cloud_detail, cloudName()) }, 14)
+                line(label(size = 15).apply { text = host.getString(R.string.child_cloud_detail, cloudName()) }, 14)
                 line(button(R.string.child_cloud_agree, R.id.child_cloud_agree, primaryText).apply {
                     setOnClickListener {
                         agreed = tag
@@ -183,6 +195,7 @@ class ChildSettings : Activity() {
     }
 
     private fun start() {
+        if (ChildPrefs(host).active) return show()
         val apps = boxes.filter { it.isChecked }.map { it.tag as String }
         val code = pin.text.toString()
         val message = when {
@@ -191,20 +204,21 @@ class ChildSettings : Activity() {
             code != again.text.toString() -> R.string.child_pin_mismatch
             else -> 0
         }
-        if (message != 0) return Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-        val service = ControlService.connected ?: return accessSettings()
+        if (message != 0) return Toast.makeText(host, message, Toast.LENGTH_SHORT).show()
+        val service = ControlService.connected ?: return host.accessSettings()
         val selected = models.checkedRadioButtonId
+        val tag = ModelSession.current?.config?.childTag
         val consent = ChildConsent(
             phone = selected == R.id.child_model_phone,
-            cloud = agreed?.takeIf { selected == R.id.child_model_cloud && it == model?.config?.childTag },
+            cloud = agreed?.takeIf { selected == R.id.child_model_cloud && it == tag },
             screen = screen.isChecked && selected != R.id.child_model_none
         )
-        val minutes = findViewById<RadioButton>(limits.checkedRadioButtonId)?.tag as? Int ?: 30
-        ChildPrefs(this).start(apps, code, minutes, consent, System.currentTimeMillis())
+        val minutes = limits.findViewById<RadioButton>(limits.checkedRadioButtonId)?.tag as? Int ?: 30
+        ChildPrefs(host).start(apps, code, minutes, consent, System.currentTimeMillis())
         pin.text.clear()
         again.text.clear()
-        if (service.startChildMode()) return finish()
-        ChildPrefs(this).finish()
-        Toast.makeText(this, R.string.control_settings_error, Toast.LENGTH_SHORT).show()
+        if (service.startChildMode()) return show()
+        ChildPrefs(host).finish()
+        Toast.makeText(host, R.string.control_settings_error, Toast.LENGTH_SHORT).show()
     }
 }

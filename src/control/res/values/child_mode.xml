@@ -1,5 +1,7 @@
 <resources>
-    <item type="id" name="child_mode" />
+    <item type="id" name="control_tab_pip" />
+    <item type="id" name="control_tab_child" />
+    <item type="id" name="child_running" />
     <item type="id" name="child_model_none" />
     <item type="id" name="child_model_phone" />
     <item type="id" name="child_model_cloud" />
@@ -12,8 +14,8 @@
     <item type="id" name="child_lock" />
     <item type="id" name="child_pin_dots" />
     <item type="id" name="child_cancel" />
-    <string name="child_mode">Child mode (preview)</string>
-    <string name="child_mode_detail">Pip babysits in the apps you approve</string>
+    <string name="control_tab_pip" translatable="false">Pip</string>
+    <string name="control_tab_child">Child mode</string>
     <string name="child_intro">Hand the phone to a child with Pip as the babysitter. Pip talks with them, helps inside the apps you pick and brings them back if they leave. Buttons for buying, ads, installs, chat and sharing get covered. Your PIN ends child mode.</string>
     <string name="child_apps">Approved apps</string>
     <string name="child_loading">Finding apps…</string>
@@ -40,8 +42,9 @@
     </plurals>
     <string name="child_no_limit">No limit</string>
     <string name="child_limits">Before you start</string>
-    <string name="child_limits_detail">Child mode is a helper, not a lock. A child who reaches Android Settings can turn off Pip, and covers can miss unlabeled buttons or games. For a stronger lock, also turn on App pinning in Settings → Security.</string>
+    <string name="child_limits_detail">Child mode is a preview and a helper, not a lock. A child who reaches Android Settings can turn off Pip, and covers can miss unlabeled buttons or games. For a stronger lock, also turn on App pinning in Settings → Security.</string>
     <string name="child_start">Start child mode</string>
+    <string name="child_running">Child mode is on. Tap Pip and enter your PIN to finish.</string>
     <string name="child_need_app">Choose at least one app</string>
     <string name="child_need_pin">Use a PIN of 4 to 6 digits</string>
     <string name="child_pin_mismatch">The PINs don’t match</string>

@@ -1,7 +1,13 @@
 package dev.freedive
 
+import android.app.Activity
 import android.content.Intent
+import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.CheckBox
+import android.widget.EditText
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
@@ -45,21 +51,85 @@ class ChildModeDeviceTest {
         }
     }
 
-    @Test fun setupIsSecureAndNeedsAnApprovedApp() {
+    @Test fun childModeHasItsOwnTabAndRefusesAnIncompleteSetup() {
         val context = inst.targetContext
         ChildPrefs(context).finish()
-        val host = inst.startActivitySync(Intent(context, ChildSettings::class.java)
+        val host = inst.startActivitySync(Intent(context, ControlActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         try {
             inst.runOnMainSync {
                 assertTrue(host.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
-                host.findViewById<android.widget.EditText>(R.id.child_pin).setText("2468")
-                host.findViewById<android.widget.EditText>(R.id.child_pin_again).setText("2468")
-                host.findViewById<android.view.View>(R.id.child_start).performClick()
-                assertFalse(ChildPrefs(context).active)
+                assertEquals(R.id.control_tab_pip, host.shownTab().id)
+                assertTrue(host.findViewById<View>(R.id.model_prompt).isShown)
+                assertFalse(host.findViewById<View>(R.id.child_start).isShown)
+                val tab = host.shown(R.id.control_tab_child).single()
+                val info = tab.createAccessibilityNodeInfo()
+                assertEquals("android.app.ActionBar\$Tab", info.className)
+                assertEquals(1, info.collectionItemInfo.columnIndex)
+                assertFalse(info.collectionItemInfo.isSelected || info.isSelected)
+                assertEquals("android.widget.TabWidget", (tab.parent as View).createAccessibilityNodeInfo().className)
+                assertTrue(tab.isFocusable && tab.filterTouchesWhenObscured)
+                tab.performClick()
+                val chosen = host.shownTab()
+                assertEquals(R.id.control_tab_child, chosen.id)
+                assertTrue(chosen.createAccessibilityNodeInfo().run { isSelected && collectionItemInfo.isSelected })
+                assertFalse(host.findViewById<View>(R.id.model_prompt).isShown)
+                assertTrue(host.findViewById<View>(R.id.child_start).isShown)
+                assertFalse(host.findViewById<View>(R.id.child_running).isShown)
+            }
+            fun start(pin: String, again: String) = inst.runOnMainSync {
+                host.findViewById<EditText>(R.id.child_pin).setText(pin)
+                host.findViewById<EditText>(R.id.child_pin_again).setText(again)
+                host.findViewById<View>(R.id.child_start).performClick()
+            }
+            start("2468", "2468")
+            assertFalse(ChildPrefs(context).active)
+            val box = host.awaitApp()
+            inst.runOnMainSync { box.isChecked = true }
+            for ((pin, again) in listOf("" to "", "123" to "123", "2468" to "2469", "12a4" to "12a4")) {
+                start(pin, again)
+                assertFalse(pin, ChildPrefs(context).active)
+            }
+            inst.runOnMainSync { host.shown(R.id.control_tab_pip).single().performClick() }
+            inst.runOnMainSync {
+                assertEquals(R.id.control_tab_pip, host.shownTab().id)
+                assertTrue(host.findViewById<View>(R.id.model_prompt).isShown)
             }
         } finally {
             inst.runOnMainSync { host.finish() }
         }
     }
+}
+
+internal fun Activity.shown(id: Int): List<View> {
+    val found = mutableListOf<View>()
+    fun walk(view: View) {
+        if (view.id == id && view.isShown) found += view
+        if (view is ViewGroup) for (i in 0 until view.childCount) walk(view.getChildAt(i))
+    }
+    walk(window.decorView)
+    return found
+}
+
+internal fun Activity.shownTab() = (shown(R.id.control_tab_pip) + shown(R.id.control_tab_child)).single { it.isSelected }
+
+internal fun Activity.awaitApp(): CheckBox {
+    val inst = InstrumentationRegistry.getInstrumentation()
+    val end = SystemClock.uptimeMillis() + 8_000
+    while (SystemClock.uptimeMillis() < end) {
+        var box: CheckBox? = null
+        inst.runOnMainSync {
+            val list = findViewById<View>(R.id.child_start).parent as ViewGroup
+            val boxes = mutableListOf<CheckBox>()
+            fun walk(view: View) {
+                if (view is CheckBox && view.tag is String) boxes += view
+                if (view is ViewGroup) for (i in 0 until view.childCount) walk(view.getChildAt(i))
+            }
+            walk(list)
+            box = boxes.firstOrNull { it.tag == "dev.freedive" } ?: boxes.firstOrNull()
+        }
+        box?.let { return it }
+        SystemClock.sleep(100)
+    }
+    error("No approvable app")
 }

@@ -127,10 +127,6 @@ class PipSettings : Activity() {
                 line(mic)
                 line(followUp)
                 line(quick)
-                line(option(R.string.child_mode, R.string.child_mode_detail, R.drawable.child_lock,
-                    R.drawable.model_next, R.id.child_mode).apply {
-                    setOnClickListener { startActivity(Intent(context, ChildSettings::class.java)) }
-                })
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,
                     R.drawable.model_next, R.id.pip_tools).apply {
                     setOnClickListener {
