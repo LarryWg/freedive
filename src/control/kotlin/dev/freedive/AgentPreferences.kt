@@ -10,6 +10,12 @@ internal var Context.followUpVoiceEnabled: Boolean
         putBoolean("follow_up_voice", value)
     }
 
+internal var Context.teachMode: Boolean
+    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("teach_mode", false)
+    set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {
+        putBoolean("teach_mode", value)
+    }
+
 internal val PlannerConfig.supportsVision: Boolean
     get() = Build.VERSION.SDK_INT >= 34 && !phone && provider != ModelProvider.DEEPSEEK
 

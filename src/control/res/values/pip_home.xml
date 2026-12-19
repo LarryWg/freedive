@@ -53,4 +53,6 @@
     <string name="pip_follow_up_detail">With a standard model, tap the mic once. After a successful task, Pip listens again using speech recognition on this phone. Tap Stop at any time. Silence, a failed task, or two minutes ends the session.</string>
     <string name="pip_follow_up_listening">Hands-free · Listening</string>
     <string name="pip_follow_up_soon">Mic restarts shortly</string>
+    <string name="pip_teach">Teach me instead</string>
+    <string name="pip_teach_detail">Pip points to each control and explains it. You tap and type yourself. Pip never acts for you. Start a single request with “Show me how to…”.</string>
 </resources>

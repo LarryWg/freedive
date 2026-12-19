@@ -652,6 +652,53 @@ class AgentSessionTest {
         assertEquals(home, device.currentPackageName)
     }
 
+    @Test fun teachModePointsAndWaitsForTheUserToTap() {
+        main { context.agentScreenAccess = true }
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity --ez persistent true")
+        assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
+        fun row(label: String) = lastRequest.getJSONArray("screen").let { rows ->
+            (0 until rows.length()).map(rows::getJSONArray).single { it.getString(1) == label }
+        }
+        val goal = "Show me how to open the item"
+        val say = "Tap Open to see the item"
+        request(goal).use {
+            it.reply("""{"point":${row("Open").getInt(0)},"say":"$say"}""")
+        }
+        val step = context.getString(R.string.teach_step, 1, say)
+        assertTrue(device.wait(Until.hasObject(view("screen_progress").text(step)), 6_000))
+        assertEquals(context.getString(R.string.teach_heading), visible("agent_state").text)
+        ready(R.string.teach_skip)
+        SystemClock.sleep(600)
+        assertTrue("Pip must not tap in teach mode", device.hasObject(By.text("Ready")))
+        assertFalse(device.hasObject(By.text("Opened")))
+        device.findObject(By.text("Open")).click()
+        request(goal, start = false).use {
+            row("Opened")
+            assertTrue(lastRequest.getJSONArray("history").toString().contains("the user changed the screen"))
+            it.reply("""{"done":"Opened"}""")
+        }
+        assertTrue(device.wait(Until.hasObject(view("agent_state").text(context.getString(R.string.agent_done))), 5_000))
+    }
+
+    @Test fun teachModeRefusesToActAndSkipAsksForAnotherStep() {
+        main { context.agentScreenAccess = true }
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity --ez persistent true")
+        assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
+        val goal = "Teach me to refresh this page"
+        request(goal).use { it.reply("""{"tap":1}""") }
+        request(goal, start = false).use {
+            assertTrue(lastRequest.getString("lastResult").startsWith("Teach mode"))
+            it.reply("""{"say":"Look for the Refresh label"}""")
+        }
+        ready(R.string.teach_skip).click()
+        request(goal, start = false).use {
+            assertTrue(lastRequest.getJSONArray("history").toString().contains("skipped by the user"))
+            it.reply("""{"blocked":true}""")
+        }
+        assertTrue(device.hasObject(By.text("Ready")))
+        assertFalse(device.hasObject(By.text("Refreshing")))
+    }
+
     @Test fun liveModeNeedsFreshConsentAfterRevocationOrModelChange() {
         fun session() = ModelSession(PlannerConfig("http://127.0.0.1:8080/v1", "realtime/demo"), null)
         main {

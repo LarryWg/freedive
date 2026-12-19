@@ -52,4 +52,6 @@
     <string name="pip_follow_up_detail">使用标准模型时，点按一次麦克风。任务成功后，Pip 会使用本机语音识别继续聆听。可随时点按停止。静默、任务失败或达到两分钟时，聆听会结束。</string>
     <string name="pip_follow_up_listening">免手动 · 正在聆听</string>
     <string name="pip_follow_up_soon">即将重新聆听</string>
+    <string name="pip_teach">改为教我操作</string>
+    <string name="pip_teach_detail">Pip 会指出每个控件并加以说明，由你自己点按和输入。Pip 不会替你操作。也可以用“教我怎么…”开始单次请求。</string>
 </resources>

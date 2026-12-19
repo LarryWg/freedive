@@ -15,6 +15,7 @@
 | “Show me where to change how my phone rings.” | Pip opens Android’s Sound page. You choose the ringtone. |
 | “Hide the keyboard.” | The editor stays open with your draft intact. |
 | “Where is the timer in Clock?” | Pip’s cursor points to Timer without tapping. |
+| “Show me how to set a timer in Clock.” | Pip points to each step and waits for you to tap. |
 | “What is 7 times 9 in Calculator?” | Pip taps the keypad and checks the result for 63. |
 | “Open Files and search for orchids.” | The query goes into the named app’s empty search field. |
 | “Draw a hummingbird at a flower.” | The drawing builds up line by line. Save it or dismiss it. |
@@ -60,6 +61,14 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
 - **Done** can quote a visible result, identify a selected tab, confirm a local numerical comparison, point to a target or finish Pip’s own drawing. **Check the result** means another app needs you to verify the outcome. A model can still choose the wrong control or misinterpret a label.
+
+## Teach mode
+
+Start a request with *“Show me how to…”* or *“Teach me…”*, or turn on **Settings → Teach me instead** for every request. Pip points to the next control and explains the step in a short sentence. You tap, type, scroll and open apps yourself. Pip never acts in this mode.
+
+The strip shows the step number and the explanation, for example *Step 2: Tap Timer*. When you change the screen, Pip looks at it and suggests the next step. If you tap something else, it continues from where you are. For typing, Pip points to the field and tells you what to enter. To open an app, it points to its icon when visible or tells you where to find it.
+
+Tap **Skip** for a different step, or the red square to stop. Teach mode needs **Agent mode**. Screen text is still data. Pip won’t point to controls that sign in, pay, send, delete or grant access. Those steps stay with you. Time spent waiting for you doesn’t count toward the run limit. After two minutes without a change, Pip ends with *Still here when you’re ready*.
 
 ## Across apps
 
