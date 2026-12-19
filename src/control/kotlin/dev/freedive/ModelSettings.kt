@@ -177,13 +177,49 @@ class ModelSettings : Activity() {
         super.onCreate(state)
         ControlService.connected?.hide()
         preparePipWindow()
+        restoreModel()
         val previous = ModelSession.current
+        val saved = modelMemory.savedModel()
         if (intent.action == LiveSettings.CHOOSE_PLANNER) {
-            return configure(ModelProvider.OPENAI, previous?.takeIf { it.config.provider == ModelProvider.OPENAI })
+            val openAi = previous?.takeIf { it.config.provider == ModelProvider.OPENAI }
+            val remembered = saved?.takeIf { previous == null && it.provider == ModelProvider.OPENAI }
+            return configure(ModelProvider.OPENAI, openAi?.config ?: remembered?.config(),
+                openAi?.rates ?: remembered?.rates)
         }
         val account = previous?.config?.account
-        if (account != null) connected(account, previous.config.model)
-        else if (previous == null) providers() else configure(previous.config.provider, previous)
+        when {
+            account != null -> connected(account, previous.config.model)
+            previous != null -> configure(previous.config.provider, previous.config, previous.rates)
+            saved == null -> providers()
+            saved.resume == ModelResume.SIGN_IN -> signInAgain(saved)
+            else -> configure(saved.provider, saved.config(), saved.rates)
+        }
+    }
+
+    private fun ControlViews.forgetButton() = button(R.string.model_forget, R.id.model_reset).apply {
+        setTextColor(rose)
+        background = ripple(ink)
+        isGone = ModelSession.current == null && modelMemory.savedModel() == null
+        setOnClickListener {
+            agentScreenAccess = false
+            ModelSession.current = null
+            modelMemory.forgetModel()
+            finish()
+        }
+    }
+
+    private fun signInAgain(saved: SavedModel): Unit = with(ControlViews(this)) {
+        val chat = saved.provider == ModelProvider.CHATGPT
+        setContentView(page {
+            header(saved.provider.title) { finish() }
+            line(label(size = 16).apply { text = getString(R.string.model_sign_in_again, saved.model) }, 24)
+            line(button(if (chat) R.string.sign_in_chatgpt else R.string.sign_in_openrouter,
+                if (chat) R.id.login_chatgpt else R.id.login_openrouter, primaryText).apply {
+                setOnClickListener { signIn(saved.provider) }
+            })
+            line(button(R.string.model_change, R.id.model_provider).apply { setOnClickListener { providers() } })
+            line(forgetButton())
+        })
     }
 
     private fun providers(problem: Int? = null): Unit = with(ControlViews(this)) {
@@ -249,21 +285,12 @@ class ModelSettings : Activity() {
         })
     }
 
-    private fun configure(provider: ModelProvider, previous: ModelSession?) {
+    private fun configure(provider: ModelProvider, previous: PlannerConfig?, previousRates: TokenRates? = null) {
         with(ControlViews(this)) {
             val change = button(R.string.model_change, R.id.model_provider).apply {
                 setOnClickListener { providers() }
             }
-            val forget = button(R.string.model_forget, R.id.model_reset).apply {
-                setTextColor(rose)
-                background = ripple(ink)
-                visibility = if (ModelSession.current == null) View.GONE else View.VISIBLE
-                setOnClickListener {
-                    agentScreenAccess = false
-                    ModelSession.current = null
-                    finish()
-                }
-            }
+            val forget = forgetButton()
             if (provider == ModelProvider.PHONE) {
                 val status = label(R.string.phone_checking).apply {
                     id = R.id.model_status
@@ -273,6 +300,7 @@ class ModelSettings : Activity() {
                     visibility = View.GONE
                     setOnClickListener {
                         ModelSession.current = ModelSession(PlannerConfig.phone(), null)
+                        modelMemory.saveModel(PlannerConfig.phone(), null)
                         finish()
                     }
                 }
@@ -298,25 +326,27 @@ class ModelSettings : Activity() {
             val custom = provider == ModelProvider.CUSTOM
             val url = field(R.string.model_url_hint, R.id.model_url).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-                setText(previous?.config?.baseUrl ?: provider.url)
+                setText(previous?.baseUrl ?: provider.url)
             }
             val name = field(R.string.model_id_hint, R.id.model_id).apply {
-                setText(previous?.config?.model.orEmpty())
+                setText(previous?.model.orEmpty())
             }
             val noThinking = check(R.string.model_no_thinking, R.id.model_short).apply {
-                isChecked = previous?.config?.noThinking == true
+                isChecked = previous?.noThinking == true
             }
             val key = field(R.string.model_key_hint, R.id.model_token).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 typeface = font
-                setText(previous?.config?.token.orEmpty())
+                setText(previous?.token.orEmpty())
             }
+            val keyAgain = ModelSession.current == null && previous != null &&
+                modelMemory.savedModel()?.resume == ModelResume.KEY
             fun price(hint: Int, id: Int, default: BigDecimal?) = field(hint, id).apply {
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                 setText(default?.toPlainString().orEmpty())
             }
-            val input = price(R.string.model_in, R.id.model_input_rate, previous?.rates?.input)
-            val output = price(R.string.model_out, R.id.model_output_rate, previous?.rates?.output)
+            val input = price(R.string.model_in, R.id.model_input_rate, previousRates?.input)
+            val output = price(R.string.model_out, R.id.model_output_rate, previousRates?.output)
             val note = label(size = 14).apply {
                 id = R.id.model_quote
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -426,6 +456,7 @@ class ModelSettings : Activity() {
                         note.setText(R.string.model_bad_rates)
                     } else {
                         ModelSession.current = ModelSession(config, rates)
+                        modelMemory.saveModel(config, rates)
                         key.text.clear()
                         finish()
                     }
@@ -464,6 +495,7 @@ class ModelSettings : Activity() {
                 }
                 if (provider.requiresKey || custom) {
                     section(if (custom) R.string.model_key else R.string.model_with_key)
+                    if (keyAgain) line(label(R.string.model_key_again, 15, mint), 8)
                     line(key)
                     line(label(R.string.model_memory, 14))
                 }
@@ -477,6 +509,7 @@ class ModelSettings : Activity() {
                 line(options, 0)
                 line(forget)
             })
+            if (keyAgain) key.requestFocus()
         }
     }
 
@@ -638,10 +671,21 @@ class ModelSettings : Activity() {
                         status.setTextColor(mint)
                         status.text = ready
                         var pending: ModelTransport? = transport
-                        showModels(catalog.models, onDismiss = { pending?.close() }) { selected ->
+                        val remembered = modelMemory.savedModel()
+                            ?.takeIf { it.provider == provider && it.resume == ModelResume.SIGN_IN }
+                        val models = catalog.models.sortedByDescending {
+                            when {
+                                remembered == null || it.id != remembered.model -> 0
+                                it.effort == remembered.effort -> 2
+                                else -> 1
+                            }
+                        }
+                        showModels(models, onDismiss = { pending?.close() }) { selected ->
                             val connection = pending ?: return@showModels
                             pending = null
-                            ModelSession.current = ModelSession(config(selected.id, selected.effort), null, connection)
+                            val chosen = config(selected.id, selected.effort)
+                            ModelSession.current = ModelSession(chosen, null, connection)
+                            modelMemory.saveModel(chosen, null)
                             finish()
                         }
                     }
@@ -674,6 +718,8 @@ class ModelSettings : Activity() {
                         agentScreenAccess = false
                         ModelSession.current = null
                     }
+                    modelMemory.savedModel()?.takeIf { it.provider == provider && it.resume == ModelResume.SIGN_IN }
+                        ?.let { modelMemory.forgetModel() }
                     worker.execute {
                         val message = try {
                             account.signOut()

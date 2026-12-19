@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,11 +15,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelSettingsTest {
-    private fun withSettings(block: (Activity) -> Unit) {
+    private val memory = InstrumentationRegistry.getInstrumentation().targetContext.modelMemory
+
+    private fun <T> keepingMemory(block: () -> T): T {
+        val saved = memory.all.filterKeys { it.startsWith("model_") }
+        try {
+            return block()
+        } finally {
+            memory.forgetModel()
+            memory.edit {
+                for ((key, value) in saved) when (value) {
+                    is String -> putString(key, value)
+                    is Boolean -> putBoolean(key, value)
+                }
+            }
+        }
+    }
+
+    private fun withSettings(
+        session: ModelSession? = ModelSession(PlannerConfig("https://first.example/v1", "test", "example-only",
+            noThinking = true), TokenRates.parse("0.50", "2")),
+        block: (Activity) -> Unit
+    ) = keepingMemory {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val before = ModelSession.current
-        ModelSession.current = ModelSession(PlannerConfig("https://first.example/v1", "test", "example-only", noThinking = true),
-            TokenRates.parse("0.50", "2"))
+        ModelSession.current = session
         val activity = instrumentation.startActivitySync(Intent(instrumentation.targetContext, ModelSettings::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         try {
@@ -123,5 +144,28 @@ class ModelSettingsTest {
         assertTrue(quote.text.contains("USD 0"))
         assertTrue(host.findViewById<TextView>(R.id.model_reset).performClick())
         assertNull(ModelSession.current)
+    }
+
+    @Test fun aRememberedKeyProviderAsksForTheKeyAndForgetClearsIt() = keepingMemory {
+        val provider = ModelProvider.DEEPSEEK
+        memory.saveModel(PlannerConfig(provider.url, "example-chat", "example-only", provider = provider), null)
+        assertTrue(memory.all.values.none { it.toString().contains("example-only") })
+        withSettings(null) { host ->
+            assertNull(ModelSession.current)
+            assertEquals("example-chat", host.findViewById<EditText>(R.id.model_id).text.toString())
+            val key = host.findViewById<EditText>(R.id.model_token)
+            assertTrue(key.text.isEmpty() && key.hasFocus())
+            assertTrue(host.findViewById<View>(R.id.model_reset).isShown)
+            host.findViewById<View>(R.id.model_reset).performClick()
+            assertNull(memory.savedModel())
+        }
+    }
+
+    @Test fun usingAModelRemembersItWithoutTheKey() = withSettings { host ->
+        assertTrue(host.findViewById<TextView>(R.id.model_apply).performClick())
+        val saved = requireNotNull(memory.savedModel())
+        assertEquals("https://first.example/v1", saved.baseUrl)
+        assertEquals(ModelResume.KEY, saved.resume)
+        assertTrue(memory.all.values.none { it.toString().contains("example-only") })
     }
 }

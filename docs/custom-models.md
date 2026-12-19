@@ -72,7 +72,7 @@ The picker uses `GET /models` under the base URL. Choose a model that returns st
 
 ## Sessions and streaming
 
-Pip connects directly to the selected provider. A [session](../src/control/kotlin/dev/freedive/ModelTransport.kt) reuses HTTP connections or the phone model client across requests. Idle connections may close. Switching models, forgetting a connection or signing out cancels requests on the old session. The selection and screen consent expire when Android ends the app process.
+Pip connects directly to the selected provider. A [session](../src/control/kotlin/dev/freedive/ModelTransport.kt) reuses HTTP connections or the phone model client across requests. Idle connections may close. Switching models, forgetting a connection or signing out cancels requests on the old session. Keys, sign-in tokens and screen consent expire when Android ends the app process. Freedive remembers the selection. On the next start, a keyless server or an available Gemini Nano reconnects. Other providers fill in the model and ask for the key or a new sign-in. Agent mode starts off.
 
 Standard server connections request a stream from `POST /chat/completions`. A compatible server can return server-sent events (`text/event-stream`) or one complete JSON response to the same request. ChatGPT sign-in uses a Responses stream at `POST /responses`. A connection failure never switches providers.
 
@@ -103,7 +103,7 @@ Other connections and unrecognized model IDs use provider defaults. Models can i
 - With **Agent mode** on, a screen request can include visible labels and their action types, the current app name, apps mentioned in the goal and recent results. Filled editor values are omitted from the text list. Visible text elsewhere can still contain private information.
 - For an explicit launch or a tab in a named app, such as *“Show me the Saved tab in Sketch Pad”*, Pip can request the launch without sending rows, images or history from the previous app. The model still chooses whether to open the named app. Pip checks the new screen before taking another step.
 - **Share screenshots** samples the active app on Android 14+ during a task. A request-based model receives a checked image with a screen observation. A Realtime session with **Live mode** enabled can receive changing frames as the task runs. Android can deny capture. Pip omits the image when its checks fail. Text filtering cannot remove every private detail from an image.
-- Credentials stay in memory for the session. Use **Forget model** for a manual connection or **Sign out** for an account. A provider can retain requests according to its own terms.
+- Keys and sign-in tokens stay in memory and are never saved. Freedive saves the provider, model ID, custom server address, thinking or reasoning option and cost rates in app storage excluded from backup. **Forget model** or **Sign out** clears them. A provider can retain requests according to its own terms.
 
 ## Cost and limits
 

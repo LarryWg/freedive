@@ -11,7 +11,12 @@
     <string name="model_live_ready">Live mode is optional. After saving, turn on Agent mode and Live mode in Settings to stream as you speak.</string>
     <string name="model_key">API key · optional</string>
     <string name="model_key_hint">Paste API key</string>
-    <string name="model_memory">Your key stays in memory for this session and goes only to this server.</string>
+    <string name="model_memory">Your key goes only to this server. Freedive remembers the provider and model on this phone, but not the key.</string>
+    <string name="model_key_again">Enter your key to continue.</string>
+    <string name="model_saved_key">%1$s: enter your key</string>
+    <string name="model_saved_sign_in">%1$s: sign in again</string>
+    <string name="model_sign_in_continue">Sign in again to continue.</string>
+    <string name="model_sign_in_again">Sign in again to use %1$s. Freedive remembers the model, not your sign-in.</string>
     <string name="model_rates">Optional cost estimate</string>
     <string name="model_rate_hint">USD per million tokens. Enter both rates or leave both blank.</string>
     <string name="model_in">Input</string>
@@ -23,7 +28,7 @@
     <string name="model_no_usage">No token usage reported. Check your provider for charges.</string>
     <string name="model_bad_rates">Use two nonnegative rates with at most six decimal places, or leave both blank.</string>
     <string name="model_bad_config">Check the key and server address. Custom URLs must end in /v1. HTTP works only on 127.0.0.1 without a key.</string>
-    <string name="model_use">Use for this session</string>
+    <string name="model_use">Use this model</string>
     <string name="model_forget">Forget model</string>
     <string name="model_ask">Ask model</string>
     <string name="model_open">Open %1$s</string>
