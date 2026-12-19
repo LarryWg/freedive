@@ -10,6 +10,7 @@ import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -45,9 +46,10 @@ class AgentSessionTest {
 
     private fun main(block: () -> Unit) = inst.runOnMainSync(block)
     private fun view(id: String) = By.res(context.packageName, id)
-    private fun visible(id: String) = checkNotNull(device.wait(Until.findObject(view(id)), 6_000)) {
-        "Missing $id. Pip status ${device.findObject(view("screen_progress"))?.text}"
-    }
+    private fun status() = "Pip status ${device.findObject(view("screen_progress"))?.text}"
+    private fun visible(id: String) = checkNotNull(device.wait(Until.findObject(view(id)), 6_000)) { "Missing $id. ${status()}" }
+    private fun shows(selector: BySelector, timeout: Long = 6_000) =
+        assertTrue("Missing $selector. ${status()}", device.wait(Until.hasObject(selector), timeout))
     private fun ready(label: Int) = checkNotNull(device.wait(
         Until.findObject(view(if (label == R.string.agent_allow) "screen_approve" else "agent_action").text(context.getString(label)).enabled(true)), 6_000
     ))
@@ -66,7 +68,15 @@ class AgentSessionTest {
             context.quickNavigation = true
         }
         device.pressHome()
-        device.waitForIdle()
+        val launcher = checkNotNull(device.launcherPackageName)
+        assertTrue("Home did not take focus", waitUntil(6_000) { service.tree.sessionSource()?.packageName == launcher })
+        // A review stops when the screen changes, so let the Home animation finish first.
+        device.waitForIdle(3_000)
+    }
+
+    private fun typedApp(): LaunchableApp {
+        assumeTrue("Install the typed debug APK", device.executeShellCommand("pm path dev.freedive").startsWith("package:"))
+        return context.agentDirectory().entries().single { it.packageName == "dev.freedive" }
     }
 
     @After fun restore() {
@@ -184,19 +194,16 @@ class AgentSessionTest {
         device.waitForIdle()
         service.awaitKeyboard(true)
         request("Put the keyboard away").use { it.reply("""{"hideKeyboard":true}""") }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_keyboard_hidden))), 6_000))
+        shows(By.text(context.getString(R.string.agent_keyboard_hidden)))
         assertFalse(service.keyboardVisible())
         assertEquals("cat", editor.text)
     }
 
     @Test fun backCanContinueWithoutSendingTheUnexpectedApp() {
         val launcher = checkNotNull(device.launcherPackageName)
-        assertTrue("Home did not take focus", device.wait({
-            service.tree.sessionSource()?.packageName == launcher
-        }, 6_000))
         val target = "${inst.context.packageName}/dev.freedive.GestureTargetActivity"
         device.executeShellCommand("am start -W -S -n $target --ez slowBack true")
-        assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
+        shows(By.text("Ready"), 5_000)
         device.awaitFixtureSource(service.tree)
         service.awaitKeyboard(false)
         val goal = "Go back and then bring up the display settings"
@@ -213,15 +220,15 @@ class AgentSessionTest {
             peer.begin(whileListening = true)
             peer.done("""{"back":true,"continue":true}""")
             val input = peer.begin(whileListening = true)
-            assertEquals(1, input.length())
+            assertEquals("Turn after Back: $input, items ${peer.skipped}".take(4_000), 1, input.length())
             val turn = JSONObject(input.getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"))
             assertEquals(goal, turn.getString("goal"))
             assertFalse(turn.has("app"))
             assertFalse(turn.has("screen"))
             assertTrue(turn.getJSONArray("history").length() > 0)
-            assertTrue(device.wait(Until.hasObject(By.pkg(launcher).depth(0)), 5_000))
+            shows(By.pkg(launcher).depth(0), 5_000)
             peer.done("""{"settings":"display"}""")
-            assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings").textStartsWith("Display")), 6_000))
+            shows(By.pkg("com.android.settings").textStartsWith("Display"))
             assertTrue("Unexpected Realtime update after Back", peer.disconnected())
         }
     }
@@ -230,7 +237,7 @@ class AgentSessionTest {
         main { context.agentScreenAccess = true }
         // A first-run wizard in an installed app can consume Back before the app exits.
         device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.EditorInputActivity")
-        assertTrue(device.wait(Until.hasObject(By.text("Idle")), 5_000))
+        shows(By.text("Idle"), 5_000)
         device.waitForIdle()
         service.awaitKeyboard(false)
         val goal = "Return to the previous screen"
@@ -245,7 +252,7 @@ class AgentSessionTest {
     private fun proposeSwipe(goal: String) {
         main { context.agentScreenAccess = true }
         device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity")
-        assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
+        shows(By.text("Ready"), 5_000)
         device.awaitFixtureSource(service.tree)
         request(goal).use { it.reply("""{"inspect":true}""") }
         request(goal, false).use { it.reply("""{"swipe":"up"}""") }
@@ -261,7 +268,7 @@ class AgentSessionTest {
         val fixture = "${inst.context.packageName}/dev.freedive.GestureTargetActivity"
         fun replaceWith(label: String) {
             device.executeShellCommand("am start -W --activity-single-top -n $fixture --es row $label")
-            assertTrue(device.wait(Until.hasObject(By.text(label)), 5_000))
+            shows(By.text(label), 5_000)
         }
         device.executeShellCommand("am start -W -S -n $fixture --es row Ochre")
         device.awaitFixtureSource(service.tree)
@@ -283,7 +290,7 @@ class AgentSessionTest {
         ready(R.string.agent_allow)
         assertEquals(context.getString(R.string.agent_tap, "Indigo"), visible("screen_progress").text)
         replaceWith("Ochre")
-        assertTrue(device.wait(Until.hasObject(view("screen_progress").text(context.getString(R.string.agent_focus))), 6_000))
+        shows(view("screen_progress").text(context.getString(R.string.agent_focus)))
         assertFalse(device.hasObject(view("screen_approve")))
         assertFalse(device.hasObject(By.text("Opened")))
     }
@@ -319,7 +326,7 @@ class AgentSessionTest {
             row("Held")
             next.reply("""{"done":"Held"}""")
         }
-        assertTrue(device.wait(Until.hasObject(view("agent_state").text(context.getString(R.string.agent_done))), 5_000))
+        shows(view("agent_state").text(context.getString(R.string.agent_done)), 5_000)
         assertTrue(device.hasObject(By.text("Held")))
     }
 
@@ -375,7 +382,7 @@ class AgentSessionTest {
     }
 
     @Test fun pausingALaunchPreviewDoesNotShareThePreviousAppOnResume() {
-        val app = context.agentDirectory().entries().single { it.packageName == "dev.freedive" }
+        val app = typedApp()
         val goal = "Open ${app.label}"
         main { context.agentScreenAccess = true }
         request(goal).use {
@@ -412,7 +419,7 @@ class AgentSessionTest {
             assertWatching(false)
             it.reply("""{"open":"Clock"}""")
         }
-        assertTrue(device.wait(Until.hasObject(view("screen_approve").enabled(true)), 6_000))
+        shows(view("screen_approve").enabled(true))
         assertEquals(home, device.currentPackageName)
         main { service.hide() }
         assertWatching(false)
@@ -448,7 +455,7 @@ class AgentSessionTest {
     @Test fun anInspectionCannotGrantItselfScreenAccess() {
         val home = device.currentPackageName
         request("the button at the top").use { it.reply("""{"inspect":true}""") }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_needs_screen))), 6_000))
+        shows(By.text(context.getString(R.string.agent_needs_screen)))
         assertWatching(false)
         assertEquals(home, device.currentPackageName)
     }
@@ -468,7 +475,7 @@ class AgentSessionTest {
                 assertEquals(setOf("goal"), lastRequest.keys().asSequence().toSet())
                 it.reply("""{"inspect":true}""")
             }
-            assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_settings_private))), 6_000))
+            shows(By.text(context.getString(R.string.agent_settings_private)))
             ready(R.string.close).click()
             visible("control_handle")
             request("Show my recent apps").use {
@@ -512,9 +519,9 @@ class AgentSessionTest {
 
     @Test fun openingAnAppWithoutSearchSupportIsNotASearchResult() {
         main { context.agentScreenAccess = true }
-        val app = service.agentDirectory().entries().single { it.packageName == "dev.freedive" }
+        val app = typedApp()
         device.executeShellCommand("am start -W -a android.settings.SETTINGS")
-        assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings").depth(0)), 5_000))
+        shows(By.pkg("com.android.settings").depth(0), 5_000)
         device.waitForIdle()
         val goal = "Search ${app.label} for alder"
         request(goal).use {
@@ -529,7 +536,7 @@ class AgentSessionTest {
             assertTrue(lastRequest.getString("lastResult").contains("search", ignoreCase = true))
             it.reply("""{"blocked":true}""")
         }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_unverified))), 6_000))
+        shows(By.text(context.getString(R.string.agent_unverified)))
         assertFalse(device.hasObject(view("pip_answer_text")))
     }
 
@@ -617,21 +624,34 @@ class AgentSessionTest {
         val goal = "Show me the Timer tab in Clock"
         main { context.agentScreenAccess = true }
         request(goal).use { it.reply("""{"open":"Clock","target":"Timer"}""") }
-        val done = view("screen_progress").text(context.getString(R.string.agent_evidence, "Timer"))
-        val finished = device.wait(Until.hasObject(done), 6_000)
+        val done = context.getString(R.string.agent_evidence, "Timer")
+        // A cold start can outlast a fixed wait. Wait for the result or the next turn instead.
+        server.soTimeout = 100
+        var next: Socket? = null
+        val seen = linkedSetOf<String?>()
+        assertTrue("Neither a result nor another turn. Pip showed $seen", waitUntil(18_000) {
+            val progress = runCatching { device.findObject(view("screen_progress"))?.text }.getOrNull()
+            seen += progress
+            progress == done || try {
+                next = server.accept()
+                true
+            } catch (_: SocketTimeoutException) {
+                false
+            }
+        })
         assertEquals(clock.packageName, device.currentPackageName)
         // Some Clock versions expose plain buttons instead of a verifiable tab group.
-        if (!finished) {
+        next?.use {
             val source = checkNotNull(service.tree.selectionSource())
             val page = checkNotNull(service.tree.agentSnapshot(source) { true }).forAgent("Clock")
             assertEquals(clock.packageName, source.packageName)
-            assertTrue("A native Timer tab should finish in one reply", page.namedTarget(goal, "Timer") == null)
-            request(goal, start = false).use {
-                assertEquals("Clock", lastRequest.getString("app"))
-                val rows = lastRequest.getJSONArray("screen")
-                assertTrue((0 until rows.length()).any { rows.getJSONArray(it).getString(1).equals("Timer", true) })
-                it.reply("""{"blocked":true}""")
-            }
+            it.readGoal(goal)
+            val rows = lastRequest.getJSONArray("screen")
+            assertTrue("A native Timer tab should finish in one reply. The model saw $rows",
+                page.namedTarget(goal, "Timer") == null)
+            assertEquals("Clock", lastRequest.getString("app"))
+            assertTrue((0 until rows.length()).any { rows.getJSONArray(it).getString(1).equals("Timer", true) })
+            it.reply("""{"blocked":true}""")
             return
         }
         val selected = By.pkg(clock.packageName).selected(true)
@@ -688,7 +708,7 @@ class AgentSessionTest {
             assertTrue(lastRequest.has("lastResult"))
             it.reply("""{"blocked":true}""")
         }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_unverified))), 6_000))
+        shows(By.text(context.getString(R.string.agent_unverified)))
     }
 
     @Test fun aSelectedTabDoesNotProveAnActivityHasStarted() {
@@ -712,14 +732,15 @@ class AgentSessionTest {
             request(goal, start = false)
         }
         result.use {
-            assertTrue("selected" in stopwatch().getString(2))
+            assertTrue("Stopwatch is not selected after ${lastRequest.optString("lastResult")}: $lastRequest",
+                "selected" in stopwatch().getString(2))
             it.reply("""{"done":"Stopwatch"}""")
         }
         request(goal, start = false).use {
             assertTrue(lastRequest.has("lastResult"))
             it.reply("""{"blocked":true}""")
         }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_unverified))), 6_000))
+        shows(By.text(context.getString(R.string.agent_unverified)))
     }
 
     @Test fun stopDiscardsAnOutstandingReply() {
@@ -730,9 +751,9 @@ class AgentSessionTest {
             visible("control_handle")
             request.lateReply()
         }
-        SystemClock.sleep(1_300)
-        assertFalse(device.hasObject(view("agent_panel")))
-        assertEquals(before, device.currentPackageName)
+        assertTrue("The late reply reopened the panel or an app", holds(1_300) {
+            !device.hasObject(view("agent_panel")) && device.currentPackageName == before
+        })
     }
 
     @Test fun pauseCancelsTheFirstTurnAndResumeMakesANewRequest() {
@@ -744,7 +765,7 @@ class AgentSessionTest {
         }
         ready(R.string.resume).click()
         request(goal, start = false).use { it.reply("""{"blocked":true}""") }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_declined))), 6_000))
+        shows(By.text(context.getString(R.string.agent_declined)))
         assertFalse(device.hasObject(By.pkg("com.google.android.deskclock")))
     }
 
@@ -764,10 +785,10 @@ class AgentSessionTest {
             context.quickNavigation = false
         }
         request("Open Clock").use { it.reply("""{"open":"Clock"}""") }
-        assertTrue(device.wait(Until.hasObject(view("screen_approve").enabled(true)), 6_000))
+        shows(view("screen_approve").enabled(true))
         editor.text = "dog"
         val stopped = view("screen_progress").text(context.getString(R.string.agent_focus))
-        assertTrue(device.wait(Until.hasObject(stopped), 3_000))
+        shows(stopped, 3_000)
         assertFalse(device.hasObject(view("screen_approve")))
         assertEquals("dog", editor.text)
         assertWatching(false)
@@ -775,7 +796,7 @@ class AgentSessionTest {
 
     @Test fun goalOnlySessionDoesNotAcceptScreenActions() {
         request("Find my camera").use { it.reply("""{"tap":1}""") }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_needs_screen))), 6_000))
+        shows(By.text(context.getString(R.string.agent_needs_screen)))
         assertFalse(device.hasObject(view("screen_approve")))
     }
 
@@ -795,12 +816,10 @@ class AgentSessionTest {
 
     private fun Socket.previewInk(): PipInkView {
         sendInk(last = false)
-        var preview: PipInkView? = null
-        val deadline = SystemClock.uptimeMillis() + 6_000
-        while (SystemClock.uptimeMillis() < deadline) {
-            main { preview = paper()?.takeIf { it.isShown && it.lines.size == 1 } }
-            if (preview != null) break
-            SystemClock.sleep(40)
+        val preview = waitFor(6_000) {
+            var shown: PipInkView? = null
+            main { shown = paper()?.takeIf { it.isShown && it.lines.size == 1 } }
+            shown
         }
         assertFalse(device.hasObject(view("agent_action").text(context.getString(R.string.agent_save))))
         return checkNotNull(preview) { "The first stroke never appeared while the stream was open" }
@@ -836,7 +855,7 @@ class AgentSessionTest {
             val paper = socket.previewInk()
             main { service.getSystemService(WindowManager::class.java).removeViewImmediate(paper) }
             val error = context.getString(R.string.agent_paper_lost)
-            assertTrue(device.wait(Until.hasObject(view("screen_progress").text(error)), 6_000))
+            shows(view("screen_progress").text(error))
             try {
                 socket.sendInk(last = true)
             } catch (_: IOException) {
@@ -856,11 +875,7 @@ class AgentSessionTest {
         val handle = visible("pip_answer_drag")
         val start = handle.visibleCenter.y
         handle.click()
-        val deadline = SystemClock.uptimeMillis() + 3_000
-        while (SystemClock.uptimeMillis() < deadline && visible("pip_answer_drag").visibleCenter.y == start) {
-            SystemClock.sleep(40)
-        }
-        assertTrue(visible("pip_answer_drag").visibleCenter.y != start)
+        assertTrue(waitUntil(3_000) { visible("pip_answer_drag").visibleCenter.y != start })
         visible("pip_answer_close").click()
         visible("control_handle")
         assertFalse(device.hasObject(view("pip_answer_text")))

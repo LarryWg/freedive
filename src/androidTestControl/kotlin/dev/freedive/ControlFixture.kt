@@ -8,6 +8,21 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assume.assumeTrue
 
+// Polls instead of sleeping for a fixed time. Returns null once the timeout passes.
+internal fun <T : Any> waitFor(timeout: Long, value: () -> T?): T? {
+    val end = SystemClock.uptimeMillis() + timeout
+    while (true) {
+        value()?.let { return it }
+        if (SystemClock.uptimeMillis() >= end) return null
+        SystemClock.sleep(40)
+    }
+}
+
+internal fun waitUntil(timeout: Long, condition: () -> Boolean) = waitFor(timeout) { true.takeIf { condition() } } == true
+
+// One check right after an event cannot prove that something stays absent.
+internal fun holds(window: Long, condition: () -> Boolean) = !waitUntil(window) { !condition() }
+
 // The typed variant provides a real editor in a different Android window.
 internal fun UiDevice.openTypedApp() {
     executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER " +
@@ -23,10 +38,8 @@ internal fun UiDevice.awaitFixtureSource(tree: ControlTree): SelectionSource {
 }
 
 internal fun ControlService.awaitKeyboard(showing: Boolean) {
-    val until = SystemClock.uptimeMillis() + 4_000
-    while (keyboardVisible(onFailure = !showing) != showing) {
-        check(SystemClock.uptimeMillis() < until) { "The keyboard never reached visible=$showing" }
-        SystemClock.sleep(40)
+    check(waitUntil(4_000) { keyboardVisible(onFailure = !showing) == showing }) {
+        "The keyboard never reached visible=$showing"
     }
 }
 
@@ -67,17 +80,9 @@ internal fun UiDevice.awaitControl(): ControlService {
     current()?.let { return it }
     try {
         executeShellCommand("settings delete $key")
-        val removed = SystemClock.uptimeMillis() + 3000
-        while (SystemClock.uptimeMillis() < removed && executeShellCommand("dumpsys accessibility").contains(component)) {
-            SystemClock.sleep(100)
-        }
+        waitUntil(3_000) { component !in executeShellCommand("dumpsys accessibility") }
     } finally {
         executeShellCommand("settings put $key $component")
     }
-    val end = SystemClock.uptimeMillis() + 8000
-    while (SystemClock.uptimeMillis() < end) {
-        current()?.let { return it }
-        SystemClock.sleep(100)
-    }
-    error("Control did not reconnect")
+    return checkNotNull(waitFor(8_000, ::current)) { "Control did not reconnect" }
 }

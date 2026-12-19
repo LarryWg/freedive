@@ -32,6 +32,7 @@ class RealtimeChannelTest {
         private val output = socket.sink().buffer()
         private lateinit var metadata: JSONObject
         private lateinit var replyId: String
+        val skipped = mutableListOf<JSONObject>()
 
         init {
             socket.soTimeout = 5000
@@ -78,6 +79,7 @@ class RealtimeChannelTest {
         fun begin(whileListening: Boolean = false): JSONArray {
             var frame = event()
             while (whileListening && frame.getString("type") in setOf("conversation.item.create", "conversation.item.delete")) {
+                skipped += frame
                 frame = event()
             }
             assertEquals("response.create", frame.getString("type"))
