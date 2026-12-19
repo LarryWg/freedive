@@ -76,6 +76,10 @@ Timings cover successful trials, including the first of each batch. The 95th per
 
 Pip reuses a model connection. The model can propose an app and a final tab together. Android verifies the app and matches the tab against the live screen. A tab alone cannot prove that an activity started.
 
+### Prompt order
+
+Providers can reuse work for a request that starts with the same text as an earlier one. OpenAI does this from about 1,024 tokens. Pip now sends the rules shared by every goal and turn first, roughly 4,100 characters. Rules for the first turn or a screen, a delegated task, the previous answer and the last result follow them. OpenAI and ChatGPT requests also carry a random `prompt_cache_key` for the selected model, which keeps similar requests on the same cache. Other providers don't receive it. We haven't measured the effect on speed or cost.
+
 ## What we measured
 
 Each of the four batches had 12 requests starting at Home. Within each batch the driver alternated *“Open Clock then show me the stopwatch”* and *“Open Clock then show me the timer”* six times. The app chose each action with a live model. It did not receive the expected answer or the package name used by the test.

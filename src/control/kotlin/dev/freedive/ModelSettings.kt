@@ -24,6 +24,7 @@ import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.UUID
 import java.util.concurrent.Executors
 
 internal data class TokenRates(val input: BigDecimal, val output: BigDecimal) {
@@ -61,6 +62,8 @@ internal class ModelSession(
             field = value
         }
     @Volatile var live = false
+    // A new model choice gets a new key, so OpenAI cannot link accounts through it.
+    internal val cacheKey = UUID.randomUUID().toString()
     private var realtime: RealtimeChannel? = null
     private var prediction: PlannerClient? = null
 
@@ -76,7 +79,7 @@ internal class ModelSession(
     @Volatile var requests = 0
         private set
 
-    fun newRequest() = PlannerClient(config, transport).also { requests++ }
+    fun newRequest() = PlannerClient(config, transport, cacheKey).also { requests++ }
 
     fun liveRequest(offer: String): okhttp3.Call {
         check(current === this && access != ScreenAccess.GOAL)

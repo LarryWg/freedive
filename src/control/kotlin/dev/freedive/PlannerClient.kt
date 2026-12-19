@@ -242,7 +242,8 @@ internal fun plannerStep(
 // Each worker owns one request. Stop invalidates the result before closing the socket.
 internal class PlannerClient(
     private val config: PlannerConfig,
-    private val session: ModelTransport? = null
+    private val session: ModelTransport? = null,
+    private val cacheKey: String? = null
 ) {
     private val transport = session ?: ModelTransport()
     private val started = AtomicBoolean()
@@ -373,7 +374,7 @@ internal class PlannerClient(
         endpoint: URL, goal: String, labels: List<String>, turn: AgentTurn?,
         delta: ((String) -> Unit)?
     ): PlannerResult {
-        val body = plannerBody(config.model, goal, labels, config.noThinking, config.provider, turn, config.effort)
+        val body = plannerBody(config.model, goal, labels, config.noThinking, config.provider, turn, config.effort, cacheKey)
         val limit = if (turn?.image != null) 768 else if (turn != null) 64 else 24
         if (body.size > limit * 1024) return PlannerResult(error = PlannerError.INPUT_LIMIT)
         val responses = config.provider == ModelProvider.CHATGPT
