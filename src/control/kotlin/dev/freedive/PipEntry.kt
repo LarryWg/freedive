@@ -24,13 +24,17 @@ private fun openPrompt(): Boolean {
     // Let the shade close. Keep only the handle if the app changes or never takes focus.
     fun attach() {
         if (!current() || SystemClock.uptimeMillis() >= deadline) return
-        service.reads.execute {
-            val window = service.tree.activeWindowId()
-            main.post {
-                if (!current() || SystemClock.uptimeMillis() >= deadline) return@post
-                if (window == null) main.postDelayed(::attach, 50)
-                else if (service.sameWindow(window)) service.open()
+        try {
+            service.reads.execute {
+                val window = runCatching { service.tree.activeWindowId() }.getOrNull()
+                main.post {
+                    if (!current() || SystemClock.uptimeMillis() >= deadline) return@post
+                    if (window == null) main.postDelayed(::attach, 50)
+                    else if (service.sameWindow(window)) service.open()
+                }
             }
+        } catch (_: RuntimeException) {
+            main.postDelayed(::attach, 50)
         }
     }
     attach()

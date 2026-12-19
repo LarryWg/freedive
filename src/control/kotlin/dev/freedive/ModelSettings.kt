@@ -731,7 +731,7 @@ class ModelSettings : Activity() {
 
     override fun onDestroy() {
         cancelLogin()
-        worker.shutdown()
+        worker.shutdownNow()
         super.onDestroy()
     }
 }

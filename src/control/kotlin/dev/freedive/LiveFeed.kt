@@ -145,36 +145,43 @@ internal class LiveFeed(
         lastRead = elapsedRealtime()
         reading = true
         dirty = false
-        service.reads.execute {
-            if (!valid(token)) return@execute
-            val source = service.tree.sessionSource()?.takeIf { it.windowId == id }
-            val screen = source?.let { service.tree.agentObservation(it) { valid(token) }?.screen }
-            val view = screen?.takeUnless { it.requiresPerson() }?.forAgent(service.appLabel(screen.packageName))
-            val text = if (channel == null) null else view?.let {
-                JSONObject().put("app", it.app).put("screen", it.rows()).toString()
+        try {
+            service.reads.execute {
+                if (!valid(token)) return@execute
+                val source = service.tree.sessionSource()?.takeIf { it.windowId == id }
+                val screen = source?.let { service.tree.agentObservation(it) { valid(token) }?.screen }
+                val view = screen?.takeUnless { it.requiresPerson() }?.forAgent(service.appLabel(screen.packageName))
+                val text = if (channel == null) null else view?.let {
+                    JSONObject().put("app", it.app).put("screen", it.rows()).toString()
+                }
+                main.post {
+                    if (generation != token) return@post
+                    if (source == null || !valid(token) || service.tree.activeWindowId() != id) return@post lost()
+                    // The first snapshot can be late. No screen data leaves until it passes the checks.
+                    if (screen == null && editors == null) return@post ready()
+                    if (view == null || editors?.let { it != view.source.editorSizes } == true) {
+                        return@post lost()
+                    }
+                    if (dirty) return@post ready()
+                    if (editors == null) partial?.let { channel?.speech(it) }
+                    editors = view.source.editorSizes
+                    if (channel != null && text != null && lastText != text) {
+                        channel.screen(text, null)
+                        lastText = text
+                        frame = null
+                    }
+                    if (!view.source.visionSafe) frame = null
+                    if (images && (task || channel != null) && view.source.visionSafe &&
+                        elapsedRealtime() - lastFrame >= FRAME_INTERVAL_MS) {
+                        lastFrame = elapsedRealtime()
+                        picture(token, source, view, text)
+                    } else ready()
+                }
             }
+        } catch (_: RuntimeException) {
             main.post {
-                if (generation != token) return@post
-                if (source == null || !valid(token) || service.tree.activeWindowId() != id) return@post lost()
-                // The first snapshot can be late. No screen data leaves until it passes the checks.
-                if (screen == null && editors == null) return@post ready()
-                if (view == null || editors?.let { it != view.source.editorSizes } == true) {
-                    return@post lost()
-                }
-                if (dirty) return@post ready()
-                if (editors == null) partial?.let { channel?.speech(it) }
-                editors = view.source.editorSizes
-                if (channel != null && text != null && lastText != text) {
-                    channel.screen(text, null)
-                    lastText = text
-                    frame = null
-                }
-                if (!view.source.visionSafe) frame = null
-                if (images && (task || channel != null) && view.source.visionSafe &&
-                    elapsedRealtime() - lastFrame >= FRAME_INTERVAL_MS) {
-                    lastFrame = elapsedRealtime()
-                    picture(token, source, view, text)
-                } else ready()
+                reading = false
+                if (generation == token) lost()
             }
         }
     }
@@ -186,19 +193,23 @@ internal class LiveFeed(
                 frame = null
                 return@agentImage ready()
             }
-            service.reads.execute {
-                val result = service.tree.agentObservation(source) { valid(token) }
-                main.post {
-                    if (token != generation) return@post
-                    val after = result?.screen ?: return@post lost()
-                    if (!view.source.canRefresh(after) || !valid(token) ||
-                        service.tree.activeWindowId() != source.windowId) return@post lost()
-                    frame = if (!result.retried && !dirty && view.canShareImage(after)) {
-                        if (text != null) channel?.screen(text, image)
-                        ScreenFrame(after, image, lastFrame)
-                    } else null
-                    ready()
+            try {
+                service.reads.execute {
+                    val result = runCatching { service.tree.agentObservation(source) { valid(token) } }.getOrNull()
+                    main.post {
+                        if (token != generation) return@post
+                        val after = result?.screen ?: return@post lost()
+                        if (!view.source.canRefresh(after) || !valid(token) ||
+                            service.tree.activeWindowId() != source.windowId) return@post lost()
+                        frame = if (!result.retried && !dirty && view.canShareImage(after)) {
+                            if (text != null) channel?.screen(text, image)
+                            ScreenFrame(after, image, lastFrame)
+                        } else null
+                        ready()
+                    }
                 }
+            } catch (_: RuntimeException) {
+                main.post { if (token == generation) lost() }
             }
         }
     }

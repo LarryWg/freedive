@@ -187,9 +187,12 @@ internal fun strictReader(input: String): JsonReader {
         val char = input[cursor++]
         if (char == '"') quoted = !quoted
         else if (quoted && char == '\\') {
+            require(cursor < input.length)
             val escape = input[cursor++]
             if (escape == 'u') {
-                repeat(4) { require(input[cursor++] in "0123456789abcdefABCDEF") }
+                repeat(4) {
+                    require(cursor < input.length && input[cursor++] in "0123456789abcdefABCDEF")
+                }
             } else require(escape in "\"\\/bfnrt")
         } else if (quoted) require(char >= ' ')
     }
@@ -236,7 +239,12 @@ private fun JsonReader.stringValue(): String {
 
 private fun JsonReader.count(): Int {
     require(peek() == JsonToken.NUMBER)
-    return nextString().toInt().also { require(it >= 0) }
+    val raw = nextString()
+    // Some providers encode whole counts as 12.0; fractional values stay refused.
+    val value = raw.toIntOrNull() ?: raw.toDoubleOrNull()
+        ?.takeIf { it % 1.0 == 0.0 && it in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble() }?.toInt()
+    require(value != null && value >= 0)
+    return value
 }
 
 private fun JsonReader.usage(): PlannerUsage? {
