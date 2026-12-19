@@ -147,12 +147,16 @@ internal class PipButton(context: Context) : ImageButton(context) {
                 brush.strokeWidth = density * 1.6f
                 scale *= 0.92f + 0.08f * moodTime
                 canvas.drawCircle(x, y, half * (0.91f + 0.05f * moodTime), brush)
-                if (moodTime < 1f) frame = 16L
             }
         }
+        // Squash once when the mood changes, then settle with a small stretch.
+        val squash = if (mood == PipMood.ERROR || mood == PipMood.DONE) 0f
+            else 0.07f * sin(moodTime * 2 * PI).toFloat() * (1f - moodTime)
+        if (moodTime < 1f) frame = 16L
         val saved = canvas.save()
         canvas.translate(shake * density, -rise * density)
         canvas.scale(scale, scale, x, y)
+        canvas.scale(1f + squash, 1f - squash, x, height * 0.86f)
         canvas.rotate(rotate, x, y)
         brush.style = Paint.Style.FILL
         brush.alpha = 255
