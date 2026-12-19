@@ -167,6 +167,8 @@ class LocalVoice internal constructor(
         releaseInput()
     }
 
+    internal fun cancelForRestart(): Boolean = releaseInput()
+
     private fun releaseInput(): Boolean {
         val input = active?.input ?: return true
         // Invalidate first in case cancel or destroy delivers a queued result.

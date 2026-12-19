@@ -32,6 +32,7 @@ class VoiceStopTest {
         lateinit var events: VoiceInput.Listener
         var language: String? = null
         var cancellations = 0
+        var failCancellation = false
         var releases = 0
         var starts = 0
         lateinit var onLocale: (SpeechSupport) -> Unit
@@ -50,6 +51,7 @@ class VoiceStopTest {
         override fun cancel() {
             cancellations++
             if (::events.isInitialized) events.result("Open camera")
+            if (failCancellation) throw IllegalStateException("Recognizer disconnected")
         }
 
         override fun destroy() {
@@ -110,6 +112,37 @@ class VoiceStopTest {
 
     private fun tap(id: Int) {
         assertTrue(activity.findViewById<View>(id).performClick())
+    }
+
+    @Test fun tappingSpeakAgainDoesNotRestartAfterFailedTeardown() = instrumentation.runOnMainSync {
+        tap(R.id.speak)
+        val old = latest
+        assertEquals(1, old.starts)
+        old.failCancellation = true
+
+        tap(R.id.speak)
+        old.deliverLateResult()
+
+        assertTrue(latest === old)
+        assertFalse(activity.voice.isListening)
+        assertEquals(context.getString(R.string.voice_error_recognition), status)
+        assertTrue(command.text.isEmpty())
+        assertFalse(confirm.isEnabled)
+    }
+
+    @Test fun tappingSpeakAgainRestartsWhenTeardownSucceeds() = instrumentation.runOnMainSync {
+        tap(R.id.speak)
+        val old = latest
+
+        tap(R.id.speak)
+        old.deliverLateResult()
+
+        assertTrue(latest !== old)
+        assertEquals(1, latest.starts)
+        assertTrue(activity.voice.isListening)
+        assertEquals(context.getString(R.string.voice_listening), status)
+        assertTrue(command.text.isEmpty())
+        assertFalse(confirm.isEnabled)
     }
 
     @Test fun stopCancelsTheSelectedLanguageCheckBeforeTheMicrophoneStarts() {
