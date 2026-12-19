@@ -26,14 +26,17 @@ internal data class TaskRecord(
     val reason: String?,
     val model: String,
     val stepCount: Int,
-    val steps: List<String>
+    val steps: List<String>,
+    // One entry per step. Null marks a step a routine cannot repeat on its own.
+    val moves: List<RoutineStep?> = emptyList()
 )
 
 internal fun AgentJournal.record(
     goal: String, started: Long, duration: Long, outcome: TaskOutcome, reason: String?, model: String
 ) = TaskRecord(goal.trim().take(512), started, duration.coerceAtLeast(0), outcome,
     reason?.takeIf { it.matches(Regex("[a-z0-9_]{1,64}")) }, model.take(HISTORY_TEXT), steps.size,
-    steps.take(HISTORY_STEPS).map { it.take(HISTORY_TEXT) })
+    steps.take(HISTORY_STEPS).map { it.take(HISTORY_TEXT) },
+    moves.take(HISTORY_STEPS).map { move -> move?.takeIf { it.replayable } })
 
 internal class TaskHistoryStore(private val file: File, private val limit: Int = HISTORY_LIMIT) {
     fun load(): List<TaskRecord> = synchronized(lock) {
@@ -69,20 +72,21 @@ internal class TaskHistoryStore(private val file: File, private val limit: Int =
 
         fun encode(record: TaskRecord) = with(record) {
             listOf(goal.enc(), "$started", "$duration", outcome.name, reason.orEmpty(), model.enc(), "$stepCount",
-                steps.joinToString(",") { it.enc() }).joinToString("\t")
+                steps.joinToString(",") { it.enc() }, moves.joinToString(",") { it?.encode() ?: "-" }).joinToString("\t")
         }
 
         fun decode(line: String): TaskRecord? = runCatching {
             val f = line.split('\t')
-            if (f.size != 8) return null
+            if (f.size != 8 && f.size != 9) return null
+            val moves = f.getOrNull(8)?.takeIf { it.isNotEmpty() }?.split(',')?.map { if (it == "-") null else decodeStep(it) }
             TaskRecord(f[0].dec().ifBlank { return null }, f[1].toLong(), f[2].toLong(), TaskOutcome.valueOf(f[3]),
                 f[4].ifEmpty { null }, f[5].dec(), f[6].toInt(),
-                if (f[7].isEmpty()) emptyList() else f[7].split(',').map { it.dec() })
+                if (f[7].isEmpty()) emptyList() else f[7].split(',').map { it.dec() }, moves.orEmpty())
         }.getOrNull()
     }
 }
 
-private val historyWrites = Executors.newSingleThreadExecutor()
+internal val historyWrites = Executors.newSingleThreadExecutor()
 
 internal val Context.taskHistory get() = TaskHistoryStore(File(noBackupFilesDir, "task_history"))
 

@@ -3,9 +3,11 @@ package dev.freedive
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ShortcutManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.SystemClock
+import android.widget.Toast
 
 private fun Context.setup() = Intent(this, ControlActivity::class.java)
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -37,7 +39,24 @@ private fun openPrompt(): Boolean {
     return true
 }
 
-// Android launches shortcuts as this app. Keep this activity private and ignore extras.
+// The id is looked up again. A deleted routine, a locked phone or a live call runs nothing.
+private fun Context.runRoutine(id: Long) {
+    val app = applicationContext
+    app.loadRoutines { saved ->
+        val routine = saved.firstOrNull { it.id == id }
+        val service = ControlService.connected
+        when {
+            routine == null -> Toast.makeText(app, R.string.routine_deleted, Toast.LENGTH_LONG).show()
+            !app.promptUnlocked() || LiveCallService.active -> Unit
+            service == null -> app.startActivity(app.setup())
+            !service.startGoal(routine.goal, routine.steps) ->
+                Toast.makeText(app, R.string.control_unavailable, Toast.LENGTH_LONG).show()
+            else -> app.getSystemService(ShortcutManager::class.java)?.reportShortcutUsed("routine_$id")
+        }
+    }
+}
+
+// Android launches shortcuts as this app. Keep this activity private. Only a routine id is read.
 class PipEntry : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -49,6 +68,7 @@ class PipEntry : Activity() {
                 ASK_PIP -> if (!openPrompt()) startActivity(setup())
                 "dev.freedive.quick.PIP_SETTINGS" -> startActivity(Intent(this, PipSettings::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                RUN_ROUTINE -> runRoutine(intent.getLongExtra(ROUTINE_ID, 0L))
             }
         } finally {
             finish()

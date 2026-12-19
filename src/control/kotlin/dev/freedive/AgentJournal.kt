@@ -4,6 +4,7 @@ package dev.freedive
 internal class AgentJournal {
     private val events = mutableListOf<String>()
     private val actions = mutableListOf<String>()
+    private val replays = mutableListOf<RoutineStep?>()
     private val attempts = mutableSetOf<Pair<Int, AgentAction>>()
     private var lastSelection: String? = null
     private var waits = 0
@@ -18,9 +19,15 @@ internal class AgentJournal {
     val history get() = events.takeLast(AGENT_HISTORY_LIMIT)
     // What the person approved or saw, without results read from the screen.
     val steps: List<String> get() = actions
+    val moves: List<RoutineStep?> get() = replays
 
-    fun step(summary: String) {
+    fun step(summary: String, move: RoutineStep? = null) {
         actions.add(summary)
+        replays.add(move)
+    }
+
+    fun note(event: String) {
+        events.add(event)
     }
 
     // An app can open on a requested tab without needing a tap.
