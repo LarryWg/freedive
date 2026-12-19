@@ -22,6 +22,10 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('build.gradle.kts') }}
       - run: python3 -m unittest discover -q
       - run: >-
           ./gradlew testTypedDebugUnitTest testAssistantDebugUnitTest testControlDebugUnitTest

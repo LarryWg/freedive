@@ -72,6 +72,7 @@ dependencies {
     "controlImplementation"("com.squareup.okhttp3:okhttp:5.3.2")
     "controlImplementation"("io.github.webrtc-sdk:android:150.7871.10")
     testImplementation("junit:junit:4.13.2")
+    "testControlImplementation"("org.robolectric:robolectric:4.18.1")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
 }
