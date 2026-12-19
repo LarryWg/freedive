@@ -96,6 +96,9 @@ internal class ControlPanel(
     private val options = ui.column()
     private val guidance = ui.column()
     private val inspect = ui.button(R.string.screen_labels, R.id.screen_inspect)
+    private val camera = ui.button(R.string.camera_open, R.id.screen_camera).apply {
+        setOnClickListener { openCamera() }
+    }
     private val ask = ui.button(R.string.model_ask, R.id.screen_model)
     private var canAsk = false
     private val review = ui.button(R.string.screen_allow, R.id.screen_approve, ui.mint)
@@ -243,7 +246,7 @@ internal class ControlPanel(
             content.line(options, 0)
             options.setPadding(dp(8), dp(6), dp(8), dp(8))
             options.line(app, 0)
-            options.row(inspect, hide, stack = config.fontScale > 1.6f)
+            options.row(inspect, camera, hide, stack = config.fontScale > 1.3f)
             options.line(quick, 0)
             options.line(guidance, 0)
             guidance.line(label(R.string.screen_help, 14), 0)
@@ -355,6 +358,16 @@ internal class ControlPanel(
         }
         main.postDelayed(collapse, 120_000)
         runner.start()
+    }
+
+    private fun openCamera() {
+        service.hide()
+        try {
+            service.openCamera(fromPip = true)
+        } catch (_: RuntimeException) {
+            service.showHandle()
+            Toast.makeText(service, R.string.camera_unavailable, Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun checkWindow() {
@@ -595,6 +608,7 @@ internal class ControlPanel(
             service.showHandle()
             return
         }
+        if (wantsCamera(text)) return openCamera()
         if (!withModel && model != null && useAgent.isChecked && parseCommand(text) != Command.Stop) {
             val window = runner.windowId
             val stream = endFeed(text)

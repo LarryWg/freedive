@@ -334,6 +334,10 @@ class ControlActivity : Activity() {
             return cancel(R.string.model_invalid)
         }
         hideKeyboard()
+        if (wantsCamera(text)) {
+            goal.text.clear()
+            return openCamera(fromPip = false)
+        }
         val service = ControlService.connected
         if (service == null) {
             if (ModelSession.current != null) requestPlan() else accessSettings()
