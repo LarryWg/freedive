@@ -48,6 +48,8 @@ For several requests in a row, turn on **Settings → Keep listening after a tas
 
 Tap Stop at any time, or say “stop listening” while the mic is on. The session also ends after two minutes, silence, an error, a sensitive handoff, a manual app switch or a screen lock. This option starts off and never activates the mic on its own.
 
+To talk back and forth, turn on **Settings → [Conversation mode](control-commands.md#conversation-mode)**. Pip reads each answer aloud and then listens for a follow-up about it.
+
 For continuous screen video and microphone audio in Control, open **Settings → [Live sessions](custom-models.md#live-sessions)**. GPT-Live uses its own voice connection and requires a separately billed OpenAI API key. Skydive opens in Joyride with a separate sign-in.
 
 ### Drawing

@@ -39,14 +39,16 @@ class ControlService : AccessibilityService() {
     internal val reads = Executors.newSingleThreadExecutor()
     internal val requests = Executors.newSingleThreadExecutor()
     internal val tree by lazy { ControlTree(this) }
-    internal val speaker = PipSpeaker(this)
+    internal val speaker = PipSpeaker(this).apply { changed = { agent?.talking(it) } }
     private var handle: PipButton? = null
     private var panel: ControlPanel? = null
     private var agent: AgentRun? = null
     private val main = Handler(Looper.getMainLooper())
     private data class VoiceSequence(
         val model: ModelSession, val access: ScreenAccess, val voice: LocalVoice, val flow: FollowUpVoice
-    )
+    ) {
+        var previous: PreviousExchange? = null
+    }
     private var voiceSequence: VoiceSequence? = null
     private var voiceResume: Runnable? = null
     private var voiceDeadline: Runnable? = null
@@ -160,18 +162,21 @@ class ControlService : AccessibilityService() {
         if (connected !== this || handle == null || model !== ModelSession.current) return false
         if ((previous != null || call != null) && (originWindow == null || !sameWindow(originWindow))) return false
         if (call == null && LiveCallService.active) return false
-        val kept = voiceSource != null && listening == null && voiceSequence?.let {
+        val sequence = voiceSequence
+        val kept = voiceSource != null && listening == null && sequence?.let {
             it.model === model && validVoiceSequence(it) && it.flow.submit()
         } == true
         if (!kept) {
             endVoiceFollowUp()
             if (voiceSource != null) return false
         }
+        // A spoken follow-up in a conversation refers to the last answer, like a typed one.
+        val context = previous ?: sequence?.takeIf { kept && it.flow.conversation }?.previous
         val strip = panel?.agentStrip
         collapse()
         return try {
             handle?.visibility = View.GONE
-            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, previous, call, voiceSource)
+            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, context, call, voiceSource)
             agent = run
             run.start()
             true
@@ -206,16 +211,23 @@ class ControlService : AccessibilityService() {
         sequence.flow.live && connected === this && followUpVoiceEnabled && !LiveCallService.active &&
             ModelSession.current === sequence.model && sequence.model.access == sequence.access &&
             !sequence.model.config.isRealtime && sequence.model.config.isValid &&
+            (!sequence.flow.conversation || conversationMode) &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
             getSystemService(PowerManager::class.java).isInteractive &&
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     internal fun startVoiceFollowUp(model: ModelSession, voice: LocalVoice): Boolean {
         endVoiceFollowUp()
-        val sequence = VoiceSequence(model, model.access, voice, FollowUpVoice(SystemClock::elapsedRealtime))
+        val flow = FollowUpVoice(conversationMode, SystemClock::elapsedRealtime)
+        val sequence = VoiceSequence(model, model.access, voice, flow)
         if (!validVoiceSequence(sequence)) return false
         voiceSequence = sequence
-        val deadline = Runnable { if (voiceSequence === sequence) showHandle() }
+        val deadline = object : Runnable {
+            override fun run() {
+                if (voiceSequence !== sequence) return
+                if (flow.live) main.postDelayed(this, flow.remaining) else showHandle()
+            }
+        }
         voiceDeadline = deadline
         main.postDelayed(deadline, FollowUpVoice.LIMIT_MS)
         return true
@@ -242,17 +254,43 @@ class ControlService : AccessibilityService() {
         voiceDeadline = null
     }
 
-    internal fun queueVoiceFollowUp(run: AgentRun, source: SelectionSource, keepAnswer: Boolean = false): Boolean {
+    internal fun conversing(run: AgentRun) = agent === run && voiceSequence?.flow?.conversation == true
+
+    internal fun voiceReview(run: AgentRun) = agent === run && voiceSequence?.flow?.review() == true
+
+    internal fun voiceApproved(run: AgentRun) {
+        if (agent === run) voiceSequence?.flow?.approved()
+    }
+
+    // Cuts Pip off and listens now instead of after the reply.
+    internal fun interruptSpeech() {
+        speaker.stop()
+        voiceSequence?.flow?.quiet()
+        val resume = voiceResume ?: return
+        main.removeCallbacks(resume)
+        resume.run()
+    }
+
+    internal fun queueVoiceFollowUp(
+        run: AgentRun, source: SelectionSource, keepAnswer: Boolean = false, previous: PreviousExchange? = null
+    ): Boolean {
         val sequence = voiceSequence ?: return false
         if (agent !== run || !validVoiceSequence(sequence) || !sequence.flow.complete()) return false
+        sequence.previous = previous
         val resume = object : Runnable {
             override fun run() {
                 voiceResume = null
                 if (voiceSequence !== sequence || agent !== run) return
                 // The mic must not hear Pip.
                 if (speaker.speaking) {
+                    sequence.flow.speak()
                     voiceResume = this
                     main.postDelayed(this, 200L)
+                    return
+                }
+                if (sequence.flow.quiet()) {
+                    voiceResume = this
+                    main.postDelayed(this, FollowUpVoice.ECHO_MS)
                     return
                 }
                 if (!validVoiceSequence(sequence) || !voiceWindowMatches(source) || !sequence.flow.resume()) {

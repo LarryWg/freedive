@@ -505,7 +505,7 @@ internal class AgentRun(
         }
     }
 
-    private fun present(continueVoice: Boolean = false, show: () -> Boolean) {
+    private fun present(continueVoice: Boolean = false, exchange: PreviousExchange? = null, show: () -> Boolean) {
         stop()
         call?.handoff()
         service.clearCursor()
@@ -513,7 +513,7 @@ internal class AgentRun(
         strip.close()
         if (!show()) {
             service.showHandle()
-        } else if (!continueVoice || source?.let { service.queueVoiceFollowUp(this, it, keepAnswer = true) } != true) {
+        } else if (!continueVoice || source?.let { service.queueVoiceFollowUp(this, it, true, exchange) } != true) {
             service.endVoiceFollowUp()
         }
     }
@@ -527,7 +527,7 @@ internal class AgentRun(
         val origin = source ?: return fail(R.string.agent_focus)
         fun show(placement: AgentScreen?) {
             if (call != null) return finish(action.text, PipMood.DONE)
-            present(continueVoice = true) {
+            present(continueVoice = true, PreviousExchange(goal, action.text)) {
                 answer.show(action, placement) { next ->
                     ModelSession.current === model && service.agentScreenAccess == consent &&
                         (!vision || service.agentVision) && (!live || service.agentLive) &&
@@ -628,11 +628,14 @@ internal class AgentRun(
         }
         if (review) {
             feed?.follow(null)
+            val conversing = service.voiceReview(this) && service.conversing(this)
             strip.update(PipMood.PAUSED, text(R.string.agent_review), label, R.string.agent_allow, approve = true,
                 truncated = { fail(R.string.agent_too_long) }) {
+                service.speaker.stop()
+                service.voiceApproved(this)
                 proceed()
             }
-            if (call == null) service.speaker.say(SpokenEvent.Review)
+            if (call == null) service.speaker.say(if (conversing) SpokenEvent.Allow else SpokenEvent.Review)
             later(APPROVAL_MS) { if (phase == Phase.REVIEW) fail(R.string.preview_expired) }
         } else {
             strip.update(PipMood.WORKING, heading, label, pauseButton, clicked = ::pause)
@@ -1436,6 +1439,8 @@ internal class AgentRun(
         namedApps = emptyList()
         availableApps = emptyList()
     }
+
+    fun talking(on: Boolean) = answer.talking(on, service::interruptSpeech)
 
     override fun close() {
         stop()
