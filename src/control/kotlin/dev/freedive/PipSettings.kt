@@ -28,17 +28,18 @@ internal fun Activity.microphoneSettings() {
     }
 }
 
-internal fun Activity.accessSettings() {
-    fun open() {
-        try {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.control_settings_error, Toast.LENGTH_LONG).show()
-        } catch (_: SecurityException) {
-            Toast.makeText(this, R.string.control_settings_error, Toast.LENGTH_LONG).show()
-        }
+internal fun Activity.openAccessibility() {
+    try {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.control_settings_error, Toast.LENGTH_LONG).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(this, R.string.control_settings_error, Toast.LENGTH_LONG).show()
     }
-    if (ControlService.connected != null) return open()
+}
+
+internal fun Activity.accessSettings() {
+    if (ControlService.connected != null) return openAccessibility()
 
     with(ControlViews(this)) {
         val dialog = AlertDialog.Builder(this@accessSettings).create()
@@ -50,7 +51,7 @@ internal fun Activity.accessSettings() {
             line(button(R.string.control_open_settings, R.id.control_access, primaryText).apply {
                 setOnClickListener {
                     dialog.dismiss()
-                    open()
+                    openAccessibility()
                 }
             }, 20)
             line(button(android.R.string.cancel).apply { setOnClickListener { dialog.dismiss() } })
@@ -133,6 +134,10 @@ class PipSettings : Activity() {
                         startActivity(Intent(context, MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                     }
+                })
+                line(option(R.string.setup_guide, R.string.setup_guide_detail, R.drawable.pip_guide,
+                    R.drawable.model_next, R.id.setup_guide).apply {
+                    setOnClickListener { startActivity(Intent(context, SetupGuide::class.java)) }
                 })
             })
         }

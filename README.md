@@ -28,6 +28,8 @@ Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/late
 3. In Freedive settings, turn on **Agent mode** to share visible text and controls with your model. On Android 14 or later you can also share screenshots. Both options start off.
 4. Tap **Show Pip**, open another app and tap the floating Pip. Type *“Bring up my address book”* or tap the mic and say it. You can also open Pip with the [Ask Pip tile or assistant gesture](docs/ANDROID.md#optional-assistant).
 
+On first launch, a setup guide covers steps 1 and 2 and offers a first request. Reopen it from **Settings → Setup guide**.
+
 [Watch GPT](https://larrywg.github.io/freedive/#run) · [Watch Qwen](https://larrywg.github.io/freedive/#qwen) · Both Android emulator recordings play at 1×.
 
 For hands-free requests, turn on **[Keep listening after a task](docs/ANDROID.md#voice)** and tap the mic once. Each request starts fresh. Tap Stop to end the session.

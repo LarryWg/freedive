@@ -1,0 +1,30 @@
+<resources>
+    <string name="setup_guide">设置向导</string>
+    <string name="setup_guide_detail">模型、无障碍和第一个请求</string>
+    <string name="setup_progress">第 %1$d 步，共 %2$d 步</string>
+    <string name="setup_skip">跳过</string>
+    <string name="setup_next">下一步</string>
+    <string name="setup_later">以后再说</string>
+    <string name="setup_done">完成</string>
+    <string name="setup_welcome">说出或输入一个目标。Pip 会先告诉你将在应用中做什么，然后在你眼前完成。</string>
+    <string name="setup_safety">只有你提出请求后，Pip 才会操作。随时轻点红色方块即可停止。</string>
+    <string name="setup_model_detail">Pip 通过模型理解你的请求。选择一个你已有的模型，之后可在设置中更改。</string>
+    <string name="setup_using">正在使用 %1$s</string>
+    <string name="setup_local">免费且私密：在电脑上运行模型</string>
+    <string name="setup_access_title">允许 Pip 查看和点按</string>
+    <string name="setup_access_sent">在你提出请求之前不会发送任何内容。提出请求后，模型会收到你的请求。开启智能体模式后，每一步还会收到屏幕上的可见文字。分享截屏需单独开启。使用 Gemini Nano 时，所有内容都留在这部手机上。</string>
+    <string name="setup_access_off">在无障碍设置中关闭 Freedive 控制即可断开 Pip。</string>
+    <string name="setup_understand">我了解 Pip 能查看和发送的内容</string>
+    <string name="setup_access_on">Freedive 控制已开启</string>
+    <string name="setup_restricted">APK 是你自己安装的？Android 可能会限制此设置。允许之前，请确认 APK 的来源。</string>
+    <string name="setup_restricted_link">Android 官方说明</string>
+    <string name="setup_try_title">试一试</string>
+    <string name="setup_try_detail">轻点一个请求即可开始。Pip 会出现在应用上方。</string>
+    <string name="setup_try_model">请先选择模型。</string>
+    <string name="setup_try_access">请先允许 Pip 查看和点按。</string>
+    <string name="setup_try_timer">时钟里的计时器在哪里？</string>
+    <string name="setup_try_leaves">为什么树叶会变色？</string>
+    <string name="setup_agent_off">关闭 · 需要查看屏幕的任务请开启</string>
+    <string name="setup_agent_on">开启 · 执行任务时分享屏幕文字</string>
+    <string name="setup_try_later">以后，在任意应用中轻点 Pip 即可输入或说话。</string>
+</resources>

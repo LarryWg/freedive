@@ -22,12 +22,14 @@ class PipHomeTest {
     private val before = ModelSession.current
     private val model = ModelSession(PlannerConfig("https://one.example/v1", "material"), null)
     private var host: Activity? = null
+    private val seen = context.setupSeen
 
     @After fun restore() {
         instrumentation.runOnMainSync {
             host?.finish()
             ModelSession.current = before
         }
+        context.setupSeen = seen
     }
 
     private fun open(intent: Intent, check: Activity.() -> Unit) {
@@ -46,6 +48,7 @@ class PipHomeTest {
         val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(context.packageName)
         val entries = context.packageManager.queryIntentActivities(main, 0)
         assertEquals(ControlActivity::class.java.name, entries.single().activityInfo.name)
+        context.setupSeen = true
         val launch = requireNotNull(context.packageManager.getLaunchIntentForPackage(context.packageName))
         open(launch.putExtra(Intent.EXTRA_TEXT, "Search for lupins").putExtra("goal", "Open camera")) {
             assertTrue(findViewById<EditText>(R.id.model_prompt).text.isEmpty())
