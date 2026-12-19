@@ -77,6 +77,23 @@ Pip can go Home or Back, display All Apps or Recents, open the notification shad
 
 From Settings, you can still ask a question, sketch on Pip’s own page, switch apps or open a system panel. If you approve sharing app names, Pip asks again before locating an app you didn’t name. Pip doesn’t read or change Settings controls. During a GPT-Live call, the model can see the display you separately agreed to share.
 
+## Send a goal from another app
+
+Tasker, MacroDroid, a Home screen shortcut or `adb` can put a goal in Pip’s box. Pip shows where it came from, such as *From Tasker*. Nothing runs until you tap Start. You can edit the goal first.
+
+Send an activity intent with action `dev.freedive.action.ASK_PIP` to package `dev.freedive.control` and put the goal in the string extra `dev.freedive.extra.GOAL`. In Tasker, add **System › Send Intent** with that action, `dev.freedive.extra.GOAL:Set a timer for 10 minutes` in **Extra** and **Target** set to Activity. From a computer:
+
+```sh
+adb shell "am start -a dev.freedive.action.ASK_PIP -n dev.freedive.control/dev.freedive.AskPipGoal --es dev.freedive.extra.GOAL 'Set a timer for 10 minutes'"
+```
+
+To keep a goal on your Home screen, open **Settings › Open Pip anywhere › Goal shortcut**. Launchers and automation apps can also add **Goal shortcut** from their shortcut list.
+
+- Pip reads only the goal text. It ignores other extras, data and flags such as a model or an approval.
+- A goal can have up to 512 characters. Line breaks and other control characters become spaces.
+- If a task, the Pip panel or a call is active, Pip says it’s busy and keeps the current goal. A draft you typed stays in the box.
+- Pip ignores goals while the phone is locked, a second goal within two seconds and more than five in a minute.
+
 ## Search from any app
 
 Try “Look for jazz piano on YouTube” while another app is open. With **Agent mode** on, your model can ask Pip to stop when the results appear. Pip checks the receiving app and the query again on the phone. If the destination can’t show a matching result or an explicit empty result, Pip can ask the model to try again. With Agent mode off, check the destination yourself.

@@ -39,6 +39,7 @@ class ControlActivity : Activity() {
     private var pending: (() -> Unit)? = null
     private var pendingLaunch: (() -> Unit)? = null
     private var listenWhenFocused = false
+    private var inbound: String? = null
     private val narrowLandscape get() = resources.configuration.run {
         screenWidthDp > screenHeightDp && screenWidthDp < 760
     }
@@ -86,6 +87,25 @@ class ControlActivity : Activity() {
             }
             setContentView(homePage(header, composer()))
         }
+        receiveGoal(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveGoal(intent)
+    }
+
+    // A goal from another app only fills an empty box. The person still taps Start.
+    private fun receiveGoal(intent: Intent) {
+        if (intent.action != OPEN_INBOUND) return
+        val draft = InboundGoals.take() ?: return
+        if (pending != null || pendingLaunch != null || pipBusy()) return status.setText(R.string.inbound_busy)
+        val current = goal.text.toString()
+        if (current.isNotBlank() && current != inbound) return status.setText(R.string.inbound_kept)
+        goal.setText(draft.text)
+        goal.setSelection(goal.length())
+        inbound = draft.text
+        status.text = draft.source?.let { getString(R.string.inbound_from, it) } ?: getString(R.string.inbound_from_app)
     }
 
     private fun ControlViews.spaceAboveKeyboard(insets: WindowInsets): Int {

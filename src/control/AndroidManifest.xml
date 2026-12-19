@@ -34,6 +34,23 @@
         <activity android:name=".PipEntry" android:exported="false"
             android:theme="@android:style/Theme.NoDisplay" android:taskAffinity=""
             android:noHistory="true" android:excludeFromRecents="true" />
+        <activity android:name=".InboundGoal" android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" android:taskAffinity=""
+            android:noHistory="true" android:excludeFromRecents="true" />
+        <activity-alias android:name="dev.freedive.AskPipGoal" android:targetActivity=".InboundGoal"
+            android:exported="true" android:label="@string/quick_tile">
+            <intent-filter>
+                <action android:name="dev.freedive.action.ASK_PIP" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".GoalShortcut" android:exported="true" android:label="@string/goal_shortcut"
+            android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize|stateVisible">
+            <intent-filter>
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <activity android:name=".PipEntrySettings" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PipSettings" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".LiveSettings" android:exported="false" android:theme="@style/PipTheme" />

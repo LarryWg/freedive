@@ -1,0 +1,11 @@
+<resources>
+    <string name="inbound_from">来自%1$s。你开始之前不会运行。</string>
+    <string name="inbound_from_app">来自其他应用。你开始之前不会运行。</string>
+    <string name="inbound_shortcut">你的快捷方式</string>
+    <string name="inbound_busy">Pip 正忙，请在完成后重试。</string>
+    <string name="inbound_kept">已保留你的草稿，新目标已忽略。</string>
+    <string name="goal_shortcut">目标快捷方式</string>
+    <string name="goal_shortcut_help">打开快捷方式会把这个目标填入 Pip 的输入框。仍需你点按开始。</string>
+    <string name="goal_shortcut_add">添加到主屏幕</string>
+    <string name="goal_shortcut_unsupported">你的启动器无法添加快捷方式。</string>
+</resources>

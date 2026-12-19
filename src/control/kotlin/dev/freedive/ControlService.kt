@@ -70,6 +70,7 @@ class ControlService : AccessibilityService() {
     internal val anchorY get() = ((area.height() - size).coerceAtLeast(0) * vertical).toInt()
 
     internal val showing get() = handle != null || panel != null
+    internal val busy get() = agent != null || panel != null || voiceSequence != null
     private val lock = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = hide()
     }
