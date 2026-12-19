@@ -71,6 +71,7 @@ internal class AgentRun(
     private var changedAgain = false
     @Volatile private var generation = 0L
     @Volatile private var active = true
+    val running get() = active
 
     private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, PAUSED, ACTING, CHECKING, FINISHED }
 
@@ -109,6 +110,7 @@ internal class AgentRun(
 
     fun start() {
         strip.show()
+        service.syncFlip()
         if (!validAgentGoal(goal)) return fail(R.string.model_refused)
         service.watchContent(false)
         connect()
@@ -520,7 +522,9 @@ internal class AgentRun(
         service.clearCursor()
         ink.clear()
         strip.close()
-        if (!show()) {
+        val shown = show()
+        service.feel(if (shown) PipCue.DONE else PipCue.STOPPED)
+        if (!shown) {
             service.showHandle()
         } else if (!continueVoice || source?.let { service.queueVoiceFollowUp(this, it, keepAnswer = true) } != true) {
             service.endVoiceFollowUp()
@@ -638,6 +642,7 @@ internal class AgentRun(
             if (!review) {
                 phase = Phase.PREVIEW
                 strip.update(PipMood.WORKING, heading, label, pauseButton, clicked = ::pause)
+                service.feel(PipCue.PREVIEW)
                 return strip.afterPreview(::proceed)
             }
             feed?.follow(null)
@@ -646,6 +651,7 @@ internal class AgentRun(
                 truncated = { fail(R.string.agent_too_long) }) {
                 proceed()
             }
+            service.feel(PipCue.APPROVAL)
             later(APPROVAL_MS) { if (phase == Phase.REVIEW) fail(R.string.preview_expired) }
         }
         // A list can replace a row or close a menu while the model is thinking.
@@ -1411,6 +1417,7 @@ internal class AgentRun(
 
     private fun offerDrawing(drawing: InkDrawing) {
         stop()
+        service.feel(PipCue.DONE)
         service.endVoiceFollowUp()
         service.clearCursor()
         val token = generation
@@ -1441,11 +1448,15 @@ internal class AgentRun(
 
     private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
 
+    // Stops like the red square but keeps the reason on the strip.
+    fun stopFor(reason: Int) = fail(reason)
+
     private fun finish(
         message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
     ) {
         if (!active) return
         stop()
+        service.feel(mood.cue(verifiedLaunch))
         if (!keepCursor) service.clearCursor()
         ink.clear()
         if (call != null) return call.finished(message, mood, if (keepCursor) source?.windowId else null)
@@ -1481,7 +1492,9 @@ internal class AgentRun(
     }
 
     override fun close() {
+        val stopping = active
         stop()
+        if (stopping) service.feel(PipCue.STOPPED)
         source = null
         answer.close()
         ink.close()
