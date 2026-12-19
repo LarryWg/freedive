@@ -1,6 +1,20 @@
 plugins {
     id("com.android.application") version "8.9.2"
     id("org.jetbrains.kotlin.android") version "2.1.20"
+    jacoco
+}
+
+jacoco {
+    toolVersion = "0.8.13"
+}
+
+// Coverage is informational: the reports show what the unit tests exercise,
+// and no threshold fails the build.
+tasks.withType<Test>().configureEach {
+    extensions.configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
 }
 
 android {
@@ -65,6 +79,49 @@ android {
 
 kotlin {
     jvmToolchain(17)
+}
+
+// One coverage report per flavor, from that flavor's debug unit tests.
+// Run, for example: ./gradlew jacocoTypedDebugCoverageReport
+// The HTML report lands in build/reports/jacoco/<task name>/.
+val coverageExcludes = listOf(
+    "**/R.class", "**/R\$*.class", "**/BuildConfig.*", "**/Manifest*.*",
+    "android/**/*.*"
+)
+
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType != "debug") return@onVariants
+        val title = variant.name.replaceFirstChar { it.uppercase() }
+        tasks.register<JacocoReport>("jacoco${title}CoverageReport") {
+            group = "verification"
+            description = "HTML and XML coverage for the ${variant.name} unit tests."
+            dependsOn("test${title}UnitTest")
+            reports {
+                html.required.set(true)
+                xml.required.set(true)
+                csv.required.set(false)
+            }
+            sourceDirectories.setFrom(
+                files("src/main/kotlin", "src/main/java", "src/assistant/kotlin", "src/control/kotlin")
+            )
+            classDirectories.setFrom(
+                files(
+                    fileTree(layout.buildDirectory.dir("intermediates/javac/${variant.name}/classes")) {
+                        exclude(coverageExcludes)
+                    },
+                    fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/${variant.name}")) {
+                        exclude(coverageExcludes)
+                    }
+                )
+            )
+            executionData.setFrom(
+                fileTree(layout.buildDirectory) {
+                    include("outputs/unit_test_code_coverage/${variant.name}/test${title}UnitTest.exec")
+                }
+            )
+        }
+    }
 }
 
 dependencies {
