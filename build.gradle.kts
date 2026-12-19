@@ -70,10 +70,12 @@ kotlin {
 
 dependencies {
     "controlImplementation"("com.google.mlkit:genai-prompt:1.0.0")
+    "controlImplementation"("com.google.android.gms:play-services-code-scanner:16.1.0")
     "controlImplementation"("com.squareup.okhttp3:okhttp:5.3.2")
     "controlImplementation"("io.github.webrtc-sdk:android:150.7871.10")
     testImplementation("junit:junit:4.13.2")
     "testControlImplementation"("org.robolectric:robolectric:4.18.1")
+    "testControlImplementation"("com.squareup.okhttp3:okhttp-tls:5.3.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.4.1")
 }

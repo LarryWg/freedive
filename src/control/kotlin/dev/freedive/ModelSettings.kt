@@ -22,6 +22,9 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.concurrent.Executors
@@ -156,6 +159,7 @@ private fun PlannerError.messageId(): Int = when (this) {
     PlannerError.PROVIDER_REFUSED -> R.string.model_provider_refused
     PlannerError.INPUT_LIMIT -> R.string.model_input_limit
     PlannerError.OUTPUT_LIMIT -> R.string.model_output_limit
+    PlannerError.CERTIFICATE -> R.string.model_pin_changed
 }
 
 internal fun EditText.onEdit(changed: () -> Unit) {
@@ -221,6 +225,7 @@ class ModelSettings : Activity() {
                     for (provider in providers) {
                         line(button(provider.title).apply {
                             if (provider == ModelProvider.CUSTOM) this.id = R.id.model_custom
+                            if (provider == ModelProvider.PAIRED) this.id = R.id.model_paired
                             gravity = Gravity.START or Gravity.CENTER_VERTICAL
                             setPadding(dp(if (compact) 44 else 54), dp(10), dp(16), dp(10))
                             setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.model_next, 0)
@@ -247,7 +252,7 @@ class ModelSettings : Activity() {
                 ModelProvider.OPENAI, ModelProvider.ANTHROPIC, ModelProvider.GEMINI, ModelProvider.OPENROUTER,
                 ModelProvider.DEEPSEEK)
             group(R.string.model_server, R.string.model_server_hint, R.drawable.model_server, R.id.model_servers,
-                ModelProvider.OLLAMA, ModelProvider.LM_STUDIO, ModelProvider.CUSTOM)
+                ModelProvider.OLLAMA, ModelProvider.LM_STUDIO, ModelProvider.PAIRED, ModelProvider.CUSTOM)
             line(label(R.string.model_disclosure, 14).apply { gravity = Gravity.CENTER }, 20)
         })
     }
@@ -299,6 +304,27 @@ class ModelSettings : Activity() {
             }
 
             val custom = provider == ModelProvider.CUSTOM
+            val paired = provider == ModelProvider.PAIRED
+            val code = field(R.string.pair_hint, R.id.pair_code).apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                typeface = font
+                setText(previous?.config?.let(PairingCode::of)?.text().orEmpty())
+            }
+            val pairStatus = label(size = 14).apply {
+                id = R.id.pair_status
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            fun pairing() = PairingCode.read(code.text.toString())
+            fun showPairing() {
+                val result = pairing()
+                pairStatus.setTextColor(if (result is PairingCode.Paired) mint else rose)
+                pairStatus.text = when {
+                    code.text.isBlank() -> ""
+                    result is PairingCode.Paired -> getString(R.string.pair_ready, result.code.host, result.code.port)
+                    result == PairingCode.PublicAddress -> getString(R.string.pair_public)
+                    else -> getString(R.string.pair_malformed)
+                }
+            }
             val url = field(R.string.model_url_hint, R.id.model_url).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
                 setText(previous?.config?.baseUrl ?: provider.url)
@@ -334,7 +360,11 @@ class ModelSettings : Activity() {
                     else -> rates.estimate(this@ModelSettings)
                 }
             }
-            fun configuration() = PlannerConfig(url.text.toString().trim(), name.text.toString().trim(),
+            fun configuration() = if (paired) {
+                val model = name.text.toString().trim()
+                (pairing() as? PairingCode.Paired)?.code?.config(model, noThinking.isChecked)
+                    ?: PlannerConfig("", model, provider = provider)
+            } else PlannerConfig(url.text.toString().trim(), name.text.toString().trim(),
                 key.text.toString(), noThinking.isChecked, provider)
             val liveHint = if (custom || provider == ModelProvider.OPENAI) label(size = 14) else null
             fun updateLiveHint() {
@@ -350,6 +380,12 @@ class ModelSettings : Activity() {
                 })
             }
             fun validServer(config: PlannerConfig): Boolean {
+                if (paired && (config.modelsEndpoint == null || code.text.hasAmbiguousFormatting())) {
+                    showPairing()
+                    if (code.text.isBlank()) pairStatus.setText(R.string.pair_malformed)
+                    code.requestFocus()
+                    return false
+                }
                 if (provider.requiresKey && config.token.isEmpty()) {
                     key.error = getString(R.string.model_key_required)
                     key.requestFocus()
@@ -380,7 +416,9 @@ class ModelSettings : Activity() {
                             setText(R.string.model_list)
                             if (catalog.models.isEmpty()) {
                                 val field = if (catalog.error == PlannerError.KEY && key.isAttachedToWindow) key else name
-                                field.error = getString(catalog.error?.messageId() ?: R.string.model_list_failed)
+                                val expired = paired && catalog.error == PlannerError.KEY
+                                field.error = getString(if (expired) R.string.pair_expired
+                                    else catalog.error?.messageId() ?: R.string.model_list_failed)
                                 field.requestFocus()
                             } else showModels(catalog.models) {
                                 name.setText(it.id)
@@ -402,6 +440,10 @@ class ModelSettings : Activity() {
                 resetModelOptions()
             }
             key.onEdit { cancelLookup() }
+            code.onEdit {
+                resetModelOptions()
+                showPairing()
+            }
             name.onEdit {
                 resetModelOptions()
                 updateLiveHint()
@@ -410,6 +452,7 @@ class ModelSettings : Activity() {
             output.onEdit(::preview)
             preview()
             updateLiveHint()
+            showPairing()
             val apply = button(R.string.model_use, R.id.model_apply, primaryText).apply {
                 setOnClickListener {
                     val config = configuration()
@@ -430,6 +473,7 @@ class ModelSettings : Activity() {
                     } else {
                         ModelSession.current = ModelSession(config, rates)
                         key.text.clear()
+                        code.text.clear()
                         finish()
                     }
                 }
@@ -462,6 +506,20 @@ class ModelSettings : Activity() {
                     section(R.string.model_address)
                     line(url)
                     line(label(R.string.model_url_local, 14))
+                } else if (paired) {
+                    line(label(R.string.pair_intro), 16)
+                    section(R.string.pair_code)
+                    line(code)
+                    line(pairStatus, 6)
+                    line(button(R.string.pair_scan, R.id.pair_scan).apply {
+                        setOnClickListener {
+                            scanPairing(code) {
+                                pairStatus.setTextColor(rose)
+                                pairStatus.setText(R.string.pair_scan_failed)
+                            }
+                        }
+                    })
+                    line(label(R.string.pair_memory, 14))
                 } else {
                     line(label(size = 14).apply { text = provider.url }, 16)
                 }
@@ -481,6 +539,14 @@ class ModelSettings : Activity() {
                 line(forget)
             })
         }
+    }
+
+    // Google Play services scans without the camera permission and returns only the text.
+    private fun scanPairing(code: EditText, failed: () -> Unit) {
+        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
+        GmsBarcodeScanning.getClient(this, options).startScan()
+            .addOnSuccessListener { if (!isDestroyed) code.setText(it.rawValue.orEmpty()) }
+            .addOnFailureListener { if (!isDestroyed) failed() }
     }
 
     private fun showModels(

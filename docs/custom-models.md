@@ -8,7 +8,7 @@ Open **Freedive → Choose a model**. Tap the current model name to change it. E
 | OpenRouter credits | **Continue with OpenRouter**. Review key expiry and spending limits. |
 | A supported phone with Gemini Nano ready | **Gemini Nano**. The app checks availability through Android. |
 | A provider API key | **Use an API key**. Choose OpenAI, Anthropic, Gemini, OpenRouter or DeepSeek. |
-| Your own model server | **Connect a server**. Choose Ollama, LM Studio or a custom OpenAI-compatible address. |
+| Your own model server | **Connect a server**. Choose Ollama, LM Studio, [a computer on your network](#pair-a-computer-on-your-network) or a custom OpenAI-compatible address. |
 
 ## Plan while listening
 
@@ -69,6 +69,25 @@ A custom server needs a base URL ending in `/v1` and a model ID. Use HTTPS for r
 The picker uses `GET /models` under the base URL. Choose a model that returns strict JSON and has enough context for the target screen. Enable images only for a model that accepts them.
 
 [Gemini Nano](https://developers.google.com/ml-kit/genai/prompt/android/get-started) uses Android’s model through ML Kit. Availability depends on the phone. It uses a shorter prompt and text controls. If Android reports that it is unavailable, the picker explains the status.
+
+### Pair a computer on your network
+
+To use a model server on a computer on the same Wi-Fi or Tailscale network, run the pairing script from this repository on that computer. It needs Python 3.9 or later and the `openssl` command, which comes with macOS, most Linux systems and Git for Windows.
+
+```sh
+python3 tools/pair.py --upstream http://127.0.0.1:11434
+```
+
+Use your server’s address for `--upstream`, for example `http://127.0.0.1:1234` for LM Studio. The script creates a self-signed certificate in `~/.freedive-pair`, starts an HTTPS proxy on port 8443 and prints a pairing code and QR code. In Freedive, choose **Connect a server → Computer on your network**, then tap **Scan QR code** or paste the code. List the models and pick one.
+
+- The code holds the computer’s address, port, certificate fingerprint and a new random token. Keep it private, and don’t send it through a chat or email service.
+- Freedive accepts only private addresses: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` and `100.64.0.0/10`. If the script picks the wrong one, pass `--host`.
+- Freedive trusts only the paired certificate, for that address only. If the certificate changes, it stops before sending anything and asks you to pair again.
+- The proxy forwards only `GET /v1/models` and `POST /v1/chat/completions`, and only with the token. Stopping the script ends the pairing. The code stays in Freedive’s memory until Android ends the app.
+- Plain HTTP to another computer is still refused.
+- Scanning uses Google Play services, needs no camera permission and returns only the text. Google may collect usage data. To avoid this, paste the code.
+
+On an emulator, run `python3 tools/pair.py --host 10.0.2.2 --bind 127.0.0.1`.
 
 ## Sessions and streaming
 

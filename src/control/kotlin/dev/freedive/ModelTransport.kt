@@ -8,11 +8,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import okhttp3.Call
 import okhttp3.ConnectionPool
+import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
 // A selection owns its warm connections and all requests that can still use them.
 internal class ModelTransport(private var client: OkHttpClient? = null) : AutoCloseable {
+    private var pinned: ByteArray? = null
     private var phone: GenerativeModel? = null
     private val active = mutableSetOf<PlannerClient>()
     private var closed = false
@@ -26,8 +28,11 @@ internal class ModelTransport(private var client: OkHttpClient? = null) : AutoCl
     }
 
     @Synchronized
-    fun call(request: Request, provider: ModelProvider): Call {
+    fun call(request: Request, provider: ModelProvider, pin: ByteArray? = null): Call {
         if (closed) throw ProviderFailure(PlannerError.CANCELLED)
+        if (client != null && !pin.contentEquals(pinned) || pin != null && !request.url.isHttps) {
+            throw ProviderFailure(PlannerError.INVALID_INPUT)
+        }
         val http = client ?: OkHttpClient.Builder()
             .connectTimeout(8, TimeUnit.SECONDS)
             // The turn deadline covers the entire stream, including token refresh.
@@ -37,12 +42,23 @@ internal class ModelTransport(private var client: OkHttpClient? = null) : AutoCl
             .retryOnConnectionFailure(false)
             .apply {
                 if (!request.url.isHttps) proxy(Proxy.NO_PROXY)
-                if (!request.url.isHttps || provider == ModelProvider.CUSTOM) {
+                if (pin != null) {
+                    val trust = PinnedTrust(pin)
+                    val host = request.url.host
+                    sslSocketFactory(trust.socketFactory(), trust)
+                    hostnameVerifier { name, _ -> name == host }
+                    connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
+                    proxy(Proxy.NO_PROXY)
+                }
+                if (!request.url.isHttps || provider.selfHosted) {
                     // Some model servers retire idle sockets after five seconds.
                     connectionPool(ConnectionPool(2, 3, TimeUnit.SECONDS))
                 }
             }
-            .build().also { client = it }
+            .build().also {
+                client = it
+                pinned = pin?.copyOf()
+            }
         return http.newCall(request)
     }
 

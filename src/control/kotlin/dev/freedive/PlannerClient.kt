@@ -12,6 +12,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asExecutor
@@ -48,8 +49,12 @@ internal enum class ModelProvider(val title: Int, val url: String = "") {
     DEEPSEEK(R.string.provider_deepseek, "https://api.deepseek.com"),
     OLLAMA(R.string.provider_ollama, "http://127.0.0.1:11434/v1"),
     LM_STUDIO(R.string.provider_lm_studio, "http://127.0.0.1:1234/v1"),
-    CUSTOM(R.string.provider_custom)
+    CUSTOM(R.string.provider_custom),
+    PAIRED(R.string.provider_paired)
 }
+
+internal val ModelProvider.selfHosted
+    get() = this == ModelProvider.CUSTOM || this == ModelProvider.PAIRED || url.startsWith("http://")
 
 internal val ModelProvider.requiresKey get() = this != ModelProvider.CHATGPT && url.startsWith("https://")
 
@@ -61,7 +66,8 @@ internal class PlannerConfig(
     val noThinking: Boolean = false,
     val provider: ModelProvider = ModelProvider.CUSTOM,
     val account: ProviderAccount? = null,
-    val effort: String? = null
+    val effort: String? = null,
+    val pin: ByteArray? = null
 ) {
     val phone get() = provider == ModelProvider.PHONE
     private val base = validatedBase()
@@ -74,7 +80,9 @@ internal class PlannerConfig(
     private fun validatedBase(): String? {
         if (phone || account != null && (account.provider != provider || token.isNotEmpty())) return null
         if (account == null && (provider == ModelProvider.CHATGPT || provider.requiresKey && token.isBlank())) return null
-        if (provider != ModelProvider.CUSTOM && baseUrl != provider.url) return null
+        val paired = provider == ModelProvider.PAIRED
+        if (paired != (pin != null) || paired && (pin?.size != 32 || token.isBlank())) return null
+        if (provider != ModelProvider.CUSTOM && !paired && baseUrl != provider.url) return null
         if (token.length > 4096 || !token.all { it in '!'..'~' }) return null
         if (baseUrl.length !in 1..512) return null
         val uri = try {
@@ -84,6 +92,7 @@ internal class PlannerConfig(
         }
         val host = uri.host ?: return null
         if (uri.scheme != "https" && !(uri.scheme == "http" && host == "127.0.0.1" && token.isEmpty())) return null
+        if (paired && (!privateAddress(host) || uri.port == -1 || uri.rawPath != "/v1")) return null
         if (uri.port != -1 && uri.port !in 1..65535) return null
         val authority = if (uri.port == -1) host else "$host:${uri.port}"
         if (uri.rawAuthority != authority || uri.rawQuery != null || uri.rawFragment != null) return null
@@ -106,7 +115,7 @@ internal fun ModelProvider.acceptsPlanner(id: String) =
 
 internal enum class PlannerError {
     INVALID_INPUT, REFUSED, CANCELLED, TIMEOUT, NETWORK, HTTP, INVALID_REPLY, PHONE_UNAVAILABLE,
-    SIGN_IN, KEY, LIMIT, TEMPORARY, RESTRICTED, PROVIDER_REFUSED, INPUT_LIMIT, OUTPUT_LIMIT
+    SIGN_IN, KEY, LIMIT, TEMPORARY, RESTRICTED, PROVIDER_REFUSED, INPUT_LIMIT, OUTPUT_LIMIT, CERTIFICATE
 }
 internal class ProviderFailure(val reason: PlannerError) : IllegalStateException()
 internal data class ModelCatalog(val models: List<ListedModel> = emptyList(), val error: PlannerError? = null)
@@ -300,6 +309,8 @@ internal class PlannerClient(
             failed(failure.reason)
         } catch (_: SocketTimeoutException) {
             failed(PlannerError.TIMEOUT)
+        } catch (failure: SSLException) {
+            failed(if (failure.pinMismatch()) PlannerError.CERTIFICATE else PlannerError.NETWORK)
         } catch (_: IOException) {
             failed(PlannerError.NETWORK)
         } catch (_: org.json.JSONException) {
@@ -352,7 +363,7 @@ internal class PlannerClient(
     }
 
     private fun <T> fetch(request: Request, consume: (Response) -> T): T {
-        val call = transport.call(request, config.provider)
+        val call = transport.call(request, config.provider, config.pin)
         active.set(call)
         stopped.get()?.let { throw ProviderFailure(it) }
         return call.execute().use { response ->

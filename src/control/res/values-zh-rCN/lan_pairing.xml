@@ -1,0 +1,14 @@
+<resources>
+    <string name="provider_paired">同一网络中的电脑</string>
+    <string name="pair_intro">在电脑上运行 Freedive 仓库中的 tools/pair.py，然后扫描它显示的二维码或粘贴配对码。</string>
+    <string name="pair_code">配对码</string>
+    <string name="pair_hint">freedive-pair:1:…</string>
+    <string name="pair_scan">扫描二维码</string>
+    <string name="pair_scan_failed">无法扫描。请重试或粘贴配对码。</string>
+    <string name="pair_ready">已与 %1$s（端口 %2$d）配对。</string>
+    <string name="pair_malformed">配对码不完整。请复制全部内容或扫描二维码。</string>
+    <string name="pair_public">此地址不在私有网络中。请只与同一 Wi-Fi 或 Tailscale 中的电脑配对。</string>
+    <string name="pair_memory">配对码仅保存在本次会话的内存中。Freedive 只会连接持有此证书的电脑。</string>
+    <string name="pair_expired">电脑未接受此配对码。请重新运行 pair.py 并使用新的配对码。</string>
+    <string name="model_pin_changed">电脑的证书与配对码不符，未发送任何内容。请重新配对。</string>
+</resources>
