@@ -22,6 +22,8 @@ Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` o
 
 For an APK without installing, run `./gradlew assembleControlDebug`. The output is `build/outputs/apk/control/debug/freedive-control-debug.apk`. Use `installAssistantDebug` or `installTypedDebug` for the other builds. Different variants can coexist. An APK signed by a different key cannot update an existing installation with the same package name. Use a spare device or profile to evaluate a preview.
 
+If a build, install or setup step fails, see [Troubleshooting](troubleshooting.md).
+
 ## Try a command
 
 1. Open **Freedive → Choose a model** and select a [connection](custom-models.md).

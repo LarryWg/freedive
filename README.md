@@ -42,4 +42,4 @@ With streaming enabled, Pip can sketch as the first strokes arrive. Tap **Save**
 
 [Device results](docs/device-testing.md) · [Speed tests](docs/performance.md)
 
-[Android guide](docs/ANDROID.md) · [Screen controls](docs/control-commands.md) · [Website](website/) · [Pip in Blender](art/pip/) · [Contribute](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [MIT](LICENSE)
+[Android guide](docs/ANDROID.md) · [Troubleshooting](docs/troubleshooting.md) · [Screen controls](docs/control-commands.md) · [Website](website/) · [Pip in Blender](art/pip/) · [Contribute](.github/CONTRIBUTING.md) · [Security](.github/SECURITY.md) · [MIT](LICENSE)
