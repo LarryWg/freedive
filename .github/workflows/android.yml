@@ -192,7 +192,7 @@ jobs:
             adb install build/outputs/apk/androidTest/control/debug/*.apk
             adb install build/outputs/apk/typed/debug/*.apk
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
-            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.LiveLoopbackTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.AgentSessionTest,dev.freedive.AgentDeviceTest,dev.freedive.PipInkGuardTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
+            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.LiveLoopbackTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.AgentSessionTest,dev.freedive.AgentDeviceTest,dev.freedive.PipInkGuardTest,dev.freedive.ReachSheetTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control.log)" = 0
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PlannerTransportTest' control.log
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.ModelSettingsTest' control.log
@@ -202,11 +202,12 @@ jobs:
             adb shell settings put secure enabled_accessibility_services dev.freedive.control/dev.freedive.ControlService
             adb shell settings put secure accessibility_enabled 1
             adb shell pm grant dev.freedive.control android.permission.RECORD_AUDIO
-            adb shell am instrument -w -r -e controlVoice true -e class dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.AgentSessionTest,dev.freedive.PipInkGuardTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-voice.log
+            adb shell am instrument -w -r -e controlVoice true -e class dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.AgentSessionTest,dev.freedive.PipInkGuardTest,dev.freedive.ReachSheetTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-voice.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control-voice.log)" = 0
             grep -q 'INSTRUMENTATION_STATUS: test=onlyTheFinalTranscriptCanOpenClock' control-voice.log
             grep -q 'INSTRUMENTATION_STATUS: test=stopDiscardsAnOutstandingReply' control-voice.log
             grep -q 'INSTRUMENTATION_STATUS: test=stopRetiresThePendingCanvasCheck' control-voice.log
+            grep -q 'INSTRUMENTATION_STATUS: test=aMirroredControlTapsTheRealOne' control-voice.log
             grep -E '^OK \([1-9][0-9]* tests?\)' control-voice.log
       - name: Diagnose emulator exits
         if: failure() && startsWith(matrix.suite, 'control-')

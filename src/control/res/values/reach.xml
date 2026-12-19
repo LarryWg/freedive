@@ -1,0 +1,18 @@
+<resources>
+    <string name="reach_open">Reach</string>
+    <string name="reach_title">Within reach</string>
+    <string name="reach_checking">Looking for controls at the top…</string>
+    <string name="reach_help">Tap a control here and Pip taps the one above.</string>
+    <string name="reach_empty">Nothing up there for Pip to tap. Reach shows navigation, tabs and search, not edits or sensitive controls.</string>
+    <string name="reach_tapping">Tapping “%1$s”…</string>
+    <string name="reach_tapped">Tapped “%1$s”.</string>
+    <string name="reach_changed">The screen changed, so Pip did not tap. Pick again.</string>
+    <string name="reach_side">Left-handed reach</string>
+    <string name="reach_side_detail">Reach opens near your left thumb and favors controls on the right. Off for the right hand.</string>
+    <item type="id" name="screen_reach" />
+    <item type="id" name="reach_sheet" />
+    <item type="id" name="reach_status" />
+    <item type="id" name="reach_stop" />
+    <item type="id" name="reach_chip" />
+    <item type="id" name="reach_side" />
+</resources>

@@ -42,6 +42,8 @@ class ControlService : AccessibilityService() {
     private var handle: PipButton? = null
     private var panel: ControlPanel? = null
     private var agent: AgentRun? = null
+    internal var reach: ReachSheet? = null
+        private set
     private val main = Handler(Looper.getMainLooper())
     private data class VoiceSequence(
         val model: ModelSession, val access: ScreenAccess, val voice: LocalVoice, val flow: FollowUpVoice
@@ -134,6 +136,11 @@ class ControlService : AccessibilityService() {
 
     internal fun startGoal(text: String): Boolean {
         if (!showHandle()) return false
+        if (isReachRequest(text)) {
+            val button = handle ?: return false
+            // The launcher moves behind the target app after dispatch.
+            return button.postDelayed({ if (handle === button && panel == null && agent == null) openReach() }, 380L)
+        }
         val model = ModelSession.current
         if (model != null) return beginAgent(text, model, null)
         return startPanel(text)
@@ -198,6 +205,26 @@ class ControlService : AccessibilityService() {
             current.show(initialGoal, listen, resumeAt)
         } catch (_: RuntimeException) {
             hide()
+        }
+    }
+
+    internal fun openReach(): Boolean {
+        if (agent != null || handle == null) return false
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            hide()
+            return false
+        }
+        endVoiceFollowUp()
+        collapse()
+        return try {
+            handle?.visibility = View.GONE
+            val sheet = ReachSheet(this, manager)
+            reach = sheet
+            sheet.show()
+            true
+        } catch (_: RuntimeException) {
+            collapse()
+            false
         }
     }
 
@@ -367,6 +394,9 @@ class ControlService : AccessibilityService() {
         val active = panel
         panel = null
         active?.close()
+        val sheet = reach
+        reach = null
+        sheet?.close()
         handle?.visibility = View.VISIBLE
     }
 
@@ -398,6 +428,7 @@ class ControlService : AccessibilityService() {
             livePointWindow?.let { if (!pointer.isShown || !sameWindow(it)) clearCursor() }
             panel?.checkWindow()
             agent?.checkWindow()
+            reach?.checkWindow()
         }
         if (event == null || event.packageName == packageName) return
         // setText can replace a field with only a content change event.
@@ -407,6 +438,7 @@ class ControlService : AccessibilityService() {
             event.className?.let { it.contains("EditText") || it.endsWith("AutoCompleteTextView") } == true
         panel?.contentChanged(event.windowId, edited)
         agent?.screenChanged(event.windowId, window, edited)
+        if (!window) reach?.contentChanged(event.windowId)
     }
 
     override fun onInterrupt() = hide()

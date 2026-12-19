@@ -1,0 +1,12 @@
+<resources>
+    <string name="reach_open">单手</string>
+    <string name="reach_title">单手操作</string>
+    <string name="reach_checking">正在查找顶部的控件…</string>
+    <string name="reach_help">点按这里的按钮，Pip 会点按上方对应的控件。</string>
+    <string name="reach_empty">顶部没有 Pip 可以代点的控件。单手操作只显示导航、标签页和搜索，不包括编辑和敏感控件。</string>
+    <string name="reach_tapping">正在点按“%1$s”…</string>
+    <string name="reach_tapped">已点按“%1$s”。</string>
+    <string name="reach_changed">屏幕已变化，Pip 没有点按。请重新选择。</string>
+    <string name="reach_side">左手单手操作</string>
+    <string name="reach_side_detail">面板靠近左手拇指，并优先显示右侧的控件。关闭后适合右手。</string>
+</resources>
