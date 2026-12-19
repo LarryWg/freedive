@@ -46,6 +46,7 @@ class LocalVoiceTest {
         }
 
         var onCancel: () -> Unit = {}
+        var onDestroy: () -> Unit = {}
 
         override fun listen(listener: VoiceInput.Listener, languageTag: String?) {
             starts++
@@ -61,6 +62,7 @@ class LocalVoiceTest {
 
         override fun destroy() {
             destroyed++
+            onDestroy()
         }
 
         fun assertReleased() {
@@ -199,6 +201,68 @@ class LocalVoiceTest {
         first.events.error(SpeechRecognizer.ERROR_CLIENT)
         first.events.timeout()
         assertTrue(partials.isEmpty() && finals.isEmpty() && errors.isEmpty())
+        first.assertReleased()
+    }
+
+    @Test fun stopDiscardsSpeechEvenWhenTheRecognizerDisconnectsDuringTeardown() {
+        start()
+        first.onCancel = {
+            first.events.result("Open Reef")
+            throw IllegalStateException("Recognizer disconnected")
+        }
+        first.onDestroy = {
+            first.events.result("Open Tide")
+            throw IllegalStateException("Recognizer already gone")
+        }
+
+        voice.cancel()
+        first.events.result("Open Reef")
+        first.events.timeout()
+
+        assertFalse(voice.isListening)
+        assertTrue(partials.isEmpty() && finals.isEmpty() && errors.isEmpty())
+        first.assertReleased()
+
+        val second = FakeInput()
+        input = second
+        start()
+        first.events.ready()
+        first.events.partial("Open Reef")
+        first.events.error(SpeechRecognizer.ERROR_CLIENT)
+        first.events.result("Open Reef")
+        first.events.timeout()
+        assertTrue(voice.isListening)
+        assertTrue(partials.isEmpty() && finals.isEmpty() && errors.isEmpty())
+        second.events.result("Open Tide")
+        assertEquals(listOf("Open Tide"), finals)
+        second.assertReleased()
+    }
+
+    @Test fun teardownFailureDoesNotSubmitAResult() {
+        start()
+        first.onDestroy = { throw IllegalStateException("Recognizer disconnected") }
+        first.events.result("Open Tide")
+        first.events.result("Open Reef")
+
+        assertFalse(voice.isListening)
+        assertTrue(finals.isEmpty())
+        assertEquals(listOf(english(R.string.voice_error_recognition)), errors)
+        first.assertReleased()
+    }
+
+    @Test fun failedTeardownDoesNotStartAReplacementUtterance() {
+        start()
+        first.onCancel = { throw IllegalStateException("Recognizer disconnected") }
+        val second = FakeInput()
+        input = second
+
+        start()
+        first.events.result("Open Reef")
+
+        assertFalse(voice.isListening)
+        assertEquals(0, second.starts)
+        assertTrue(finals.isEmpty())
+        assertEquals(listOf(english(R.string.voice_error_recognition)), errors)
         first.assertReleased()
     }
 
