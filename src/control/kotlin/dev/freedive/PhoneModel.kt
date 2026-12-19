@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.concurrent.thread
 
 // Check availability again at use time. Never start a download or switch providers.
 private suspend fun <T> withPhoneModel(block: suspend (GenerativeModel) -> T): T? {
@@ -64,6 +65,63 @@ internal fun downloadPhoneModel() = try {
     }
 } catch (_: Exception) {
     false
+}
+
+// The download belongs to the process, not to a page. It holds no Activity or view.
+internal class PhoneDownload(
+    private val download: () -> Boolean = ::downloadPhoneModel,
+    private val start: (() -> Unit) -> Unit = { work -> thread(isDaemon = true, name = "phone-model-download") { work() } },
+) {
+    @Volatile var running = false
+        private set
+    @Volatile var failed = false
+        private set
+
+    @Synchronized fun start(): Boolean {
+        if (running) return false
+        running = true
+        failed = false
+        start {
+            failed = !try {
+                download()
+            } catch (_: Exception) {
+                false
+            }
+            running = false
+        }
+        return true
+    }
+
+    companion object {
+        val shared = PhoneDownload()
+    }
+}
+
+internal const val PHONE_WATCH_MS = 2000L
+
+// Check the status while a page shows it. Never start a download from here.
+internal class PhoneSetupWatch(
+    private val check: () -> PhoneSetup,
+    private val download: PhoneDownload,
+    private val later: (Long, () -> Unit) -> Unit,
+    shown: (PhoneSetup, Boolean) -> Unit,
+) {
+    @Volatile private var shown: ((PhoneSetup, Boolean) -> Unit)? = shown
+
+    fun refresh() {
+        if (shown == null) return
+        val running = download.running
+        val checked = check()
+        // ML Kit can report DOWNLOADABLE for a short time after the download starts.
+        val setup = if (checked == PhoneSetup.DOWNLOAD && running) PhoneSetup.DOWNLOADING else checked
+        val failed = setup == PhoneSetup.DOWNLOAD && download.failed
+        shown?.invoke(setup, failed) ?: return
+        if (setup == PhoneSetup.DOWNLOADING) later(PHONE_WATCH_MS) { refresh() }
+    }
+
+    fun stop() {
+        shown = null
+    }
 }
 
 internal fun phoneOutputBudget(limit: Int, inputTokens: Int, turn: AgentTurn?): Int {
