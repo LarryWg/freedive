@@ -3,6 +3,7 @@ package dev.freedive
 // History distinguishes an accepted gesture from a verified result.
 internal class AgentJournal {
     private val events = mutableListOf<String>()
+    private val actions = mutableListOf<String>()
     private val attempts = mutableSetOf<Pair<Int, AgentAction>>()
     private var lastSelection: String? = null
     private var waits = 0
@@ -15,6 +16,12 @@ internal class AgentJournal {
         private set
 
     val history get() = events.takeLast(AGENT_HISTORY_LIMIT)
+    // What the person approved or saw, without results read from the screen.
+    val steps: List<String> get() = actions
+
+    fun step(summary: String) {
+        actions.add(summary)
+    }
 
     // An app can open on a requested tab without needing a tap.
     fun rememberSelection(screen: AgentScreen, goal: String, applications: List<String> = emptyList()) {
