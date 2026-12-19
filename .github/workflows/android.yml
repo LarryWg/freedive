@@ -36,7 +36,7 @@ jobs:
             actual=$(awk -F"'" '/uses-permission/{print $2}' <<< "$permissions")
             if [[ "$apk" == */control/* ]]
             then
-              expected=$(printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.FOREGROUND_SERVICE \
+              expected=$(printf '%s\n' android.permission.ACCESS_NETWORK_STATE android.permission.CAMERA android.permission.FOREGROUND_SERVICE \
                 android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION android.permission.FOREGROUND_SERVICE_MICROPHONE android.permission.INTERNET \
                 android.permission.RECORD_AUDIO com.google.android.apps.aicore.service.BIND_SERVICE \
                 dev.freedive.control.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)

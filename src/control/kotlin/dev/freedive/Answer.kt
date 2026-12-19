@@ -11,7 +11,7 @@ internal fun validAnswerText(text: String): Boolean {
 }
 
 internal fun isValidAnswer(action: AgentAction.Answer, screen: AgentScreen?): Boolean {
-    if (!validAnswerText(action.text) || screen?.source?.requiresPerson() == true) return false
+    if (!validAnswerText(action.text) || action.marks.isNotEmpty() || screen?.source?.requiresPerson() == true) return false
     val anchor = action.anchor ?: return true
     val row = screen?.item(anchor) ?: return false
     val target = row.target
