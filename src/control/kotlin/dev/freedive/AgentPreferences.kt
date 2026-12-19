@@ -10,6 +10,13 @@ internal var Context.followUpVoiceEnabled: Boolean
         putBoolean("follow_up_voice", value)
     }
 
+internal var Context.cursorSpeed: CursorSpeed
+    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getString("cursor_speed", null)
+        ?.let { name -> CursorSpeed.entries.firstOrNull { it.name == name } } ?: CursorSpeed.NORMAL
+    set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {
+        putString("cursor_speed", value.name)
+    }
+
 internal val PlannerConfig.supportsVision: Boolean
     get() = Build.VERSION.SDK_INT >= 34 && !phone && provider != ModelProvider.DEEPSEEK
 

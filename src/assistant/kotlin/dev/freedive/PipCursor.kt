@@ -10,7 +10,15 @@ import android.view.View
 import android.view.animation.PathInterpolator
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
+
+// Normal keeps the original timing. Calm also holds still briefly before contact.
+internal enum class CursorSpeed(private val scale: Float, val dwellMs: Long) {
+    CALM(2f, 320L), NORMAL(1f, 0L), QUICK(0.6f, 0L);
+
+    fun flightMs(distanceDp: Float) = ((90 + distanceDp * 0.12f).toLong().coerceAtMost(160) * scale).roundToLong()
+}
 
 internal class PipCursor(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density
@@ -28,6 +36,7 @@ internal class PipCursor(context: Context) : View(context) {
     private var pointingSince: Long? = null
     private var pointAbove = false
     private val dismiss = Runnable { clear() }
+    var speed = CursorSpeed.NORMAL
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -54,20 +63,22 @@ internal class PipCursor(context: Context) : View(context) {
         var bendY = -dx * bend
         var fitted = false
         // Dispatch at contact. The tap ripple can finish while the app responds.
-        val durationMs = (90 + distance / dp * 0.12f).toLong().coerceAtMost(160)
+        val pace = if (ValueAnimator.areAnimatorsEnabled()) speed else CursorSpeed.NORMAL
+        val durationMs = pace.flightMs(distance / dp)
+        val contactMs = durationMs + pace.dwellMs
         val linger = if (swipe == null) 460L else 420L
         fun position(time: Float, point: PointF) {
             val t = easing.getInterpolation((time / durationMs).coerceIn(0f, 1f))
             val arc = 2f * t * (1 - t)
             point.set(from.x + dx * t + bendX * arc, from.y + dy * t + bendY * arc)
-            if (swipe != null && time > durationMs) {
-                val slide = easing.getInterpolation(((time - durationMs) / linger).coerceIn(0f, 1f))
+            if (swipe != null && time > contactMs) {
+                val slide = easing.getInterpolation(((time - contactMs) / linger).coerceIn(0f, 1f))
                 point.offset(swipe.x * slide, swipe.y * slide)
             }
         }
         var reached = false
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = durationMs + linger
+            duration = contactMs + linger
             interpolator = null
             addUpdateListener { animator ->
                 if (flight !== animator) return@addUpdateListener
@@ -82,11 +93,11 @@ internal class PipCursor(context: Context) : View(context) {
                     fitted = true
                 }
                 val time = animator.animatedFraction * duration
-                val contact = !reached && time >= durationMs
-                val visibleTime = if (contact) durationMs.toFloat() else time
+                val contact = !reached && time >= contactMs
+                val visibleTime = if (contact) contactMs.toFloat() else time
                 position(visibleTime, tip)
                 tail.forEachIndexed { i, point -> position(visibleTime - (tail.size - i) * 2.5f, point) }
-                pulse = ((time - durationMs) / linger).coerceIn(0f, 1f)
+                pulse = ((time - contactMs) / linger).coerceIn(0f, 1f)
                 tilt = ((tip.x - tail.first().x) / dp * 0.12f).coerceIn(-10f, 10f)
                 alpha = minOf(1f, time / 32f, (1f - pulse) * 3).coerceAtLeast(0f)
                 invalidate()

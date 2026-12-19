@@ -337,6 +337,7 @@ class ControlService : AccessibilityService() {
                 return collapse()
             }
         }
+        pointer.speed = cursorSpeed
         pointer.fly(from, tip, swipe, indicate, above) {
             lastTip = PointF(tip.x + (swipe?.x ?: 0f), tip.y + (swipe?.y ?: 0f))
             arrived()

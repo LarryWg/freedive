@@ -52,4 +52,10 @@
     <string name="pip_follow_up_detail">使用标准模型时，点按一次麦克风。任务成功后，Pip 会使用本机语音识别继续聆听。可随时点按停止。静默、任务失败或达到两分钟时，聆听会结束。</string>
     <string name="pip_follow_up_listening">免手动 · 正在聆听</string>
     <string name="pip_follow_up_soon">即将重新聆听</string>
+    <string name="pip_cursor_speed">光标速度</string>
+    <string name="pip_cursor_calm">慢速</string>
+    <string name="pip_cursor_normal">标准</string>
+    <string name="pip_cursor_quick">快速</string>
+    <string name="pip_cursor_calm_detail">慢速，每次操作前稍作停顿</string>
+    <string name="pip_cursor_quick_detail">快速，光标移动时间更短</string>
 </resources>
