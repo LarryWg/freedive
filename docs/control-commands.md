@@ -51,6 +51,16 @@ Turn on **Speak answers** in Settings to hear Pip. It reads the answer card, say
 
 Pip uses only an offline text-to-speech voice for the interface language and lowers other audio while it talks. If the phone has none, Settings says so and Pip stays silent. Stop, Pause, a tap outside Pip or the mic starting cuts speech off. With hands-free listening, the mic waits until Pip finishes. When TalkBack is on, Pip leaves reading to TalkBack: answers and approval requests take its focus and status updates are announced politely.
 
+## Conversation mode
+
+Turn on **Conversation mode** in Settings to talk with Pip hands-free. It also turns on **Speak answers** and **Keep listening after a task**, and works with a standard model. Tap the mic once, ask a question and listen to the answer. When Pip finishes speaking, the mic opens again after a short pause. Ask a follow-up such as *“And on Sunday?”* and Pip includes the previous question and answer, as with a typed follow-up.
+
+The mic stays off while Pip talks, so it doesn’t hear itself. Tap **Stop talking** or Pip’s picture on the answer card to cut the reply short and speak right away.
+
+When a step needs approval, Pip says *“Tap Allow once to continue”* and stops listening. Only the tap approves it. Saying yes does nothing. After the step finishes, Pip listens again.
+
+Say “stop” or “stop listening”, or tap Stop to end the conversation. It also ends after two minutes without a new request, on silence, a failed or handed-off task, a screen lock, a model change, or when another app or the keyboard takes over. Volume keys don’t interrupt Pip, and it can’t hear you while it talks.
+
 ## Draft an email
 
 Tell Pip what you want to say, who it’s for and how it should sound. Try *“Write a warm thank you email to the volunteers who cleaned the beach on Saturday.”* Leave out email addresses and sensitive details.

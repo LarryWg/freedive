@@ -5,6 +5,7 @@
     <item type="id" name="pip_answer_drag" />
     <item type="id" name="pip_follow_up" />
     <item type="id" name="pip_follow_up_send" />
+    <item type="id" name="pip_stop_talking" />
     <item type="id" name="pip_draft_subject" />
     <item type="id" name="pip_draft_copy" />
     <item type="id" name="pip_draft_open" />
@@ -15,6 +16,7 @@
     <string name="pip_follow_up">Ask a follow-up…</string>
     <string name="pip_follow_up_send">Send follow-up</string>
     <string name="pip_follow_up_expired">This conversation ended. Ask Pip again.</string>
+    <string name="pip_stop_talking">Stop talking</string>
     <string name="pip_draft_title">Email draft</string>
     <string name="pip_draft_move">Move email draft</string>
     <string name="pip_draft_close">Discard email draft</string>

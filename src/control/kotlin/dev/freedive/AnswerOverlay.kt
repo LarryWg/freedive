@@ -29,6 +29,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import androidx.core.view.isVisible
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -62,6 +63,10 @@ internal class AnswerOverlay(
         }
     }
 
+    fun talking(on: Boolean, interrupt: () -> Unit) {
+        card?.talking(on, interrupt)
+    }
+
     override fun close() {
         val active = card ?: return
         card = null
@@ -89,6 +94,11 @@ internal class AnswerOverlay(
             }
         }
         private var viewport: InkBox? = null
+        private var portrait: ImageView? = null
+        private val quiet = ui.button(R.string.pip_stop_talking, R.id.pip_stop_talking, service.getColor(R.color.pip_iris)).apply {
+            setTextColor(service.getColor(R.color.pip_paper))
+            visibility = View.GONE
+        }
         private var moved = false
         private var editing = false
         private val input = if (onFollowUp == null) null else ui.field(R.string.pip_follow_up, R.id.pip_follow_up).apply {
@@ -162,6 +172,11 @@ internal class AnswerOverlay(
                 }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f).apply {
                     marginStart = ui.dp(8)
                     marginEnd = ui.dp(8)
+                })
+                if (draft == null) addView(quiet, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    marginStart = ui.dp(10)
+                    marginEnd = ui.dp(10)
+                    topMargin = ui.dp(10)
                 })
                 if (input != null) addView(composer(input), LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(48)).apply {
                     marginStart = ui.dp(10)
@@ -286,7 +301,9 @@ internal class AnswerOverlay(
                     setImageResource(R.drawable.pip_idle)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     background = ui.shape(0xFFDFD6FC.toInt(), 17)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
+                this@Card.portrait = portrait
                 val start = Gravity.CENTER_VERTICAL or Gravity.START
                 addView(portrait, FrameLayout.LayoutParams(ui.dp(32), ui.dp(32), start).apply {
                     marginStart = ui.dp(12)
@@ -383,6 +400,19 @@ internal class AnswerOverlay(
             root.postDelayed(dismiss, timeout)
             // Only moves TalkBack's focus. Other users keep the app beneath in control.
             body.post { if (card === this) body.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
+        }
+
+        // Tapping Pip or Stop talking cuts the reply short.
+        fun talking(on: Boolean, interrupt: () -> Unit) {
+            if (card !== this || draft != null || quiet.isVisible == on) return
+            quiet.isVisible = on
+            quiet.setOnClickListener { if (card === this) interrupt() }
+            portrait?.apply {
+                setOnClickListener(if (on) View.OnClickListener { if (card === this@Card) interrupt() } else null)
+                isClickable = on
+            }
+            viewport = null
+            refresh.run()
         }
 
         fun detach() {

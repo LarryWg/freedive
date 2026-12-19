@@ -487,10 +487,13 @@ class ControlVoiceTest {
 
     private fun withSignedInFollowUp(
         replyFor: (String) -> String,
+        conversation: Boolean = false,
         test: (LinkedBlockingQueue<String>) -> Unit
     ) {
         val original = ModelSession.current
         val enabled = context.followUpVoiceEnabled
+        val speak = context.speakAnswers
+        val talk = context.getSharedPreferences("control_options", 0).getBoolean("conversation", false)
         val quick = context.quickNavigation
         val bodies = LinkedBlockingQueue<String>()
         val http = OkHttpClient.Builder().addInterceptor { chain ->
@@ -502,7 +505,7 @@ class ControlVoiceTest {
             bodies.add(payload)
             val goal = JSONObject(payload).getString("goal")
             val reply = replyFor(goal)
-            val text = JSONObject.quote(JSONObject().put("answer", reply).toString())
+            val text = JSONObject.quote(if (reply.startsWith("{")) reply else JSONObject().put("answer", reply).toString())
             val output = """{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":$text}]}"""
             val event = """data: {"type":"response.completed","response":{"status":"completed","output":[$output]}}"""
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
@@ -521,6 +524,8 @@ class ControlVoiceTest {
                 context.quickNavigation = true
                 context.earlyPlanning = true
                 context.followUpVoiceEnabled = true
+                context.speakAnswers = conversation
+                context.conversationMode = conversation
                 check(service.showHandle())
                 service.open(voice)
             }
@@ -531,6 +536,8 @@ class ControlVoiceTest {
                 service.hide()
                 ModelSession.current = original
                 context.followUpVoiceEnabled = enabled
+                context.speakAnswers = speak
+                context.conversationMode = talk
                 context.quickNavigation = quick
             }
         }
@@ -548,16 +555,7 @@ class ControlVoiceTest {
             expected, visible("pill_message").text)
     }
 
-    @Test fun signedInFollowUpWaitsForFinalSpeechAndStopDiscardsLateResults() {
-        val firstGoal = "Why is the sky blue?"
-        val secondGoal = "Why does the ocean look blue?"
-        val firstAnswer = "Air scatters blue light."
-        val secondAnswer = "Water absorbs more red light."
-        fun expectAnswer(reply: String) {
-            assertTrue(device.wait(Until.hasObject(view("pip_answer_text").text(reply)), 6000))
-            expectFollowUpIndicator()
-        }
-
+    private fun openReadableFixture() {
         main { service.hide() }
         // The launcher can briefly expose no readable tree. Use the stable typed test app.
         device.openTypedApp()
@@ -573,7 +571,80 @@ class ControlVoiceTest {
         }.get(5, TimeUnit.SECONDS)
         assertEquals("The fixture must own the active window", "dev.freedive", source.first?.packageName)
         assertTrue("The fixture must have a readable, unprotected window", source.second)
+    }
 
+    private fun speaking(): Boolean {
+        var talking = false
+        main { talking = service.speaker.speaking }
+        return talking
+    }
+
+    // Returns whether Pip spoke before the mic opened. The two never overlap.
+    private fun awaitSpeechOrMic(): Boolean {
+        val deadline = SystemClock.uptimeMillis() + 4_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var talking = false
+            var listening = false
+            main {
+                talking = service.speaker.speaking
+                listening = voice.isListening
+            }
+            assertFalse("The mic opened while Pip talked", talking && listening)
+            if (talking || listening) return talking
+            SystemClock.sleep(40)
+        }
+        error("Pip neither spoke nor listened")
+    }
+
+    @Test fun conversationSpeaksListensAgainAndNeverTakesApprovalBySpeech() {
+        val question = "Why is the sky blue?"
+        val answer = "Air scatters blue light."
+        val followUp = "Which apps can show the time?"
+        openReadableFixture()
+        withSignedInFollowUp({ goal -> if (goal == question) answer else """{"apps":true}""" }, conversation = true) { bodies ->
+            visible("screen_voice").click()
+            val first = awaitRecognizer()
+            expectFollowUpIndicator()
+            main { first.result(question) }
+            bodies.expectGoal(question)
+            assertTrue(device.wait(Until.hasObject(view("pip_answer_text").text(answer)), 6000))
+            if (awaitSpeechOrMic()) {
+                visible("pip_stop_talking").click()
+                assertFalse(speaking())
+            }
+            val second = awaitRecognizer(excluding = first)
+            assertFalse(speaking())
+            expectFollowUpIndicator()
+            main { second.result(followUp) }
+            val payload = JSONObject(checkNotNull(bodies.poll(6, TimeUnit.SECONDS)))
+            assertEquals(followUp, payload.getString("goal"))
+            val previous = payload.getJSONObject("previous")
+            assertEquals(question, previous.getString("goal"))
+            assertEquals(answer, previous.getString("answer"))
+            visible("screen_approve")
+            // A late or repeated "yes" reaches no recognizer and can't approve.
+            main { second.result("Yes") }
+            SystemClock.sleep(600)
+            assertFalse(voice.isListening)
+            assertTrue(device.hasObject(view("screen_approve")))
+            assertEquals(null, bodies.poll(600, TimeUnit.MILLISECONDS))
+            visible("screen_cancel").click()
+            assertFalse(voice.isListening)
+            assertFalse(speaking())
+        }
+    }
+
+    @Test fun signedInFollowUpWaitsForFinalSpeechAndStopDiscardsLateResults() {
+        val firstGoal = "Why is the sky blue?"
+        val secondGoal = "Why does the ocean look blue?"
+        val firstAnswer = "Air scatters blue light."
+        val secondAnswer = "Water absorbs more red light."
+        fun expectAnswer(reply: String) {
+            assertTrue(device.wait(Until.hasObject(view("pip_answer_text").text(reply)), 6000))
+            expectFollowUpIndicator()
+        }
+
+        openReadableFixture()
         withSignedInFollowUp({ goal -> if (goal == firstGoal) firstAnswer else secondAnswer }) { bodies ->
             visible("screen_voice").click()
             val first = awaitRecognizer()
