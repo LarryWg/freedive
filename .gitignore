@@ -14,3 +14,4 @@ local.properties
 __pycache__/
 /AGENT_HANDOFF.md
 *.hprof
+/eval/results/

@@ -1,6 +1,7 @@
 package dev.freedive
 
 import android.app.UiAutomation
+import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
@@ -14,6 +15,7 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -89,18 +91,26 @@ class AgentDeviceTest {
             .firstNotNullOfOrNull { it.findViewById<View>(id)?.takeIf(View::isShown) }
         fun label(id: Int) = (find(id) as? TextView)?.text?.toString()
         var start = 0L
+        var calls = 0
         instrumentation.runOnMainSync {
             val button = checkNotNull(find(R.id.screen_submit))
+            calls = ModelSession.current?.requests ?: 0
             start = SystemClock.elapsedRealtime()
             check(button.isEnabled && button.performClick())
         }
         var first = 0L
+        var feedback = 0L
         var last = ""
+        var outcome = "timeout"
+        var retries = 0
+        var waits = 0
         val done = context.getString(R.string.agent_done)
         val stopped = context.getString(R.string.agent_stopped)
         val handoff = context.getString(R.string.agent_handed_off)
-        val waiting = listOf(R.string.agent_starting, R.string.agent_thinking, R.string.agent_seeing,
-            R.string.agent_retry, R.string.agent_wait).map { context.getString(it) }
+        val retry = context.getString(R.string.agent_retry)
+        val wait = context.getString(R.string.agent_wait)
+        val waiting = listOf(R.string.agent_starting, R.string.agent_thinking, R.string.agent_seeing)
+            .map { context.getString(it) } + retry + wait
         var passed = false
         while (SystemClock.elapsedRealtime() - start < 60_000L) {
             var ended = false
@@ -109,13 +119,24 @@ class AgentDeviceTest {
                 val status = label(R.id.agent_state)
                 val detail = label(R.id.screen_progress).orEmpty()
                 val reply = label(R.id.pip_answer_text)
+                val approval = find(R.id.screen_approve) != null
                 ended = status == done || status == stopped || status == handoff ||
-                    find(R.id.screen_approve) != null || !reply.isNullOrEmpty()
+                    approval || !reply.isNullOrEmpty()
+                if (ended) outcome = when {
+                    approval -> "approval"
+                    status == done -> "done"
+                    status == stopped -> "stopped"
+                    status == handoff -> "handoff"
+                    else -> "answer"
+                }
                 passed = status == done && detail.contains(expected, ignoreCase = true) ||
                     reply?.contains(expected, ignoreCase = true) == true
                 if (status != null && detail.isNotEmpty() && last != detail) {
                     Log.i("AgentDeviceTest", "$status / $detail")
                     last = detail
+                    if (feedback == 0L) feedback = elapsed
+                    if (detail == retry) retries++
+                    if (detail == wait) waits++
                     if (first == 0L && !ended && detail !in waiting) first = elapsed
                 }
             }
@@ -134,6 +155,11 @@ class AgentDeviceTest {
                 )
         }
         Log.i("PipTiming", "run=$index firstPreviewMs=$first totalMs=$elapsed verified=$passed")
+        val report = JSONObject().put("run", index).put("outcome", outcome).put("verified", passed)
+            .put("firstFeedbackMs", feedback).put("firstPreviewMs", first).put("totalMs", elapsed)
+            .put("modelCalls", (ModelSession.current?.requests ?: calls) - calls)
+            .put("retries", retries).put("waits", waits)
+        instrumentation.sendStatus(2, Bundle().apply { putString("freedive_eval", report.toString()) })
         instrumentation.runOnMainSync { ControlService.connected?.showHandle() }
         return passed
     }

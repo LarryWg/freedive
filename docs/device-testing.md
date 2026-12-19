@@ -175,4 +175,4 @@ adb reverse --remove tcp:8080
 
 Run the [host tests](ANDROID.md#tests-and-packaging) first. The [device workflow](../.github/workflows/android.yml) shows the exact runner arguments. The suite uses simulated speech and controlled model replies to reproduce delays, rate limits, invalid actions and interruptions. Keep real secrets out of test packages and recordings.
 
-[Agent test](../src/androidTestControl/kotlin/dev/freedive/AgentDeviceTest.kt) · [Stop and resume tests](../src/androidTestControl/kotlin/dev/freedive/AgentSessionTest.kt) · [Drawing interruption test](../src/androidTestControl/kotlin/dev/freedive/PipInkGuardTest.kt) · [Evaluation protocol](RESEARCH.md#evaluation-protocol)
+[Agent test](../src/androidTestControl/kotlin/dev/freedive/AgentDeviceTest.kt) · [Stop and resume tests](../src/androidTestControl/kotlin/dev/freedive/AgentSessionTest.kt) · [Drawing interruption test](../src/androidTestControl/kotlin/dev/freedive/PipInkGuardTest.kt) · [Evaluation protocol](RESEARCH.md#evaluation-protocol) · [Agent evaluation](evaluation.md)

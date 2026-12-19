@@ -73,7 +73,10 @@ internal class ModelSession(
             }
         }
 
-    fun newRequest() = PlannerClient(config, transport)
+    @Volatile var requests = 0
+        private set
+
+    fun newRequest() = PlannerClient(config, transport).also { requests++ }
 
     fun liveRequest(offer: String): okhttp3.Call {
         check(current === this && access != ScreenAccess.GOAL)

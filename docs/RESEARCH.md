@@ -17,6 +17,8 @@ A goal can fail at several points. The model might pick the wrong app. A correct
 5. Repeat with Quick navigation off. Check that a one-time approval cannot survive a focus change or edit. During a slow request, stop and let the response arrive late.
 6. Compare providers on identical tasks and starting states. Report counts and exceptions. A single walkthrough cannot establish a general success rate.
 
+[Run the evaluation](evaluation.md) to repeat these steps on the synthetic task suite and compare models.
+
 ## Cases worth keeping
 
 | Situation | Pass condition |
