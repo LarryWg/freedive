@@ -53,4 +53,7 @@
     <string name="pip_follow_up_detail">With a standard model, tap the mic once. After a successful task, Pip listens again using speech recognition on this phone. Tap Stop at any time. Silence, a failed task, or two minutes ends the session.</string>
     <string name="pip_follow_up_listening">Hands-free · Listening</string>
     <string name="pip_follow_up_soon">Mic restarts shortly</string>
+    <string name="pip_shake_to_stop">Shake to stop</string>
+    <string name="pip_shake_detail">While Pip acts or listens, shake the phone firmly to stop, like tapping the red square. Holding the phone or walking does not count.</string>
+    <string name="pip_shake_stopped">Pip stopped because you shook the phone</string>
 </resources>

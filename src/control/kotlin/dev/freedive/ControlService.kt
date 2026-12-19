@@ -25,6 +25,7 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import android.widget.Toast
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
@@ -53,6 +54,7 @@ class ControlService : AccessibilityService() {
     private var vertical = 0.66f
     private var lastTip: PointF? = null
     private val pointer by lazy { PipCursor(this) }
+    private val shake by lazy { ShakeWatch(this, ::shaken) }
     private var livePointWindow: Int? = null
     internal var area = Rect()
         private set
@@ -173,6 +175,7 @@ class ControlService : AccessibilityService() {
             val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, previous, call, voiceSource)
             agent = run
             run.start()
+            syncShake()
             true
         } catch (_: RuntimeException) {
             endVoiceFollowUp()
@@ -214,6 +217,7 @@ class ControlService : AccessibilityService() {
         val sequence = VoiceSequence(model, model.access, voice, FollowUpVoice(SystemClock::elapsedRealtime))
         if (!validVoiceSequence(sequence)) return false
         voiceSequence = sequence
+        syncShake()
         val deadline = Runnable { if (voiceSequence === sequence) showHandle() }
         voiceDeadline = deadline
         main.postDelayed(deadline, FollowUpVoice.LIMIT_MS)
@@ -239,6 +243,17 @@ class ControlService : AccessibilityService() {
         voiceResume = null
         voiceDeadline?.let(main::removeCallbacks)
         voiceDeadline = null
+        syncShake()
+    }
+
+    // Listen for a shake only while Pip acts or listens.
+    internal fun syncShake() = shake.arm(connected === this && shakeToStop &&
+        (agent?.running == true || voiceSequence != null || panel?.listening == true))
+
+    private fun shaken() {
+        if (!shake.armed) return
+        showHandle()
+        Toast.makeText(this, R.string.pip_shake_stopped, Toast.LENGTH_SHORT).show()
     }
 
     internal fun queueVoiceFollowUp(run: AgentRun, source: SelectionSource, keepAnswer: Boolean = false): Boolean {
@@ -368,6 +383,7 @@ class ControlService : AccessibilityService() {
         panel = null
         active?.close()
         handle?.visibility = View.VISIBLE
+        syncShake()
     }
 
     internal fun hide() {
