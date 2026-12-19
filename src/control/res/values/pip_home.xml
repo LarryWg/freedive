@@ -49,4 +49,8 @@
     <string name="pip_mic_on">Allowed</string>
     <string name="pip_mic_off">Enable the microphone in App info › Permissions.</string>
     <string name="pip_options">More options</string>
+    <string name="pip_follow_up_voice">Keep listening after a task</string>
+    <string name="pip_follow_up_detail">With a standard model, tap the mic once. After a successful task, Pip listens again using speech recognition on this phone. Tap Stop at any time. Silence, a failed task, or two minutes ends the session.</string>
+    <string name="pip_follow_up_listening">Hands-free · Listening</string>
+    <string name="pip_follow_up_soon">Mic restarts shortly</string>
 </resources>

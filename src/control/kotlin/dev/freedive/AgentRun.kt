@@ -23,7 +23,8 @@ internal class AgentRun(
     listening: ListeningState? = null,
     readyStrip: AgentStrip? = null,
     private val previous: PreviousExchange? = null,
-    private val call: LiveConversation.Delegation? = null
+    private val call: LiveConversation.Delegation? = null,
+    private val voiceSource: SelectionSource? = null
 ) : AutoCloseable {
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
@@ -137,7 +138,8 @@ internal class AgentRun(
             if (elapsedRealtime() - began > 3200) return fail(R.string.screen_unavailable)
             return later(48, ::startWhenReady)
         }
-        if (originWindow != null && current.windowId != originWindow) return fail(R.string.agent_focus)
+        if ((originWindow != null && current.windowId != originWindow) ||
+            (voiceSource != null && current != voiceSource)) return fail(R.string.agent_focus)
         source = current
         startingApp = current.packageName
         phase = Phase.OBSERVING
@@ -368,6 +370,7 @@ internal class AgentRun(
     private fun pause() {
         if (!active || phase !in setOf(Phase.PLANNING, Phase.PREVIEW)) return
         if (call != null) return LiveCallService.stop()
+        service.endVoiceFollowUp()
         advance()
         disconnect()
         client?.cancel()
@@ -491,13 +494,17 @@ internal class AgentRun(
         }
     }
 
-    private fun present(show: () -> Boolean) {
+    private fun present(continueVoice: Boolean = false, show: () -> Boolean) {
         stop()
         call?.handoff()
         service.clearCursor()
         ink.clear()
         strip.close()
-        if (!show()) service.showHandle()
+        if (!show()) {
+            service.showHandle()
+        } else if (!continueVoice || source?.let { service.queueVoiceFollowUp(this, it, keepAnswer = true) } != true) {
+            service.endVoiceFollowUp()
+        }
     }
 
     private fun reply(action: AgentAction.Answer) {
@@ -510,7 +517,7 @@ internal class AgentRun(
         val origin = source ?: return fail(R.string.agent_focus)
         fun show(placement: AgentScreen?) {
             if (call != null) return finish(action.text, PipMood.DONE)
-            present {
+            present(continueVoice = true) {
                 answer.show(action, placement) { next ->
                     ModelSession.current === model && service.agentScreenAccess == consent &&
                         (!vision || service.agentVision) && (!live || service.agentLive) &&
@@ -756,7 +763,7 @@ internal class AgentRun(
             if (handoff) {
                 source = current
                 if (sharing) finish(text(R.string.agent_evidence, pending.launch.label), PipMood.DONE)
-                else finish(text(R.string.agent_opened, pending.launch.label), PipMood.PAUSED)
+                else finish(text(R.string.agent_opened, pending.launch.label), PipMood.PAUSED, verifiedLaunch = true)
                 return@read
             }
             checkArrival(pending, current, previous)
@@ -1300,6 +1307,7 @@ internal class AgentRun(
 
     private fun offerDrawing(drawing: InkDrawing) {
         stop()
+        service.endVoiceFollowUp()
         service.clearCursor()
         val token = generation
         val message = service.resources.getQuantityString(R.plurals.agent_drew, drawing.strokeCount, drawing.strokeCount)
@@ -1329,7 +1337,9 @@ internal class AgentRun(
 
     private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
 
-    private fun finish(message: String, mood: PipMood, keepCursor: Boolean = false) {
+    private fun finish(
+        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
+    ) {
         if (!active) return
         stop()
         if (!keepCursor) service.clearCursor()
@@ -1340,8 +1350,14 @@ internal class AgentRun(
             PipMood.PAUSED -> R.string.agent_handed_off
             else -> R.string.agent_stopped
         }
-        strip.update(mood, text(state), message, R.string.close, finished = true) { service.showHandle() }
-        main.postDelayed({ service.showHandle() }, 6_000L)
+        val resuming = (mood == PipMood.DONE || verifiedLaunch) &&
+            source?.let { service.queueVoiceFollowUp(this, it) } == true
+        if (!resuming) service.endVoiceFollowUp()
+        strip.update(mood, text(if (resuming) R.string.pip_follow_up_soon else state), message,
+            if (resuming) R.string.stop else R.string.close, finished = true, keepStop = resuming) {
+            service.showHandle()
+        }
+        if (!resuming) main.postDelayed({ service.showHandle() }, 6_000L)
     }
 
     private fun stop() {

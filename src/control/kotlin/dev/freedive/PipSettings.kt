@@ -71,6 +71,7 @@ class PipSettings : Activity() {
     private lateinit var early: CompoundButton
     private lateinit var vision: CompoundButton
     private lateinit var quick: CompoundButton
+    private lateinit var followUp: CompoundButton
     private var refreshing = false
     private var displayedModel: ModelSession? = null
 
@@ -96,6 +97,12 @@ class PipSettings : Activity() {
             live = preference(R.id.agent_live) { agentLive = it }
             early = preference(R.id.agent_early_planning) { earlyPlanning = it }
             vision = preference(R.id.agent_vision) { agentVision = it }
+            followUp = preference(R.id.pip_follow_up_voice) {
+                followUpVoiceEnabled = it
+                if (!it) ControlService.connected?.turnOffVoiceFollowUp()
+            }.apply {
+                text = itemText(R.string.pip_follow_up_voice, getString(R.string.pip_follow_up_detail))
+            }
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
             }
@@ -118,6 +125,7 @@ class PipSettings : Activity() {
                     setOnClickListener { startActivity(Intent(context, PipEntrySettings::class.java)) }
                 })
                 line(mic)
+                line(followUp)
                 line(quick)
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,
                     R.drawable.model_next, R.id.pip_tools).apply {
@@ -182,6 +190,8 @@ class PipSettings : Activity() {
         early.isChecked = earlyPlanning
         vision.isChecked = agentVision
         quick.isChecked = quickNavigation
+        followUp.isChecked = followUpVoiceEnabled
+        followUp.isEnabled = config != null && !config.isRealtime
         refreshing = false
         agent.isEnabled = config != null
         agent.text = itemText(R.string.pip_agent, getString(

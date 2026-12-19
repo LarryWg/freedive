@@ -13,7 +13,8 @@ internal class ControlRunner(private val service: ControlService, private val pa
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
     private var origin: ControlScreen? = null
-    private var observationSource: SelectionSource? = null
+    var observationSource: SelectionSource? = null
+        private set
     var windowId: Int? = null
         private set
     private var client: PlannerClient? = null

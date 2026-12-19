@@ -1,16 +1,22 @@
 package dev.freedive
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import android.view.Display
 import android.view.Gravity
 import android.view.View
@@ -36,6 +42,13 @@ class ControlService : AccessibilityService() {
     private var handle: PipButton? = null
     private var panel: ControlPanel? = null
     private var agent: AgentRun? = null
+    private val main = Handler(Looper.getMainLooper())
+    private data class VoiceSequence(
+        val model: ModelSession, val access: ScreenAccess, val voice: LocalVoice, val flow: FollowUpVoice
+    )
+    private var voiceSequence: VoiceSequence? = null
+    private var voiceResume: Runnable? = null
+    private var voiceDeadline: Runnable? = null
     private var horizontal = 0.985f
     private var vertical = 0.66f
     private var lastTip: PointF? = null
@@ -90,6 +103,7 @@ class ControlService : AccessibilityService() {
 
     internal fun showHandle(): Boolean {
         LiveCallService.stop()
+        endVoiceFollowUp()
         collapse()
         if (connected !== this || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             hide()
@@ -138,36 +152,111 @@ class ControlService : AccessibilityService() {
 
     internal fun beginAgent(
         text: String, model: ModelSession, originWindow: Int?, listening: ListeningState? = null,
-        previous: PreviousExchange? = null, call: LiveConversation.Delegation? = null
+        previous: PreviousExchange? = null, call: LiveConversation.Delegation? = null,
+        voiceSource: SelectionSource? = null
     ): Boolean {
         if (connected !== this || handle == null || model !== ModelSession.current) return false
         if ((previous != null || call != null) && (originWindow == null || !sameWindow(originWindow))) return false
         if (call == null && LiveCallService.active) return false
+        val kept = voiceSource != null && listening == null && voiceSequence?.let {
+            it.model === model && validVoiceSequence(it) && it.flow.submit()
+        } == true
+        if (!kept) {
+            endVoiceFollowUp()
+            if (voiceSource != null) return false
+        }
         val strip = panel?.agentStrip
         collapse()
         return try {
             handle?.visibility = View.GONE
-            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, previous, call)
+            val run = AgentRun(this, manager, model, text.trim(), originWindow, listening, strip, previous, call, voiceSource)
             agent = run
             run.start()
             true
         } catch (_: RuntimeException) {
+            endVoiceFollowUp()
             collapse()
             false
         }
     }
 
     internal fun open(voice: LocalVoice = LocalVoice(this), initialGoal: String? = null, listen: Boolean = false) {
-        if (handle == null || panel != null || agent != null) return
+        if (agent != null) return
+        openPanel(voice, initialGoal, listen)
+    }
+
+    private fun openPanel(
+        voice: LocalVoice, initialGoal: String?, listen: Boolean, resumeAt: SelectionSource? = null
+    ) {
+        if (handle == null || panel != null) return
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return hide()
         try {
             handle?.visibility = View.GONE
             val current = ControlPanel(this, manager, voice)
             panel = current
-            current.show(initialGoal, listen)
+            current.show(initialGoal, listen, resumeAt)
         } catch (_: RuntimeException) {
             hide()
         }
+    }
+
+    private fun validVoiceSequence(sequence: VoiceSequence) =
+        sequence.flow.live && connected === this && followUpVoiceEnabled && !LiveCallService.active &&
+            ModelSession.current === sequence.model && sequence.model.access == sequence.access &&
+            !sequence.model.config.isRealtime && sequence.model.config.isValid &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+            getSystemService(PowerManager::class.java).isInteractive &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    internal fun startVoiceFollowUp(model: ModelSession, voice: LocalVoice): Boolean {
+        endVoiceFollowUp()
+        val sequence = VoiceSequence(model, model.access, voice, FollowUpVoice(SystemClock::elapsedRealtime))
+        if (!validVoiceSequence(sequence)) return false
+        voiceSequence = sequence
+        val deadline = Runnable { if (voiceSequence === sequence) showHandle() }
+        voiceDeadline = deadline
+        main.postDelayed(deadline, FollowUpVoice.LIMIT_MS)
+        return true
+    }
+
+    internal fun voiceWindowMatches(source: SelectionSource) =
+        tree.activeWindowId() == source.windowId && !keyboardVisible()
+
+    internal fun canResumeVoice(model: ModelSession, source: SelectionSource) =
+        voiceSequence?.let {
+            it.model === model && validVoiceSequence(it) && it.flow.listening && voiceWindowMatches(source)
+        } == true
+
+    internal fun turnOffVoiceFollowUp() {
+        if (voiceSequence != null) showHandle()
+    }
+
+    internal fun endVoiceFollowUp() {
+        voiceSequence?.flow?.stop()
+        voiceSequence = null
+        voiceResume?.let(main::removeCallbacks)
+        voiceResume = null
+        voiceDeadline?.let(main::removeCallbacks)
+        voiceDeadline = null
+    }
+
+    internal fun queueVoiceFollowUp(run: AgentRun, source: SelectionSource, keepAnswer: Boolean = false): Boolean {
+        val sequence = voiceSequence ?: return false
+        if (agent !== run || !validVoiceSequence(sequence) || !sequence.flow.complete()) return false
+        val resume = Runnable {
+            voiceResume = null
+            if (voiceSequence !== sequence || agent !== run) return@Runnable
+            if (!validVoiceSequence(sequence) || !voiceWindowMatches(source) || !sequence.flow.resume()) {
+                showHandle()
+                return@Runnable
+            }
+            // Keep a displayed answer readable while the next listening pill is open.
+            if (!keepAnswer) collapse()
+            openPanel(sequence.voice, null, listen = false, resumeAt = source)
+        }
+        voiceResume = resume
+        main.postDelayed(resume, if (keepAnswer) 500L else 1_500L)
+        return true
     }
 
     // Pip and the keyboard can temporarily hold focus above the same app.
@@ -277,6 +366,7 @@ class ControlService : AccessibilityService() {
 
     internal fun hide() {
         LiveCallService.stop()
+        endVoiceFollowUp()
         collapse()
         handle?.let { if (it.parent != null) manager.removeViewImmediate(it) }
         handle = null

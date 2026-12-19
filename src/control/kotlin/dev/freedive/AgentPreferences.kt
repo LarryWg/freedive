@@ -2,6 +2,13 @@ package dev.freedive
 
 import android.content.Context
 import android.os.Build
+import androidx.core.content.edit
+
+internal var Context.followUpVoiceEnabled: Boolean
+    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("follow_up_voice", false)
+    set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {
+        putBoolean("follow_up_voice", value)
+    }
 
 internal val PlannerConfig.supportsVision: Boolean
     get() = Build.VERSION.SDK_INT >= 34 && !phone && provider != ModelProvider.DEEPSEEK

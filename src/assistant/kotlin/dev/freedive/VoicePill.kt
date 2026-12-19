@@ -14,6 +14,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
@@ -139,6 +140,30 @@ internal class VoicePill(context: Context) : LinearLayout(context), LocalVoice.F
         importantForContentCapture = IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
         addView(mascot, dp(144), dp(48))
         addView(capsule, MATCH_PARENT, WRAP_CONTENT)
+    }
+
+    fun afterStopIsVisible(start: () -> Unit, unavailable: () -> Unit) {
+        val observer = viewTreeObserver
+        val listener = object : ViewTreeObserver.OnPreDrawListener, OnAttachStateChangeListener {
+            private fun remove() {
+                (if (observer.isAlive) observer else viewTreeObserver).removeOnPreDrawListener(this)
+                removeOnAttachStateChangeListener(this)
+            }
+
+            override fun onPreDraw(): Boolean {
+                remove()
+                post {
+                    if (isShown && stop.isShown && stop.width > 0) start() else unavailable()
+                }
+                return true
+            }
+
+            override fun onViewAttachedToWindow(view: View) = Unit
+
+            override fun onViewDetachedFromWindow(view: View) = remove()
+        }
+        addOnAttachStateChangeListener(listener)
+        observer.addOnPreDrawListener(listener)
     }
 
     fun begin(live: String? = null) {

@@ -48,4 +48,8 @@
     <string name="pip_mic_on">已允许</string>
     <string name="pip_mic_off">请在应用信息 › 权限中启用麦克风。</string>
     <string name="pip_options">更多选项</string>
+    <string name="pip_follow_up_voice">任务完成后继续聆听</string>
+    <string name="pip_follow_up_detail">使用标准模型时，点按一次麦克风。任务成功后，Pip 会使用本机语音识别继续聆听。可随时点按停止。静默、任务失败或达到两分钟时，聆听会结束。</string>
+    <string name="pip_follow_up_listening">免手动 · 正在聆听</string>
+    <string name="pip_follow_up_soon">即将重新聆听</string>
 </resources>

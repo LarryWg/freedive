@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.UiAutomation
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
@@ -463,6 +464,91 @@ class ControlVoiceTest {
                     assertFalse(device.hasObject(view("agent_panel")))
                     assertEquals("dog", editor.text)
                 }
+            }
+        }
+    }
+
+    private fun awaitRecognizer(excluding: VoiceInput.Listener? = null): VoiceInput.Listener {
+        val deadline = SystemClock.uptimeMillis() + 4_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            var current: VoiceInput.Listener? = null
+            main { if (::latest.isInitialized && latest !== excluding && voice.isListening) current = latest }
+            current?.let { return it }
+            SystemClock.sleep(40)
+        }
+        error("Follow-up recognizer did not start")
+    }
+
+    @Test fun signedInFollowUpWaitsForFinalSpeechAndStopDiscardsLateResults() {
+        val original = ModelSession.current
+        val enabled = context.followUpVoiceEnabled
+        val firstGoal = "Why is the sky blue?"
+        val secondGoal = "Why does the ocean look blue?"
+        val firstAnswer = "Air scatters blue light."
+        val secondAnswer = "Water absorbs more red light."
+        val bodies = LinkedBlockingQueue<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val buffer = Buffer()
+            request.body?.writeTo(buffer)
+            val input = JSONObject(buffer.readUtf8()).getJSONArray("input")
+            val payload = input.getJSONObject(0).getString("content")
+            bodies.add(payload)
+            val goal = JSONObject(payload).getString("goal")
+            val reply = if (goal == firstGoal) firstAnswer else secondAnswer
+            val text = JSONObject.quote(JSONObject().put("answer", reply).toString())
+            val output = """{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":$text}]}"""
+            val event = """data: {"type":"response.completed","response":{"status":"completed","output":[$output]}}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body((event + "\n\n").toResponseBody()).build()
+        }.build()
+        val grant = JSONObject().put("scope", "resource.invoke chatgpt.tokens.use.direct")
+            .put("access_token", "synthetic").put("token_type", "Bearer").put("expires_in", 3600)
+        val provider = ModelProvider.CHATGPT
+        val account = ProviderAccount.chatGpt("test", grant)
+        val config = PlannerConfig(provider.url, "demo", provider = provider, account = account)
+        fun expectGoal(goal: String) {
+            val payload = JSONObject(checkNotNull(bodies.poll(6, TimeUnit.SECONDS)))
+            assertEquals(setOf("goal"), payload.keys().asSequence().toSet())
+            assertEquals(goal, payload.getString("goal"))
+        }
+        fun expectAnswer(reply: String) {
+            assertTrue(device.wait(Until.hasObject(view("pip_answer_text").text(reply)), 6000))
+            assertEquals(context.getString(R.string.pip_follow_up_listening), visible("pill_message").text)
+        }
+        try {
+            main {
+                service.hide()
+                ModelSession.current = ModelSession(config, null, ModelTransport(http))
+                context.agentScreenAccess = true
+                context.earlyPlanning = true
+                context.followUpVoiceEnabled = true
+                check(service.showHandle())
+                service.open(voice)
+            }
+            check(device.wait(Until.hasObject(view("screen_voice").enabled(true)), 6000))
+            visible("screen_voice").click()
+            val first = awaitRecognizer()
+            main { first.partial(firstGoal) }
+            assertEquals(null, bodies.poll(400, TimeUnit.MILLISECONDS))
+            main { first.result(firstGoal) }
+            expectGoal(firstGoal)
+            expectAnswer(firstAnswer)
+            val second = awaitRecognizer(excluding = first)
+            main { second.result(secondGoal) }
+            expectGoal(secondGoal)
+            expectAnswer(secondAnswer)
+            val third = awaitRecognizer(excluding = second)
+            visible("pill_stop").click()
+            main { third.result("Open Clock") }
+            assertFalse(voice.isListening)
+            assertEquals(null, bodies.poll(400, TimeUnit.MILLISECONDS))
+            assertFalse(device.hasObject(By.pkg(clock)))
+        } finally {
+            main {
+                service.hide()
+                ModelSession.current = original
+                context.followUpVoiceEnabled = enabled
             }
         }
     }

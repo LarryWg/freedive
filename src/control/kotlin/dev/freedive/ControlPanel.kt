@@ -134,11 +134,14 @@ internal class ControlPanel(
     private val collapse = Runnable { service.showHandle() }
     private var writing = false
     private var active = false
+    private var followUpWindow: SelectionSource? = null
+    private var voiceGeneration = 0L
     private var editing = false
     var inspection: ControlScreen? = null
         private set
     private var ready = false
     private var whenReady: (() -> Unit)? = null
+    private var inspectionForFollowUp = false
     var previewedSearch: PhoneTask? = null
         private set
     var clicking = false
@@ -148,7 +151,10 @@ internal class ControlPanel(
 
     private val verifyWindow = Runnable {
         val id = runner.windowId ?: return@Runnable
-        if (active && !service.sameWindow(id)) {
+        if (!active) return@Runnable
+        val changed = !service.sameWindow(id) ||
+            followUpWindow?.let { model == null || !service.canResumeVoice(model, it) } == true
+        if (changed) {
             service.showHandle()
             Toast.makeText(service, R.string.screen_changed, Toast.LENGTH_SHORT).show()
         }
@@ -209,9 +215,12 @@ internal class ControlPanel(
         if (active) manager.updateViewLayout(root, position)
     }
 
-    fun show(initialGoal: String? = null, listenNow: Boolean = false) {
-        if (initialGoal != null || listenNow) whenReady = {
-            if (listenNow) listen() else {
+    fun show(initialGoal: String? = null, listenNow: Boolean = false, resumeAt: SelectionSource? = null) {
+        followUpWindow = resumeAt
+        if (initialGoal != null || listenNow || resumeAt != null) whenReady = {
+            if (resumeAt != null) {
+                if (inspectionForFollowUp && runner.observationSource == resumeAt) listen(resumeAt) else service.showHandle()
+            } else if (listenNow) listen() else {
                 writing = true
                 input.setText(initialGoal)
                 writing = false
@@ -285,7 +294,8 @@ internal class ControlPanel(
         review.setOnClickListener { runner.confirm() }
         entry.speak.setOnClickListener { listen() }
         inspect.setOnClickListener {
-            voice.cancel()
+            service.endVoiceFollowUp()
+            cancelRecognizer()
             keyboard(false)
             if (labels.isVisible) {
                 share.isChecked = false
@@ -309,7 +319,7 @@ internal class ControlPanel(
         input.onEdit {
             entry.refresh()
             if (!writing && ready) {
-                if (voice.isListening) stopVoice()
+                if (voicePill.isVisible) stopVoice()
                 runner.cancel()
                 service.clearCursor()
                 share.isChecked = false
@@ -359,8 +369,10 @@ internal class ControlPanel(
     }
 
     private fun lostFocus() {
+        service.endVoiceFollowUp()
+        followUpWindow = null
         endFeed()
-        voice.cancel()
+        cancelRecognizer()
         voicePill.reset()
         done(service.getString(R.string.agent_focus), true)
     }
@@ -422,7 +434,7 @@ internal class ControlPanel(
             if (it.parent != null) manager.removeViewImmediate(it)
         }
         artwork = null
-        voice.cancel()
+        cancelRecognizer()
         voicePill.reset()
         service.clearCursor()
         if (root.parent != null) {
@@ -450,7 +462,8 @@ internal class ControlPanel(
         editing = open
         val ime = service.getSystemService(InputMethodManager::class.java)
         if (open) {
-            voice.cancel()
+            service.endVoiceFollowUp()
+            cancelRecognizer()
             position.flags = position.flags and LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             manager.updateViewLayout(root, position)
             input.requestFocus()
@@ -468,24 +481,37 @@ internal class ControlPanel(
     private fun toggleOptions() {
         if (!ready) return
         keyboard(false)
-        if (voice.isListening) stopVoice()
+        if (voicePill.isVisible) stopVoice()
         val open = !options.isVisible
         options.isVisible = open
         if (!open) share.isChecked = false
         place()
     }
 
-    private fun stopVoice() {
-        endFeed()
+    private fun cancelRecognizer() {
+        voiceGeneration++
         voice.cancel()
+    }
+
+    private fun stopVoice() {
+        service.endVoiceFollowUp()
+        followUpWindow = null
+        if (!active) return
+        endFeed()
+        cancelRecognizer()
         voicePill.reset()
         done("", false)
     }
 
-    private fun listen() {
-        if (!ready) return
+    private fun listen(resumeAt: SelectionSource? = null) {
+        if (!ready || !active) return
+        if (resumeAt != null && (model == null || !useAgent.isChecked || !service.canResumeVoice(model, resumeAt))) {
+            service.showHandle()
+            return
+        }
         previewedSearch = null
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            service.endVoiceFollowUp()
             return done(service.getString(pipMicrophoneOffMessage(voice)), false)
         }
         keyboard(false)
@@ -495,7 +521,13 @@ internal class ControlPanel(
         entry.visibility = View.GONE
         voice.language = VoicePreference.language
         val window = runner.windowId
-        if (model != null && model === ModelSession.current && useAgent.isChecked &&
+        val initialVoiceWindow = if (resumeAt == null && model != null && useAgent.isChecked &&
+            inspectionForFollowUp && service.followUpVoiceEnabled) {
+            runner.observationSource?.takeIf { service.voiceWindowMatches(it) }
+        } else null
+        val followUp = resumeAt != null || (initialVoiceWindow != null && model != null && service.startVoiceFollowUp(model, voice))
+        followUpWindow = if (followUp) resumeAt ?: initialVoiceWindow else null
+        if (!followUp && model != null && model === ModelSession.current && useAgent.isChecked &&
             (service.agentLive || service.earlyPlanning) &&
             window != null && model.config.isValid) {
             val channel = if (service.agentLive) warm?.takeIf { it.available } ?: model.connectRealtime() else null
@@ -506,40 +538,67 @@ internal class ControlPanel(
             if (agentStrip == null) agentStrip = AgentStrip(service, manager)
         }
         voicePill.begin(when {
+            followUp -> service.getString(R.string.pip_follow_up_listening)
             feed == null -> null
             feed?.channel == null -> service.getString(R.string.pip_preparing_voice)
             else -> service.getString(R.string.agent_live_listening)
         })
-        voice.start(voicePill, { partial ->
-            if (feed != null && wantsEmailDraft(partial)) {
-                endFeed()
-                voicePill.endLive()
+        val generation = ++voiceGeneration
+        fun recognize() {
+            if (!active || generation != voiceGeneration || !voicePill.isShown) return
+            if (followUp && followUpWindow?.let { model != null && service.canResumeVoice(model, it) } != true) {
+                service.showHandle()
+                return
             }
-            feed?.speech(partial)
-            voicePill.partial(if (feed?.channel != null) service.getString(R.string.agent_live_active, partial) else partial)
-        }, { final ->
-            run(false, final)
-        }, { message ->
-            endFeed()
-            voicePill.reset()
-            done(message, false)
-        })
+            voice.start(voicePill, { partial ->
+                if (feed != null && wantsEmailDraft(partial)) {
+                    endFeed()
+                    voicePill.endLive()
+                }
+                feed?.speech(partial)
+                voicePill.partial(if (feed?.channel != null) service.getString(R.string.agent_live_active, partial) else partial)
+            }, { final ->
+                run(false, final, fromVoiceFollowUp = followUp)
+            }, { message ->
+                service.endVoiceFollowUp()
+                followUpWindow = null
+                endFeed()
+                voicePill.reset()
+                done(message, false)
+            })
+        }
+        if (followUp) {
+            voicePill.afterStopIsVisible(::recognize) {
+                if (active && generation == voiceGeneration && followUpWindow != null) stopVoice()
+            }
+        } else recognize()
     }
 
-    private fun run(withModel: Boolean, spoken: String? = null) {
-        if (voice.isListening) return stopVoice()
+    private fun run(withModel: Boolean, spoken: String? = null, fromVoiceFollowUp: Boolean = false) {
+        if (voice.isListening || (spoken == null && voicePill.isVisible)) return stopVoice()
+        if (!fromVoiceFollowUp) service.endVoiceFollowUp()
+        if (fromVoiceFollowUp && followUpWindow?.let { model != null && service.canResumeVoice(model, it) } != true) {
+            service.showHandle()
+            return
+        }
         if (!ready || spoken == null && input.text.hasAmbiguousFormatting()) {
+            service.endVoiceFollowUp()
             voicePill.reset()
             endFeed()
             done(service.getString(R.string.screen_no_match), !ready)
             return
         }
         val text = spoken ?: input.text.toString()
+        if (fromVoiceFollowUp && isVoiceFollowUpStop(text)) {
+            service.showHandle()
+            return
+        }
         if (!withModel && model != null && useAgent.isChecked && parseCommand(text) != Command.Stop) {
             val window = runner.windowId
             val stream = endFeed(text)
-            if (window == null || ModelSession.current !== model || !service.beginAgent(text, model, window, stream)) {
+            if (window == null || ModelSession.current !== model || !service.beginAgent(text, model, window, stream, voiceSource = followUpWindow.takeIf { fromVoiceFollowUp })) {
                 stream?.cancel()
+                service.endVoiceFollowUp()
                 service.watchContent(false)
                 if (active) {
                     voicePill.reset()
@@ -548,6 +607,7 @@ internal class ControlPanel(
             }
             return
         }
+        service.endVoiceFollowUp()
         if (spoken != null) {
             voicePill.reset()
             writing = true
@@ -563,6 +623,7 @@ internal class ControlPanel(
     }
 
     fun showScreen(screen: ControlScreen?, canLaunch: Boolean) {
+        inspectionForFollowUp = screen != null && !screen.requiresPerson()
         ready = true
         canAsk = model != null && (screen != null || canLaunch)
         input.isEnabled = true

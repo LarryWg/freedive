@@ -131,11 +131,11 @@ internal class AgentStrip(
 
     fun update(
         mood: PipMood, heading: String, text: String, button: Int = 0, approve: Boolean = false,
-        finished: Boolean = false, truncated: (() -> Unit)? = null, clicked: (() -> Unit)? = null
+        finished: Boolean = false, keepStop: Boolean = false, truncated: (() -> Unit)? = null, clicked: (() -> Unit)? = null
     ) {
         pip.mood = mood
-        pip.stopping = !finished
-        pip.contentDescription = service.getString(if (finished) R.string.close else R.string.stop)
+        pip.stopping = !finished || keepStop
+        pip.contentDescription = service.getString(if (pip.stopping) R.string.stop else R.string.close)
         subtitle.text = heading
         title.maxLines = if (approve) 12 else if (finished) 4 else 2
         title.text = text

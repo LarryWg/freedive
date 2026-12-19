@@ -42,6 +42,10 @@ Ask `Why do we have leap years?` with screen access off. Pip displays the answer
 
 Tap the microphone and grant microphone access when Android asks. Speak after the listening indicator appears. The final transcript starts a request. Partial words cannot authorize a step. Recognition depends on the language and speech service available on the phone. If listening fails, check **Settings → Microphone** or type the request.
 
+With a standard model, turn on **Settings → Keep listening after a task**, then tap the mic once. After a verified result or a displayed answer, the listening indicator returns and you can say a new goal. Pip uses the phone's existing speech recognizer; the mic is off during task processing and approval, and only the final transcript starts a model request in this mode. Each utterance starts a fresh goal, not a reply with the previous question and answer as context.
+
+Tap the square Stop button or, while Pip is listening, say “stop listening.” Silence, speech or task failure, a sensitive handoff, an app switch by the user, screen lock, or two minutes also ends the sequence. The setting is off by default and never starts listening by itself. Screen-sharing settings and action approvals are unchanged.
+
 For continuous screen video and microphone audio in a source build, open **Settings → [Live sessions](custom-models.md#live-sessions)**. GPT-Live uses its own voice connection and requires a separately billed OpenAI API key. Skydive opens in Joyride with a separate sign-in.
 
 ### Drawing
