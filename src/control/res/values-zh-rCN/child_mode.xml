@@ -1,0 +1,56 @@
+<resources>
+    <string name="control_tab_child">儿童模式</string>
+    <string name="child_intro">把手机交给孩子，让 Pip 来照看。Pip 会和孩子聊天，在你选的应用里帮忙，孩子离开时会带他们回来。购买、广告、安装、聊天和分享按钮会被遮住。输入你的 PIN 才能结束儿童模式。</string>
+    <string name="child_apps">批准的应用</string>
+    <string name="child_loading">正在查找应用…</string>
+    <string name="child_no_apps">未找到应用</string>
+    <string name="child_model">由谁回答</string>
+    <string name="child_model_detail">Pip 使用模型来聊天和帮忙。手机上的模型会把孩子的话留在这部手机上。</string>
+    <string name="child_model_none">不用模型，Pip 只负责守护</string>
+    <string name="child_model_phone">这部手机上的 Gemini Nano</string>
+    <string name="child_model_phone_missing">这部手机上的 Gemini Nano 尚未就绪</string>
+    <string name="child_model_cloud">当前模型</string>
+    <string name="child_model_cloud_named">%1$s（会发送给提供方）</string>
+    <string name="child_cloud_title">要发送孩子说的话吗？</string>
+    <string name="child_cloud_detail">孩子说的话，以及开启读屏后的屏幕文字，会按 %1$s 的隐私条款发送给它。Freedive 不会保存。只有父母或监护人才能同意。</string>
+    <string name="child_cloud_agree">我同意</string>
+    <string name="child_screen">允许 Pip 读取屏幕</string>
+    <string name="child_screen_detail">Pip 可以在应用里帮忙，并遮住更多广告和聊天。默认关闭。</string>
+    <string name="child_pin">家长 PIN</string>
+    <string name="child_pin_hint">4 到 6 位数字</string>
+    <string name="child_pin_again">再次输入 PIN</string>
+    <string name="child_time">时间限制</string>
+    <plurals name="child_minutes">
+        <item quantity="other">%d 分钟</item>
+    </plurals>
+    <string name="child_no_limit">不限时</string>
+    <string name="child_limits">开始之前</string>
+    <string name="child_limits_detail">儿童模式仍是预览版，只是辅助，不是锁。孩子如果进入 Android 设置，就能关闭 Pip；遮挡也可能漏掉没有标签的按钮或游戏。想更牢靠，请在“设置 → 安全”中同时开启屏幕固定。</string>
+    <string name="child_start">开始儿童模式</string>
+    <string name="child_running">儿童模式已开启。点按 Pip 并输入 PIN 即可结束。</string>
+    <string name="child_need_app">请至少选择一个应用</string>
+    <string name="child_need_pin">请使用 4 到 6 位数字的 PIN</string>
+    <string name="child_pin_mismatch">两次输入的 PIN 不一致</string>
+    <string name="child_on">儿童模式已开启，玩得开心！</string>
+    <string name="child_back">我们回到 %1$s 吧</string>
+    <string name="child_back_app">我们回到你的应用吧</string>
+    <string name="child_no_app">请大人帮忙打开一个应用</string>
+    <string name="child_ask">问问大人吧</string>
+    <string name="child_cover">已被儿童模式遮住</string>
+    <string name="child_hint">问 Pip 任何问题</string>
+    <string name="child_grown_up">大人专用</string>
+    <string name="child_handle">儿童模式已开启，大人请点按</string>
+    <string name="child_warning">还剩 5 分钟</string>
+    <string name="child_break">该休息啦</string>
+    <string name="child_break_detail">玩得真棒！请大人输入 PIN 结束。</string>
+    <string name="child_unlock">家长 PIN</string>
+    <string name="child_unlock_detail">输入 PIN 结束儿童模式。</string>
+    <string name="child_wrong">PIN 不正确</string>
+    <string name="child_cooldown">尝试次数过多，请等一分钟。</string>
+    <string name="child_wait">%1$d 秒后再试</string>
+    <string name="child_delete">删除一位</string>
+    <string name="child_done">输入 PIN</string>
+    <plurals name="child_digits">
+        <item quantity="other">已输入 %d 位</item>
+    </plurals>
+</resources>

@@ -46,7 +46,9 @@ internal class AgentRun(
     private var channel = listening?.channel
     private var prepared = listening?.prepared
     private var feed: LiveFeed? = null
-    private val quick = service.quickNavigation
+    // Child mode runs only direct steps inside approved apps.
+    private val kid = service.child
+    private val quick = kid != null || service.quickNavigation
     @Volatile private var apps: List<LaunchableApp> = emptyList()
     private var namedApps: List<String> = emptyList()
     private var launched: LaunchableApp? = null
@@ -54,7 +56,7 @@ internal class AgentRun(
     private var source: SelectionSource? = null
     private var startingApp: String? = null
     private var currentSearch: PendingSearch? = null
-    private var availableApps: List<String> = emptyList()
+    private var availableApps: List<String> = kid?.labels.orEmpty()
     private var navigatedInApp = false
     private var screen: AgentScreen? = null
     // A local approval check never grants the model access to the previous app.
@@ -319,7 +321,8 @@ internal class AgentRun(
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
             checkNumber, journal.progressed, previous = previous, availableApps = availableApps,
-            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null)
+            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null,
+            child = if (kid != null) ChildTurn.TALK else null)
         val early = prepared
         val status = if (image != null) R.string.agent_seeing else R.string.agent_thinking
         strip.update(PipMood.THINKING, heading, text(status), pauseButton, clicked = ::pause)
@@ -422,7 +425,10 @@ internal class AgentRun(
         else -> false
     }
 
+    private fun askGrownUp() = finish(text(R.string.child_ask), PipMood.PAUSED)
+
     private fun consider(action: AgentAction) {
+        if (kid != null && (action == AgentAction.Blocked || !childAction(action))) return askGrownUp()
         // A private draft never authorizes screen access or another app.
         if (draft && action !is AgentAction.Draft && action !is AgentAction.Answer && action != AgentAction.Blocked) {
             return fail(R.string.agent_manual)
@@ -597,6 +603,7 @@ internal class AgentRun(
         action: AgentAction, label: String, decision: Decision, requireSameScreen: Boolean = false, run: () -> Unit
     ) {
         if (!guard()) return
+        if (kid != null && (decision == Decision.REVIEW || decision == Decision.MANUAL)) return askGrownUp()
         if (decision == Decision.MANUAL) return fail(R.string.agent_manual)
         if (decision == Decision.MISSING) return retry("The requested control is unavailable. Choose a different action.")
         val launching = action is AgentAction.Launch
@@ -743,7 +750,11 @@ internal class AgentRun(
                 else text(R.string.agent_open, launch.label)
             else -> text(R.string.agent_open, launch.label)
         }
-        val decision = if (changedDestination && launch.decision == Decision.DIRECT) Decision.REVIEW else launch.decision
+        val decision = when {
+            kid != null -> if (!launch.systemPage && kid.approves(launch.packageName)) Decision.DIRECT else Decision.MANUAL
+            changedDestination && launch.decision == Decision.DIRECT -> Decision.REVIEW
+            else -> launch.decision
+        }
         preview(action, label, decision, requireSameScreen = browser) {
             read({ launch.checkedIntent(service) }) dispatch@{ intent ->
                 if (!guard()) return@dispatch
@@ -1194,6 +1205,7 @@ internal class AgentRun(
             }
             else -> return fail(R.string.agent_format)
         }
+        if (kid != null && action is AgentAction.Tap && !childDecision(decision, item.label)) return askGrownUp()
         if (action !is AgentAction.Scroll && decision != Decision.MANUAL) strip.reveal(item.target)
         preview(action, label, decision) {
             val origin = source ?: return@preview fail(R.string.agent_focus)

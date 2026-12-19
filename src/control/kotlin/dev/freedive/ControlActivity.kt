@@ -1,12 +1,16 @@
 package dev.freedive
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.TextUtils
@@ -15,10 +19,12 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -35,6 +41,11 @@ class ControlActivity : Activity() {
     private lateinit var ask: ImageButton
     private lateinit var review: Button
     private lateinit var stop: ImageButton
+    private lateinit var child: ChildSetup
+    private lateinit var pages: List<View>
+    private val tabs = mutableListOf<Button>()
+    private var tab = 0
+    private val ui by lazy { ControlViews(this) }
     private val worker = Executors.newSingleThreadExecutor()
     private var pending: (() -> Unit)? = null
     private var pendingLaunch: (() -> Unit)? = null
@@ -51,15 +62,7 @@ class ControlActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         preparePipWindow()
-        with(ControlViews(this)) {
-            val header = LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                addView(title(R.string.control_name, 24), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(iconButton(R.drawable.pip_settings, R.string.pip_settings, 0xBDFFFFFF.toInt()).apply {
-                    id = R.id.pip_settings
-                    setOnClickListener { settings() }
-                })
-            }
+        with(ui) {
             toggle = button(R.string.pip_setup, R.id.control_toggle, primaryText).apply {
                 minHeight = dp(56)
                 textSize = 17f
@@ -84,8 +87,101 @@ class ControlActivity : Activity() {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 doAfterTextChanged { isVisible = !it.isNullOrEmpty() }
             }
-            setContentView(homePage(header, composer()))
+            child = ChildSetup(this@ControlActivity, this)
+            pages = listOf(homePage(header(true), composer()), page {
+                line(header(false), 0)
+                line(child.view, 20)
+            })
+            setContentView(FrameLayout(context).apply { pages.forEach(::addView) })
         }
+        select(state?.getInt(TAB) ?: 0)
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putInt(TAB, tab)
+    }
+
+    private fun ControlViews.header(main: Boolean) = column().apply {
+        addView(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(title(R.string.control_name, 24), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(iconButton(R.drawable.pip_settings, R.string.pip_settings, 0xBDFFFFFF.toInt()).apply {
+                if (main) id = R.id.pip_settings
+                setOnClickListener { settings() }
+            })
+        })
+        line(tabBar(), 6)
+    }
+
+    // Each page has its own copy of the tabs. Selecting one keeps both in step.
+    private fun ControlViews.tabBar() = LinearLayout(context).apply {
+        accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = "android.widget.TabWidget"
+                info.collectionInfo = AccessibilityNodeInfo.CollectionInfo(1, 2, false,
+                    AccessibilityNodeInfo.CollectionInfo.SELECTION_MODE_SINGLE)
+            }
+        }
+        background = LayerDrawable(arrayOf(shape(stroke, 0))).apply {
+            setLayerGravity(0, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+            setLayerHeight(0, dp(1))
+        }
+        listOf(R.string.control_tab_pip to R.id.control_tab_pip, R.string.control_tab_child to R.id.control_tab_child)
+            .forEachIndexed { index, (name, viewId) ->
+                val line = GradientDrawable().apply {
+                    setColor(mint)
+                    cornerRadii = FloatArray(8) { if (it < 4) dp(3).toFloat() else 0f }
+                }
+                val press = RippleDrawable(ColorStateList.valueOf(0x226350CC), null, shape(Color.WHITE, 12))
+                val tab = button(name, viewId).apply {
+                    textSize = 16f
+                    isSingleLine = true
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(dp(12), dp(10), dp(12), dp(12))
+                    background = LayerDrawable(arrayOf(press, line)).apply {
+                        setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL)
+                        setLayerHeight(1, dp(3))
+                        setLayerInsetRelative(1, dp(16), 0, dp(16), 0)
+                    }
+                    accessibilityDelegate = object : View.AccessibilityDelegate() {
+                        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                            super.onInitializeAccessibilityNodeInfo(host, info)
+                            info.className = "android.app.ActionBar\$Tab"
+                            info.collectionItemInfo = AccessibilityNodeInfo.CollectionItemInfo(0, 1, index, 1, false,
+                                host.isSelected)
+                        }
+                    }
+                    setOnClickListener { select(index) }
+                }
+                tabs += tab
+                addView(tab, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }
+    }
+
+    @SuppressLint("AccessibilityFocus")
+    private fun select(index: Int) {
+        val focused = tabs.indexOfFirst { it.isFocused }
+        val spoken = tabs.indexOfFirst { it.createAccessibilityNodeInfo().isAccessibilityFocused }
+        if (index != tab) {
+            hideKeyboard()
+            if (pending != null || pendingLaunch != null) cancel(R.string.model_cancelled)
+        }
+        tab = index
+        pages.forEachIndexed { i, page -> page.isVisible = i == index }
+        tabs.forEachIndexed { i, view ->
+            val chosen = i % 2 == index
+            view.isSelected = chosen
+            view.typeface = if (chosen) ui.strong else ui.font
+            view.setTextColor(if (chosen) ui.primaryText else ui.muted)
+            (view.background as LayerDrawable).getDrawable(1).alpha = if (chosen) 255 else 0
+        }
+        // Keep keyboard and TalkBack focus on the tab when its page changes.
+        val bar = tabs.subList(index * 2, index * 2 + 2)
+        if (focused >= 0) bar[focused % 2].requestFocus()
+        if (spoken >= 0) bar[spoken % 2].performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        if (index == 1) child.show()
     }
 
     private fun ControlViews.spaceAboveKeyboard(insets: WindowInsets): Int {
@@ -348,11 +444,13 @@ class ControlActivity : Activity() {
 
     private companion object {
         const val MICROPHONE = 1
+        const val TAB = "tab"
     }
 
     override fun onResume() {
         super.onResume()
         refresh()
+        if (tab == 1) child.show()
     }
 
     override fun onWindowFocusChanged(focused: Boolean) {

@@ -42,6 +42,9 @@ class ControlService : AccessibilityService() {
     private var handle: PipButton? = null
     private var panel: ControlPanel? = null
     private var agent: AgentRun? = null
+    internal var child: ChildGuard? = null
+        private set
+    internal val childRunActive get() = agent != null || panel != null
     private val main = Handler(Looper.getMainLooper())
     private data class VoiceSequence(
         val model: ModelSession, val access: ScreenAccess, val voice: LocalVoice, val flow: FollowUpVoice
@@ -79,6 +82,34 @@ class ControlService : AccessibilityService() {
         if (connected === this) return
         connection = WeakReference(this)
         registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        if (ChildPrefs(this).active) startChildMode(launch = false)
+    }
+
+    internal fun startChildMode(launch: Boolean = true): Boolean {
+        if (connected !== this) return false
+        hide()
+        child?.close(finished = false)
+        child = ChildGuard(this, manager).also { it.start(launch) }
+        showHandle()
+        return true
+    }
+
+    internal fun endChildMode() {
+        val guard = child ?: return
+        child = null
+        ChildPrefs(this).finish()
+        guard.close(finished = true)
+        hide()
+        watchContent(false)
+        showHandle()
+    }
+
+    internal fun childHandle() {
+        if (handle == null && panel == null && agent == null) showHandle()
+    }
+
+    internal fun stopChildRun() {
+        if (agent != null || panel != null) collapse()
     }
 
     internal fun layout(width: Int = LayoutParams.WRAP_CONTENT) = LayoutParams(
@@ -114,7 +145,8 @@ class ControlService : AccessibilityService() {
         area = safeArea()
         val button = PipButton(this).apply {
             id = R.id.control_handle
-            contentDescription = getString(R.string.control_open_panel)
+            locked = child != null
+            contentDescription = getString(if (locked) R.string.child_handle else R.string.control_open_panel)
             move = { dx, dy ->
                 horizontal = (horizontal + dx.toFloat() / (area.width() - size).coerceAtLeast(1)).coerceIn(0f, 1f)
                 vertical = (vertical + dy.toFloat() / (area.height() - size).coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -157,6 +189,8 @@ class ControlService : AccessibilityService() {
         voiceSource: SelectionSource? = null
     ): Boolean {
         if (connected !== this || handle == null || model !== ModelSession.current) return false
+        // A child's words reach only the model and screen access the parent approved.
+        if (child?.permits(model) == false) return false
         if ((previous != null || call != null) && (originWindow == null || !sameWindow(originWindow))) return false
         if (call == null && LiveCallService.active) return false
         val kept = voiceSource != null && listening == null && voiceSequence?.let {
@@ -183,6 +217,7 @@ class ControlService : AccessibilityService() {
 
     internal fun open(voice: LocalVoice = LocalVoice(this), initialGoal: String? = null, listen: Boolean = false) {
         if (agent != null) return
+        child?.let { if (!it.canTalk) return it.unlock() }
         openPanel(voice, initialGoal, listen)
     }
 
@@ -384,10 +419,10 @@ class ControlService : AccessibilityService() {
         val info = serviceInfo ?: return
         val content = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED or
             AccessibilityEvent.TYPE_VIEW_SELECTED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
-        val types = if (enabled) info.eventTypes or content else info.eventTypes and content.inv()
+        val types = if (enabled || child != null) info.eventTypes or content else info.eventTypes and content.inv()
         if (types == info.eventTypes) return
         info.eventTypes = types
-        info.notificationTimeout = if (enabled) 24L else 60L
+        info.notificationTimeout = if (enabled || child != null) 24L else 60L
         serviceInfo = info
     }
 
@@ -398,8 +433,10 @@ class ControlService : AccessibilityService() {
             livePointWindow?.let { if (!pointer.isShown || !sameWindow(it)) clearCursor() }
             panel?.checkWindow()
             agent?.checkWindow()
+            child?.windowChanged()
         }
         if (event == null || event.packageName == packageName) return
+        if (!window) child?.contentChanged()
         // setText can replace a field with only a content change event.
         val edited = event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED ||
             event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
@@ -437,6 +474,8 @@ class ControlService : AccessibilityService() {
     }
 
     private fun disconnect() {
+        child?.close(finished = false)
+        child = null
         hide()
         if (connected === this) {
             connection.clear()
