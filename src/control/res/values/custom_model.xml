@@ -11,7 +11,11 @@
     <string name="model_live_ready">Live mode is optional. After saving, turn on Agent mode and Live mode in Settings to stream as you speak.</string>
     <string name="model_key">API key · optional</string>
     <string name="model_key_hint">Paste API key</string>
-    <string name="model_memory">Your key goes only to this server. Freedive remembers the provider and model on this phone, but not the key.</string>
+    <string name="model_memory">Your key goes only to this server. A remembered key is encrypted on this phone and left out of backups.</string>
+    <string name="model_key_remember">Remember key on this phone</string>
+    <string name="model_key_forgotten">Saved key removed from this phone.</string>
+    <string name="model_key_lost">Your saved key could not be unlocked, so Freedive removed it. Enter it again.</string>
+    <string name="model_key_not_saved">Could not save the key on this phone. Enter it again next time.</string>
     <string name="model_key_again">Enter your key to continue.</string>
     <string name="model_saved_key">%1$s: enter your key</string>
     <string name="model_saved_sign_in">%1$s: sign in again</string>
@@ -50,6 +54,7 @@
     <item type="id" name="model_id" />
     <item type="id" name="model_token" />
     <item type="id" name="model_short" />
+    <item type="id" name="model_key_remember" />
     <string name="model_no_thinking">Disable thinking on servers that support this option</string>
     <item type="id" name="model_input_rate" />
     <item type="id" name="model_output_rate" />

@@ -10,7 +10,7 @@ import kotlin.concurrent.thread
 
 internal enum class ModelResume { RESTORE, KEY, SIGN_IN }
 
-// The provider and model survive a restart. Keys, tokens and screen consent do not.
+// The provider and model survive a restart. A key survives only in KeyVault. Tokens and screen consent do not.
 internal class SavedModel(
     val provider: ModelProvider,
     val baseUrl: String,
@@ -20,8 +20,8 @@ internal class SavedModel(
     val rates: TokenRates? = null,
     private val access: String = NO_KEY
 ) {
-    fun config() = if (provider == ModelProvider.PHONE) PlannerConfig.phone()
-        else PlannerConfig(baseUrl, model, noThinking = noThinking, provider = provider)
+    fun config(token: String = "") = if (provider == ModelProvider.PHONE) PlannerConfig.phone()
+        else PlannerConfig(baseUrl, model, token, noThinking, provider)
 
     val resume get() = when {
         access == ACCOUNT || provider == ModelProvider.CHATGPT -> ModelResume.SIGN_IN
@@ -39,8 +39,11 @@ internal class SavedModel(
     }
 }
 
+internal const val KEY_REMEMBER = "model_key_remember"
+internal const val KEY_LOST = "model_key_lost"
+
 private val savedKeys = listOf("model_provider", "model_url", "model_id", "model_no_thinking", "model_effort",
-    "model_access", "model_rate_in", "model_rate_out")
+    "model_access", "model_rate_in", "model_rate_out", KEY_LOST)
 
 internal fun SharedPreferences.saveModel(config: PlannerConfig, rates: TokenRates?) = edit {
     putString("model_provider", config.provider.name)
@@ -60,6 +63,7 @@ internal fun SharedPreferences.saveModel(config: PlannerConfig, rates: TokenRate
         remove("model_rate_in")
         remove("model_rate_out")
     }
+    remove(KEY_LOST)
 }
 
 internal fun SharedPreferences.forgetModel() = edit { savedKeys.forEach(::remove) }
@@ -87,13 +91,48 @@ internal fun SharedPreferences.savedModel(): SavedModel? = try {
 internal val Context.modelMemory: SharedPreferences
     get() = getSharedPreferences("control_options", Context.MODE_PRIVATE)
 
+// Returns false when a key that should be remembered could not be saved.
+internal fun Context.rememberModel(config: PlannerConfig, rates: TokenRates?, keepKey: Boolean = false): Boolean {
+    val vault = keyVault
+    modelMemory.saveModel(config, rates)
+    if (!keepKey || config.token.isEmpty() || config.account != null) {
+        vault.forget()
+        return true
+    }
+    return vault.save(config.provider, config.baseUrl, config.token)
+}
+
+internal fun Context.forgetRememberedModel() {
+    modelMemory.forgetModel()
+    keyVault.forget()
+}
+
+internal fun SharedPreferences.openKey(vault: KeyVault, saved: SavedModel): ModelSession? {
+    when (val stored = vault.open(saved.provider, saved.baseUrl)) {
+        is StoredKey.Found -> {
+            val config = saved.config(stored.token)
+            if (config.isValid) return ModelSession(config, saved.rates)
+            vault.forget()
+        }
+        StoredKey.Unreadable -> Unit
+        StoredKey.Missing -> return null
+    }
+    edit { putBoolean(KEY_LOST, true) }
+    return null
+}
+
 private val restoreChecked = AtomicBoolean()
 
-// Restore a keyless choice once per process. Never prompt or restore screen consent.
+// Restore once per process. Never prompt or restore screen consent.
 internal fun Context.restoreModel() {
     if (!restoreChecked.compareAndSet(false, true) || ModelSession.current != null) return
     val memory = applicationContext.modelMemory
-    val saved = memory.savedModel()?.takeIf { it.resume == ModelResume.RESTORE } ?: return
+    val saved = memory.savedModel() ?: return
+    if (saved.resume == ModelResume.KEY) {
+        memory.openKey(keyVault, saved)?.let { ModelSession.current = it }
+        return
+    }
+    if (saved.resume != ModelResume.RESTORE) return
     fun use() {
         val again = memory.savedModel()
         if (ModelSession.current == null && again != null && again.resume == ModelResume.RESTORE &&

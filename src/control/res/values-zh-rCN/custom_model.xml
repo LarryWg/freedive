@@ -11,7 +11,11 @@
     <string name="model_live_ready">实时模式默认关闭。保存后，可前往“设置”开启“智能体模式”和“实时模式”。</string>
     <string name="model_key">API 密钥（可选）</string>
     <string name="model_key_hint">粘贴 API 密钥</string>
-    <string name="model_memory">密钥只会发送到此服务器。Freedive 会在本机记住服务商和模型，但不保存密钥。</string>
+    <string name="model_memory">密钥只会发送到此服务器。记住的密钥会在本机加密保存，不会进入备份。</string>
+    <string name="model_key_remember">在本机记住密钥</string>
+    <string name="model_key_forgotten">已从本机删除保存的密钥。</string>
+    <string name="model_key_lost">无法读取已保存的密钥，Freedive 已将其删除。请重新输入。</string>
+    <string name="model_key_not_saved">无法在本机保存密钥。下次请重新输入。</string>
     <string name="model_key_again">请输入密钥以继续。</string>
     <string name="model_saved_key">%1$s：输入密钥</string>
     <string name="model_saved_sign_in">%1$s：重新登录</string>

@@ -1,6 +1,8 @@
 package dev.freedive
 
 import android.content.SharedPreferences
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -137,5 +139,57 @@ class ModelMemoryTest {
         assertEquals(ScreenAccess.GOAL, session.access)
         assertFalse(session.live || session.earlyPlanning)
         session.config.let { assertTrue(it.token.isEmpty() && it.account == null) }
+    }
+
+    private fun vault() = KeyVault(File(Files.createTempDirectory("vault").toFile(), "model_key"), TestKeys())
+
+    @Test fun aRememberedKeyReconnectsTheSameProvider() {
+        val prefs = MemoryPrefs()
+        val vault = vault()
+        val config = PlannerConfig(ModelProvider.OPENAI.url, "gpt-example", "sk-test-123", provider = ModelProvider.OPENAI)
+        prefs.saveModel(config, null)
+        vault.save(config.provider, config.baseUrl, config.token)
+        assertFalse(prefs.values.values.any { it.toString().contains("sk-test-123") })
+        val session = requireNotNull(prefs.openKey(vault, requireNotNull(prefs.savedModel())))
+        assertEquals("sk-test-123", session.config.token)
+        assertTrue(session.config.isValid)
+        assertEquals(ScreenAccess.GOAL, session.access)
+        assertFalse(KEY_LOST in prefs.values)
+    }
+
+    @Test fun anUnreadableKeyIsDroppedAndAskedForAgain() {
+        val prefs = MemoryPrefs()
+        val keys = TestKeys()
+        val vault = KeyVault(File(Files.createTempDirectory("vault").toFile(), "model_key"), keys)
+        val config = PlannerConfig("https://first.example/v1", "tiny", "sk-test-123")
+        prefs.saveModel(config, null)
+        vault.save(config.provider, config.baseUrl, config.token)
+        keys.key = null
+        val saved = requireNotNull(prefs.savedModel())
+        assertNull(prefs.openKey(vault, saved))
+        assertEquals(true, prefs.values[KEY_LOST])
+        assertFalse(vault.exists)
+        assertEquals(ModelResume.KEY, prefs.savedModel()?.resume)
+        prefs.saveModel(config, null)
+        assertFalse(KEY_LOST in prefs.values)
+    }
+
+    @Test fun aKeyForAnotherAddressIsNotUsed() {
+        val prefs = MemoryPrefs()
+        val vault = vault()
+        prefs.saveModel(PlannerConfig("https://first.example/v1", "tiny", "sk-test-123"), null)
+        vault.save(ModelProvider.CUSTOM, "https://first.example/v1", "sk-test-123")
+        prefs.values["model_url"] = "https://other.example/v1"
+        assertNull(prefs.openKey(vault, requireNotNull(prefs.savedModel())))
+        assertFalse(vault.exists)
+        assertFalse(KEY_LOST in prefs.values)
+    }
+
+    @Test fun withoutAStoredKeyNothingChanges() {
+        val prefs = MemoryPrefs()
+        prefs.saveModel(PlannerConfig("https://first.example/v1", "tiny", "sk-test-123"), null)
+        val before = prefs.values.toMap()
+        assertNull(prefs.openKey(vault(), requireNotNull(prefs.savedModel())))
+        assertEquals(before, prefs.values)
     }
 }

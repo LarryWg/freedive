@@ -203,7 +203,7 @@ class ModelSettings : Activity() {
         setOnClickListener {
             agentScreenAccess = false
             ModelSession.current = null
-            modelMemory.forgetModel()
+            forgetRememberedModel()
             finish()
         }
     }
@@ -300,7 +300,7 @@ class ModelSettings : Activity() {
                     visibility = View.GONE
                     setOnClickListener {
                         ModelSession.current = ModelSession(PlannerConfig.phone(), null)
-                        modelMemory.saveModel(PlannerConfig.phone(), null)
+                        rememberModel(PlannerConfig.phone(), null)
                         finish()
                     }
                 }
@@ -341,6 +341,18 @@ class ModelSettings : Activity() {
             }
             val keyAgain = ModelSession.current == null && previous != null &&
                 modelMemory.savedModel()?.resume == ModelResume.KEY
+            val keyLost = keyAgain && modelMemory.getBoolean(KEY_LOST, false)
+            val keyNote = label(R.string.model_memory, 14)
+            val remember = check(R.string.model_key_remember, R.id.model_key_remember).apply {
+                isChecked = modelMemory.getBoolean(KEY_REMEMBER, true)
+                setOnCheckedChangeListener { _, on ->
+                    modelMemory.edit { putBoolean(KEY_REMEMBER, on) }
+                    if (!on && keyVault.exists) {
+                        keyVault.forget()
+                        keyNote.setText(R.string.model_key_forgotten)
+                    } else keyNote.setText(R.string.model_memory)
+                }
+            }
             fun price(hint: Int, id: Int, default: BigDecimal?) = field(hint, id).apply {
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                 setText(default?.toPlainString().orEmpty())
@@ -456,7 +468,9 @@ class ModelSettings : Activity() {
                         note.setText(R.string.model_bad_rates)
                     } else {
                         ModelSession.current = ModelSession(config, rates)
-                        modelMemory.saveModel(config, rates)
+                        if (!rememberModel(config, rates, remember.isChecked)) {
+                            Toast.makeText(applicationContext, R.string.model_key_not_saved, Toast.LENGTH_LONG).show()
+                        }
                         key.text.clear()
                         finish()
                     }
@@ -495,9 +509,11 @@ class ModelSettings : Activity() {
                 }
                 if (provider.requiresKey || custom) {
                     section(if (custom) R.string.model_key else R.string.model_with_key)
-                    if (keyAgain) line(label(R.string.model_key_again, 15, mint), 8)
+                    if (keyLost) line(label(R.string.model_key_lost, 15, rose), 8)
+                    else if (keyAgain) line(label(R.string.model_key_again, 15, mint), 8)
                     line(key)
-                    line(label(R.string.model_memory, 14))
+                    line(remember, 2)
+                    line(keyNote, 2)
                 }
                 section(R.string.model_identifier)
                 line(name)
@@ -685,7 +701,7 @@ class ModelSettings : Activity() {
                             pending = null
                             val chosen = config(selected.id, selected.effort)
                             ModelSession.current = ModelSession(chosen, null, connection)
-                            modelMemory.saveModel(chosen, null)
+                            rememberModel(chosen, null)
                             finish()
                         }
                     }
@@ -719,7 +735,7 @@ class ModelSettings : Activity() {
                         ModelSession.current = null
                     }
                     modelMemory.savedModel()?.takeIf { it.provider == provider && it.resume == ModelResume.SIGN_IN }
-                        ?.let { modelMemory.forgetModel() }
+                        ?.let { forgetRememberedModel() }
                     worker.execute {
                         val message = try {
                             account.signOut()
