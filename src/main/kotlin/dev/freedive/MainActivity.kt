@@ -560,6 +560,7 @@ open class MainActivity : Activity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (dialogs.onActivityResult(requestCode, resultCode, data)) return
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 2 && assistant) {
             home.status.setText(if (gestureAssigned() == true) R.string.assistant_selected else R.string.assistant_intro)
