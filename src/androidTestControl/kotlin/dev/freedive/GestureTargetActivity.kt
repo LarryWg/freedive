@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -48,7 +49,11 @@ class GestureTargetActivity : Activity() {
                 return super.performAccessibilityAction(action, arguments)
             }
         }.apply { text = "Draft" }
-        val destination = TextView(this).apply {
+        val quiet = intent.hasExtra("quiet")
+        val destination = (if (quiet) object : CheckBox(this) {
+            // Accept the tap without changing state.
+            override fun toggle() = Unit
+        } else TextView(this)).apply {
             text = "Folder"
             setOnLongClickListener {
                 status?.text = "Held"
@@ -70,6 +75,10 @@ class GestureTargetActivity : Activity() {
             source.setOnClickListener { stateLabel.text = "Refreshing" }
             destination.text = "Open"
             destination.setOnClickListener { stateLabel.text = "Opened" }
+        } else if (quiet) {
+            source.text = "Details"
+            source.setOnClickListener {}
+            destination.text = "Captions"
         }
         for (row in arrayOf(source, stateLabel, destination)) {
             row.gravity = Gravity.CENTER

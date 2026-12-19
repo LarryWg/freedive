@@ -295,6 +295,7 @@ internal class ControlScan(
     private val opaqueRegions = mutableListOf<ControlTarget>()
     private var visionSafe = agent
     private var needsUser = false
+    private var loading = false
     private val editorSizes = mutableListOf<Int>()
     private val deadline = SystemClock.elapsedRealtime() + 2_000
     private val targets = mutableListOf<ControlTarget>()
@@ -331,6 +332,7 @@ internal class ControlScan(
             peers?.map { it.node }
         }
         return ControlScreen(pkg, windowId, visible, visionSafe, editorSizes.toList(), needsUser, search, tabs)
+            .also { it.idle = agent && !loading }
     }
 
     fun visit(node: Node, path: String, clip: Rect, enabled: Boolean, collection: SelectionCollection? = null) {
@@ -354,6 +356,7 @@ internal class ControlScan(
             if (opaque && !widget) throw StaleRead()
             return
         }
+        if (agent && loadingView(node.className)) loading = true
         val active = enabled && node.isEnabled
         val available = active && clip.contains(bounds)
         val region = if (opaque) id.opaqueRegion(visible.left, visible.top, visible.right, visible.bottom) else null
