@@ -521,13 +521,15 @@ internal class ControlPanel(
         entry.visibility = View.GONE
         voice.language = VoicePreference.language
         val window = runner.windowId
-        val initialVoiceWindow = if (resumeAt == null && model != null && useAgent.isChecked &&
-            inspectionForFollowUp && service.followUpVoiceEnabled) {
+        val followUpRequested = model != null && !model.config.isRealtime &&
+            useAgent.isChecked && service.followUpVoiceEnabled
+        val initialVoiceWindow = if (resumeAt == null && followUpRequested && inspectionForFollowUp) {
             runner.observationSource?.takeIf { service.voiceWindowMatches(it) }
         } else null
         val followUp = resumeAt != null || (initialVoiceWindow != null && model != null && service.startVoiceFollowUp(model, voice))
         followUpWindow = if (followUp) resumeAt ?: initialVoiceWindow else null
-        if (!followUp && model != null && model === ModelSession.current && useAgent.isChecked &&
+        // If a standard follow-up cannot be armed, a one-shot request must still wait for final speech.
+        if (!followUp && !followUpRequested && model != null && model === ModelSession.current && useAgent.isChecked &&
             (service.agentLive || service.earlyPlanning) &&
             window != null && model.config.isValid) {
             val channel = if (service.agentLive) warm?.takeIf { it.available } ?: model.connectRealtime() else null

@@ -479,13 +479,13 @@ class ControlVoiceTest {
         error("Follow-up recognizer did not start")
     }
 
-    @Test fun signedInFollowUpWaitsForFinalSpeechAndStopDiscardsLateResults() {
+    private fun withSignedInFollowUp(
+        replyFor: (String) -> String,
+        test: (LinkedBlockingQueue<String>) -> Unit
+    ) {
         val original = ModelSession.current
         val enabled = context.followUpVoiceEnabled
-        val firstGoal = "Why is the sky blue?"
-        val secondGoal = "Why does the ocean look blue?"
-        val firstAnswer = "Air scatters blue light."
-        val secondAnswer = "Water absorbs more red light."
+        val quick = context.quickNavigation
         val bodies = LinkedBlockingQueue<String>()
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
@@ -495,7 +495,7 @@ class ControlVoiceTest {
             val payload = input.getJSONObject(0).getString("content")
             bodies.add(payload)
             val goal = JSONObject(payload).getString("goal")
-            val reply = if (goal == firstGoal) firstAnswer else secondAnswer
+            val reply = replyFor(goal)
             val text = JSONObject.quote(JSONObject().put("answer", reply).toString())
             val output = """{"type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":$text}]}"""
             val event = """data: {"type":"response.completed","response":{"status":"completed","output":[$output]}}"""
@@ -507,49 +507,111 @@ class ControlVoiceTest {
         val provider = ModelProvider.CHATGPT
         val account = ProviderAccount.chatGpt("test", grant)
         val config = PlannerConfig(provider.url, "demo", provider = provider, account = account)
-        fun expectGoal(goal: String) {
-            val payload = JSONObject(checkNotNull(bodies.poll(6, TimeUnit.SECONDS)))
-            assertEquals(setOf("goal"), payload.keys().asSequence().toSet())
-            assertEquals(goal, payload.getString("goal"))
-        }
-        fun expectAnswer(reply: String) {
-            assertTrue(device.wait(Until.hasObject(view("pip_answer_text").text(reply)), 6000))
-            assertEquals(context.getString(R.string.pip_follow_up_listening), visible("pill_message").text)
-        }
         try {
             main {
                 service.hide()
                 ModelSession.current = ModelSession(config, null, ModelTransport(http))
                 context.agentScreenAccess = true
+                context.quickNavigation = true
                 context.earlyPlanning = true
                 context.followUpVoiceEnabled = true
                 check(service.showHandle())
                 service.open(voice)
             }
             check(device.wait(Until.hasObject(view("screen_voice").enabled(true)), 6000))
-            visible("screen_voice").click()
-            val first = awaitRecognizer()
-            main { first.partial(firstGoal) }
-            assertEquals(null, bodies.poll(400, TimeUnit.MILLISECONDS))
-            main { first.result(firstGoal) }
-            expectGoal(firstGoal)
-            expectAnswer(firstAnswer)
-            val second = awaitRecognizer(excluding = first)
-            main { second.result(secondGoal) }
-            expectGoal(secondGoal)
-            expectAnswer(secondAnswer)
-            val third = awaitRecognizer(excluding = second)
-            visible("pill_stop").click()
-            main { third.result("Open Clock") }
-            assertFalse(voice.isListening)
-            assertEquals(null, bodies.poll(400, TimeUnit.MILLISECONDS))
-            assertFalse(device.hasObject(By.pkg(clock)))
+            test(bodies)
         } finally {
             main {
                 service.hide()
                 ModelSession.current = original
                 context.followUpVoiceEnabled = enabled
+                context.quickNavigation = quick
             }
+        }
+    }
+
+    private fun LinkedBlockingQueue<String>.expectGoal(goal: String) {
+        val payload = JSONObject(checkNotNull(poll(6, TimeUnit.SECONDS)))
+        assertEquals(setOf("goal"), payload.keys().asSequence().toSet())
+        assertEquals(goal, payload.getString("goal"))
+    }
+
+    private fun expectFollowUpIndicator() {
+        val expected = context.getString(R.string.pip_follow_up_listening)
+        assertEquals("Follow-up must be armed before injecting speech on ${device.currentPackageName}",
+            expected, visible("pill_message").text)
+    }
+
+    @Test fun signedInFollowUpWaitsForFinalSpeechAndStopDiscardsLateResults() {
+        val firstGoal = "Why is the sky blue?"
+        val secondGoal = "Why does the ocean look blue?"
+        val firstAnswer = "Air scatters blue light."
+        val secondAnswer = "Water absorbs more red light."
+        fun expectAnswer(reply: String) {
+            assertTrue(device.wait(Until.hasObject(view("pip_answer_text").text(reply)), 6000))
+            expectFollowUpIndicator()
+        }
+
+        main { service.hide() }
+        // The launcher can briefly expose no readable tree. Use the stable typed test app.
+        device.openTypedApp()
+        assertTrue(device.wait(Until.hasObject(By.res("dev.freedive", "command")), 6000))
+        device.waitForIdle()
+        if (service.keyboardVisible()) device.pressBack()
+        service.awaitKeyboard(false)
+        val source = service.reads.submit<Pair<SelectionSource?, Boolean>> {
+            val observed = service.tree.selectionSource()
+            val readable = observed?.let { service.tree.initialScreen(it.windowId) }
+                ?.let { !it.requiresPerson() } == true
+            observed to readable
+        }.get(5, TimeUnit.SECONDS)
+        assertEquals("The fixture must own the active window", "dev.freedive", source.first?.packageName)
+        assertTrue("The fixture must have a readable, unprotected window", source.second)
+
+        withSignedInFollowUp({ goal -> if (goal == firstGoal) firstAnswer else secondAnswer }) { bodies ->
+            visible("screen_voice").click()
+            val first = awaitRecognizer()
+            expectFollowUpIndicator()
+            main { first.partial(firstGoal) }
+            assertEquals(null, bodies.poll(600, TimeUnit.MILLISECONDS))
+            main { first.result(firstGoal) }
+            bodies.expectGoal(firstGoal)
+            expectAnswer(firstAnswer)
+            val second = awaitRecognizer(excluding = first)
+            main { second.result(secondGoal) }
+            bodies.expectGoal(secondGoal)
+            expectAnswer(secondAnswer)
+            val third = awaitRecognizer(excluding = second)
+            visible("pill_stop").click()
+            main { third.result("Open Clock") }
+            assertFalse(voice.isListening)
+            assertEquals(null, bodies.poll(600, TimeUnit.MILLISECONDS))
+            assertFalse(device.hasObject(By.pkg(clock)))
+        }
+    }
+
+    @Test fun unavailableFollowUpStillWaitsForFinalSpeech() {
+        main { service.hide() }
+        device.executeShellCommand("am start -W -a android.settings.SETTINGS")
+        assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings").depth(0)), 6000))
+        device.waitForIdle()
+        val source = service.reads.submit<Pair<SelectionSource?, SelectionSource?>> {
+            service.tree.sessionSource() to service.tree.selectionSource()
+        }.get(5, TimeUnit.SECONDS)
+        assertEquals("com.android.settings", source.first?.packageName)
+        assertEquals("Settings must be ineligible for follow-up", null, source.second)
+        val goal = "Why is the sky blue?"
+        withSignedInFollowUp({ "Air scatters blue light." }) { bodies ->
+            visible("screen_voice").click()
+            val first = awaitRecognizer()
+            assertEquals(context.getString(R.string.pill_starting), visible("pill_message").text)
+            main { first.partial(goal) }
+            assertEquals(null, bodies.poll(600, TimeUnit.MILLISECONDS))
+            main { first.result(goal) }
+            bodies.expectGoal(goal)
+            assertTrue(device.wait(Until.hasObject(view("pip_answer_text")), 6000))
+            assertFalse(voice.isListening)
+            assertEquals(null, bodies.poll(600, TimeUnit.MILLISECONDS))
         }
     }
 
