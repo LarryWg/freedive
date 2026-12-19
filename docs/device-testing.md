@@ -129,7 +129,7 @@ The 0.4.0 Pixel recordings predate the final menu fix. The same goal passed on t
 
 ## GPT-Live transport in Control
 
-On Android 12 and 15 ARM64 emulators, two WebRTC peers in the same test process exchanged H.264 screen video, audio packets and control events. The test received decoded frames, opened Clock and stopped a second request before Contacts opened. Android’s screen share dialog was real. The test supplied transcripts, delegation events and planner replies. It used no API key, no live speech and no external inference. This measures neither GPT-Live response speed nor Skydive performance.
+On Android 12 and 15 ARM64 emulators, two WebRTC peers in the same test process exchanged H.264 screen video, audio packets and control events. The test received decoded frames, opened Clock and stopped a second request before Contacts opened. The test used Android’s own screen share dialog. The test supplied transcripts, delegation events and planner replies. It used no API key, no live speech and no external inference. This measures neither GPT-Live response speed nor Skydive performance.
 
 To repeat, use an empty emulator with networking on and the Control debug and test APKs installed. Enable Freedive Control in Accessibility and grant the app microphone access. Run the following command, then choose **Entire screen** in the emulator’s share dialog.
 
@@ -237,6 +237,6 @@ adb reverse --remove tcp:8080
 
 ## Repeatable regression suite
 
-Run the [host tests](ANDROID.md#tests-and-packaging) first. The [device workflow](../.github/workflows/android.yml) shows the exact runner arguments. The suite uses simulated speech and controlled model replies to reproduce delays, rate limits, invalid actions and interruptions. Keep real secrets out of test packages and recordings.
+Run the [host tests](ANDROID.md#tests-and-packaging) first. The [device workflow](../.github/workflows/android.yml) shows the exact runner arguments. The suite uses simulated speech and controlled model replies to reproduce delays, rate limits, invalid actions and interruptions. Keep API keys, tokens and account details out of test packages and recordings.
 
-[Agent test](../src/androidTestControl/kotlin/dev/freedive/AgentDeviceTest.kt) · [Stop and resume tests](../src/androidTestControl/kotlin/dev/freedive/AgentSessionTest.kt) · [Drawing interruption test](../src/androidTestControl/kotlin/dev/freedive/PipInkGuardTest.kt) · [Evaluation protocol](RESEARCH.md#evaluation-protocol) · [Agent evaluation](evaluation.md)
+The suite lives in the [agent test](../src/androidTestControl/kotlin/dev/freedive/AgentDeviceTest.kt), the [stop and resume tests](../src/androidTestControl/kotlin/dev/freedive/AgentSessionTest.kt) and the [drawing interruption test](../src/androidTestControl/kotlin/dev/freedive/PipInkGuardTest.kt). The [evaluation protocol](RESEARCH.md#evaluation-protocol) describes how to run and score a goal by hand, and [agent evaluation](evaluation.md) runs the task suite and summarizes the results.

@@ -29,7 +29,7 @@ internal fun drawingName(time: LocalDateTime): String {
 internal fun RectF.inkPage() = RectF(this).apply { inset(width() * 0.075f, height() * 0.075f) }
 
 internal fun RectF.inkPaper() = LinearGradient(
-    left, top, right, bottom, 0xFFFFFEFA.toInt(), 0xFFFFF5EB.toInt(), Shader.TileMode.CLAMP
+    left, top, right, bottom, 0xFFFFFFFF.toInt(), 0xFFEEF3F9.toInt(), Shader.TileMode.CLAMP
 )
 
 // Redraw only the model strokes. The screen, cursor and controls never enter the image.

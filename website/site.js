@@ -8,6 +8,7 @@ const cabin = $('#cabin')
 const sources = $('#how').dataset
 const mediaVersion = '?v=0.5.0-film3'
 const devices = {pixel: 'Physical Pixel 9', emulator: 'Android emulator'}
+const recordedOn = {pixel: 'a physical Pixel 9', emulator: 'an Android emulator'}
 const players = [film, math, cabin]
 const watching = () => players.some(dialog => dialog.open)
 const demo = $('#demo')
@@ -249,9 +250,9 @@ function describeScene(button) {
   demo.setAttribute('aria-label', caption)
   const voice = button.dataset.scene === 'voice'
   const latest = voice || sources.run === 'pixel' || newClips.includes(button)
-  let note = latest ? devices[sources.run] + ' · GPT-6.2-Sol Ultrafast' : 'Physical Pixel 9'
-  if (voice) note += ' · Synthetic voice'
-  $('#source-note').textContent = note
+  let note = 'Recorded on ' + (latest ? recordedOn[sources.run] + ' with GPT-6.2-Sol Ultrafast' : 'a physical Pixel 9')
+  if (voice) note += ' and a synthetic voice'
+  $('#source-note').textContent = note + '.'
 }
 
 function playScene(button, play = true) {

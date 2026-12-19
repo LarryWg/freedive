@@ -2,8 +2,8 @@
     <string name="edit">Edit</string>
     <string name="app_name">Freedive Assist</string>
     <string name="initial_hint">Type or say “18 times 4” or “Open camera”.</string>
-    <string name="guide_ready">Freedive · Ready</string>
-    <string name="guide_intro">Freedive · Try “Circle Apps” or “Draw a wave”.</string>
+    <string name="guide_ready">Freedive is ready</string>
+    <string name="guide_intro">Freedive: try “Circle Apps” or “Draw a wave”.</string>
     <string name="guide_empty">No readable labels. Check screen context or try another app.</string>
     <string name="guide_context_off">Screen context is off. Try math or conversions.</string>
     <string name="guide_local_hint">18 times 4</string>

@@ -123,4 +123,4 @@ Pip listens to screen changes during the task. New content can trigger an earlie
 
 The separate manual **Ask model** preview uses the [plan parser](../src/control/kotlin/dev/freedive/PlannerJson.kt) and shares an optional list of selected labels once.
 
-[Connection code](../src/control/kotlin/dev/freedive/PlannerClient.kt) · [Account handling](../src/control/kotlin/dev/freedive/ProviderLogin.kt) · [Device checks](device-testing.md)
+The connection code is in [PlannerClient.kt](../src/control/kotlin/dev/freedive/PlannerClient.kt) and account handling is in [ProviderLogin.kt](../src/control/kotlin/dev/freedive/ProviderLogin.kt). Results are in the [device checks](device-testing.md).
