@@ -1,0 +1,71 @@
+<resources>
+    <item type="id" name="child_mode" />
+    <item type="id" name="child_model_none" />
+    <item type="id" name="child_model_phone" />
+    <item type="id" name="child_model_cloud" />
+    <item type="id" name="child_screen" />
+    <item type="id" name="child_pin" />
+    <item type="id" name="child_pin_again" />
+    <item type="id" name="child_start" />
+    <item type="id" name="child_cover" />
+    <item type="id" name="child_cloud_agree" />
+    <item type="id" name="child_lock" />
+    <item type="id" name="child_pin_dots" />
+    <item type="id" name="child_cancel" />
+    <string name="child_mode">Child mode (preview)</string>
+    <string name="child_mode_detail">Pip babysits in the apps you approve</string>
+    <string name="child_intro">Hand the phone to a child with Pip as the babysitter. Pip talks with them, helps inside the apps you pick and brings them back if they leave. Buttons for buying, ads, installs, chat and sharing get covered. Your PIN ends child mode.</string>
+    <string name="child_apps">Approved apps</string>
+    <string name="child_loading">Finding apps…</string>
+    <string name="child_no_apps">No apps found</string>
+    <string name="child_model">Who answers</string>
+    <string name="child_model_detail">Pip uses a model to talk and help. The phone model keeps your child’s words on this phone.</string>
+    <string name="child_model_none">No model. Pip only guards</string>
+    <string name="child_model_phone">Gemini Nano on this phone</string>
+    <string name="child_model_phone_missing">Gemini Nano isn’t ready on this phone</string>
+    <string name="child_model_cloud">Your current model</string>
+    <string name="child_model_cloud_named">%1$s (sent to the provider)</string>
+    <string name="child_cloud_title">Send your child’s words?</string>
+    <string name="child_cloud_detail">Your child’s words, and screen text if you turn on screen reading, go to %1$s under its privacy terms. Freedive doesn’t store them. Only agree if you’re the parent or guardian.</string>
+    <string name="child_cloud_agree">I agree</string>
+    <string name="child_screen">Let Pip read the screen</string>
+    <string name="child_screen_detail">Pip can help inside apps and cover more ads and chat. Off by default.</string>
+    <string name="child_pin">Parent PIN</string>
+    <string name="child_pin_hint">4 to 6 digits</string>
+    <string name="child_pin_again">Enter the PIN again</string>
+    <string name="child_time">Time limit</string>
+    <plurals name="child_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="child_no_limit">No limit</string>
+    <string name="child_limits">Before you start</string>
+    <string name="child_limits_detail">Child mode is a helper, not a lock. A child who reaches Android Settings can turn off Pip, and covers can miss unlabeled buttons or games. For a stronger lock, also turn on App pinning in Settings → Security.</string>
+    <string name="child_start">Start child mode</string>
+    <string name="child_need_app">Choose at least one app</string>
+    <string name="child_need_pin">Use a PIN of 4 to 6 digits</string>
+    <string name="child_pin_mismatch">The PINs don’t match</string>
+    <string name="child_on">Child mode is on. Have fun!</string>
+    <string name="child_back">Let’s go back to %1$s</string>
+    <string name="child_back_app">Let’s go back to your app</string>
+    <string name="child_no_app">Ask a grown-up to open an app</string>
+    <string name="child_ask">Ask a grown-up</string>
+    <string name="child_cover">Covered by child mode</string>
+    <string name="child_hint">Ask Pip anything</string>
+    <string name="child_grown_up">For grown-ups</string>
+    <string name="child_handle">Child mode is on. Tap for a grown-up</string>
+    <string name="child_warning">5 minutes left</string>
+    <string name="child_break">Time for a break</string>
+    <string name="child_break_detail">Great playing! A grown-up can enter the PIN to finish.</string>
+    <string name="child_unlock">Parent PIN</string>
+    <string name="child_unlock_detail">Enter the PIN to finish child mode.</string>
+    <string name="child_wrong">Wrong PIN</string>
+    <string name="child_cooldown">Too many tries. Wait a minute.</string>
+    <string name="child_wait">Try again in %1$d s</string>
+    <string name="child_delete">Delete digit</string>
+    <string name="child_done">Enter PIN</string>
+    <plurals name="child_digits">
+        <item quantity="one">%d digit entered</item>
+        <item quantity="other">%d digits entered</item>
+    </plurals>
+</resources>

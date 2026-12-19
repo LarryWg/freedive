@@ -49,6 +49,11 @@ internal class PipButton(context: Context) : ImageButton(context) {
             field = value
             invalidate()
         }
+    var locked = false
+        set(value) {
+            field = value
+            invalidate()
+        }
     var mood = PipMood.IDLE
         set(value) {
             if (field == value) return
@@ -170,6 +175,7 @@ internal class PipButton(context: Context) : ImageButton(context) {
         super.onDraw(canvas)
         canvas.restoreToCount(saved)
         if (stopping) stopBadge(canvas)
+        else if (locked) lockBadge(canvas)
         removeCallbacks(redraw)
         if (animate && frame > 0 && isShown) postDelayed(redraw, frame)
     }
@@ -191,6 +197,24 @@ internal class PipButton(context: Context) : ImageButton(context) {
         val half = 3.65f * density
         brush.color = Color.WHITE
         canvas.drawRoundRect(x - half, y - half, x + half, y + half, density, density, brush)
+    }
+
+    private fun lockBadge(canvas: Canvas) {
+        val x = width - 9.9f * density
+        val y = height - 9.9f * density
+        brush.style = Paint.Style.FILL
+        brush.color = Color.WHITE
+        canvas.drawCircle(x, y, 9.8f * density, brush)
+        brush.color = 0xFF6350CC.toInt()
+        canvas.drawCircle(x, y, 8.4f * density, brush)
+        brush.color = Color.WHITE
+        canvas.drawRoundRect(x - 3.6f * density, y - 1f * density, x + 3.6f * density, y + 4.2f * density,
+            density, density, brush)
+        brush.style = Paint.Style.STROKE
+        brush.strokeWidth = 1.5f * density
+        canvas.drawArc(x - 2.3f * density, y - 4.6f * density, x + 2.3f * density, y + 0.6f * density,
+            180f, 180f, false, brush)
+        brush.style = Paint.Style.FILL
     }
 
     override fun performClick() = super.performClick()
