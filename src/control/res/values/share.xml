@@ -1,0 +1,24 @@
+<resources>
+    <item type="id" name="share_question" />
+    <item type="id" name="share_send" />
+    <item type="id" name="share_stop" />
+    <item type="id" name="share_quote" />
+    <item type="id" name="share_picture" />
+    <item type="id" name="share_picture_consent" />
+    <item type="id" name="share_status" />
+    <string name="share_title">Ask Pip</string>
+    <string name="share_hint">Ask about this…</string>
+    <string name="share_send">Send question</string>
+    <string name="share_explain">Explain this</string>
+    <string name="share_translate">Translate this</string>
+    <string name="share_summarize">Summarize this</string>
+    <string name="share_trimmed">Pip only sends the first 4,000 characters.</string>
+    <string name="share_picture">Shared picture</string>
+    <string name="share_picture_consent">Send this picture with my question</string>
+    <string name="share_picture_detail">Applies to the next request only. Images can include private details.</string>
+    <string name="share_picture_unsupported">This model can’t read images. Choose one that accepts images to ask about pictures.</string>
+    <string name="share_picture_needed">Check “Send this picture” to ask about it.</string>
+    <string name="share_picture_error">Pip couldn’t open this picture.</string>
+    <string name="share_nothing">Share some text or a picture to ask Pip about it.</string>
+    <string name="share_answer_only">Pip can only answer questions about something you share.</string>
+</resources>
