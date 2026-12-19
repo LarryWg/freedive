@@ -45,6 +45,12 @@ Type in **Ask a follow-up** and tap Send or press Enter. Pip includes the preced
 
 Drag the header to move the card or tap it to switch between the top and bottom. Scroll inside the card to read more. A tap outside also reaches the app beneath it. Treat the reply as the model’s explanation and check important details yourself.
 
+## Spoken feedback
+
+Turn on **Speak answers** in Settings to hear Pip. It reads the answer card, says **Done**, **Check the result** or **Pip stopped** with the reason when a task ends, and says **Needs your approval** when a step waits for you. Labels, field contents and drafts stay silent.
+
+Pip uses only an offline text-to-speech voice for the interface language and lowers other audio while it talks. If the phone has none, Settings says so and Pip stays silent. Stop, Pause, a tap outside Pip or the mic starting cuts speech off. With hands-free listening, the mic waits until Pip finishes. When TalkBack is on, Pip leaves reading to TalkBack: answers and approval requests take its focus and status updates are announced politely.
+
 ## Draft an email
 
 Tell Pip what you want to say, who it’s for and how it should sound. Try *“Write a warm thank you email to the volunteers who cleaned the beach on Saturday.”* Leave out email addresses and sensitive details.

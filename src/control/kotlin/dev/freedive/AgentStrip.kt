@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.annotation.SuppressLint
 import android.graphics.Color
 import android.graphics.Rect
 import android.text.TextUtils
@@ -9,6 +10,8 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.doOnPreDraw
@@ -70,19 +73,26 @@ internal class AgentStrip(
         maxWidth = params.width / 3
         minHeight = ui.dp(48)
         setPadding(ui.dp(10), 0, ui.dp(10), 0)
+        accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                info.className = Button::class.java.name
+            }
+        }
+    }
+    private val words = ui.column().apply {
+        gravity = Gravity.CENTER_VERTICAL
+        isScreenReaderFocusable = true
+        minimumHeight = service.size
+        setPadding(ui.dp(8), ui.dp(3), ui.dp(5), ui.dp(3))
+        addView(subtitle)
+        addView(title)
     }
     var onBoundsChange: ((Rect) -> Unit)? = null
 
     init {
         root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> onBoundsChange?.invoke(bounds) }
         root.addView(pip, service.size, service.size)
-        val words = ui.column().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = service.size
-            setPadding(ui.dp(8), ui.dp(3), ui.dp(5), ui.dp(3))
-            addView(subtitle)
-            addView(title)
-        }
         root.addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         root.addView(action, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -129,6 +139,7 @@ internal class AgentStrip(
         }
     }
 
+    @SuppressLint("AccessibilityFocus")
     fun update(
         mood: PipMood, heading: String, text: String, button: Int = 0, approve: Boolean = false,
         finished: Boolean = false, keepStop: Boolean = false, truncated: (() -> Unit)? = null, clicked: (() -> Unit)? = null
@@ -146,8 +157,11 @@ internal class AgentStrip(
         if (button != 0) action.setText(button)
         if (approve) root.doOnPreDraw {
             if (action.id != R.id.screen_approve || title.text != text) return@doOnPreDraw
-            if (title.fullyReadable() && action.fullyReadable()) action.isEnabled = clicked != null
-            else root.post { if (action.id == R.id.screen_approve && visible) truncated?.invoke() }
+            if (title.fullyReadable() && action.fullyReadable()) {
+                action.isEnabled = clicked != null
+                // TalkBack reads what will happen before reaching Allow.
+                words.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+            } else root.post { if (action.id == R.id.screen_approve && visible) truncated?.invoke() }
         }
         action.setOnClickListener {
             if (!action.isEnabled || approve && !title.fullyReadable()) return@setOnClickListener

@@ -49,6 +49,10 @@
     <string name="pip_mic_off">请在应用信息 › 权限中启用麦克风。</string>
     <string name="pip_options">更多选项</string>
     <string name="pip_follow_up_voice">任务完成后继续聆听</string>
+    <string name="pip_speak">朗读回答</string>
+    <string name="pip_speak_detail">Pip 使用本机离线语音朗读回答和任务结果，并在步骤需要你确认时提示。不会朗读屏幕上的标签或输入内容。开启 TalkBack 时由 TalkBack 朗读。</string>
+    <string name="pip_speak_missing">此语言没有离线语音。请在 Android 文字转语音设置中下载。在此之前 Pip 不会朗读。</string>
+    <string name="pip_speak_stopped">%1$s。%2$s</string>
     <string name="pip_follow_up_detail">使用标准模型时，点按一次麦克风。任务成功后，Pip 会使用本机语音识别继续聆听。可随时点按停止。静默、任务失败或达到两分钟时，聆听会结束。</string>
     <string name="pip_follow_up_listening">免手动 · 正在聆听</string>
     <string name="pip_follow_up_soon">即将重新聆听</string>

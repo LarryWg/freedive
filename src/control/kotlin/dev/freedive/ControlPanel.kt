@@ -510,6 +510,7 @@ internal class ControlPanel(
             return
         }
         previewedSearch = null
+        service.speaker.stop()
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             service.endVoiceFollowUp()
             return done(service.getString(pipMicrophoneOffMessage(voice)), false)
