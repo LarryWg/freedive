@@ -31,28 +31,40 @@ internal fun checkSpeechPacks(context: Context, result: (List<String>?) -> Unit)
         return {}
     }
     val timer = Handler(Looper.getMainLooper())
-    var closed = false
+    val check = SpeechPackCheck({
+        timer.removeCallbacksAndMessages(null)
+        recognizer.destroy()
+    }, result)
+    timer.postDelayed({ check.finish(null) }, 2500L)
+    try {
+        recognizer.checkRecognitionSupport(speechIntent(null), context.mainExecutor, object : RecognitionSupportCallback {
+            override fun onSupportResult(support: RecognitionSupport) = check.finish(support.installedOnDeviceLanguages)
+            override fun onError(error: Int) = check.finish(null)
+        })
+    } catch (_: RuntimeException) {
+        check.finish(null)
+    }
+    return check::close
+}
+
+internal class SpeechPackCheck(private val release: () -> Unit, private val result: (List<String>?) -> Unit) {
+    private var closed = false
+
     fun close() {
         if (closed) return
         closed = true
-        timer.removeCallbacksAndMessages(null)
-        recognizer.destroy()
+        try {
+            release()
+        } catch (_: RuntimeException) {
+            // The speech service can disconnect before the picker releases its query.
+        }
     }
+
     fun finish(tags: List<String>?) {
         if (closed) return
         close()
         result(tags)
     }
-    timer.postDelayed({ finish(null) }, 2500L)
-    try {
-        recognizer.checkRecognitionSupport(speechIntent(null), context.mainExecutor, object : RecognitionSupportCallback {
-            override fun onSupportResult(support: RecognitionSupport) = finish(support.installedOnDeviceLanguages)
-            override fun onError(error: Int) = finish(null)
-        })
-    } catch (_: RuntimeException) {
-        finish(null)
-    }
-    return ::close
 }
 
 internal enum class SpeechSupport {
