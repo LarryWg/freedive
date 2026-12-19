@@ -7,11 +7,16 @@ import android.os.SystemClock.elapsedRealtime
 import android.view.MotionEvent
 import android.view.WindowManager
 
-private const val MAX_RUN_MS = 240_000L
+internal var runLimitMs = 240_000L
 private const val SETTLE_MS = 4_500L
 private const val LAUNCH_MS = 12_000L
 private const val SEARCH_LOAD_MS = 2_400L
 private const val APPROVAL_MS = 25_000L
+
+// These hand the step to the person. Running the same goal again would stop at the same place.
+internal fun offersRetry(failure: Int) = failure !in setOf(
+    R.string.agent_manual, R.string.agent_challenge, R.string.agent_settings_private, R.string.agent_needs_screen
+)
 
 // One user goal per instance. No callback survives Stop or a new run.
 internal class AgentRun(
@@ -37,6 +42,7 @@ internal class AgentRun(
         onBoundsChange = ink::onBoundsChange
     }
     private val began = elapsedRealtime()
+    private val clock = RunClock(runLimitMs) { elapsedRealtime() }
     private val draft = wantsEmailDraft(goal)
     private val consent = service.agentScreenAccess
     private val sharing = consent && !draft
@@ -63,6 +69,10 @@ internal class AgentRun(
     private var plannedWithImage = false
     private var output: ControlTarget? = null
     private var phase = Phase.STARTING
+        set(value) {
+            field = value
+            if (value == Phase.PAUSED || value == Phase.REVIEW) clock.hold() else clock.resume()
+        }
     private var reviewingLaunch = false
     private var changedDestination = false
     private var pendingClick = false
@@ -79,8 +89,12 @@ internal class AgentRun(
         else if (live) text(R.string.agent_live_active, model.config.model.removePrefix("realtime/"))
         else model.config.model
     private val pauseButton get() = if (call == null) R.string.pause else R.string.stop
-    private fun valid() = active && ModelSession.current === model && service.agentScreenAccess == consent &&
-        (!vision || service.agentVision) && (!live || service.agentLive) && elapsedRealtime() - began < MAX_RUN_MS
+    private fun sameAccess() = ModelSession.current === model && service.agentScreenAccess == consent &&
+        (!vision || service.agentVision) && (!live || service.agentLive)
+    private fun valid() = active && sameAccess() && !clock.expired
+    private val deadline: Runnable = Runnable {
+        if (clock.expired) fail(R.string.agent_limit) else main.postDelayed(deadline, clock.remaining)
+    }
 
     private fun connect() {
         if (!model.config.isValid) return
@@ -112,7 +126,7 @@ internal class AgentRun(
         if (!validAgentGoal(goal)) return fail(R.string.model_refused)
         service.watchContent(false)
         connect()
-        main.postDelayed({ fail(R.string.agent_limit) }, MAX_RUN_MS)
+        main.postDelayed(deadline, clock.remaining)
         strip.update(PipMood.THINKING, heading, text(R.string.agent_starting))
         startWhenReady()
     }
@@ -538,9 +552,7 @@ internal class AgentRun(
             if (call != null) return finish(action.text, PipMood.DONE)
             present(continueVoice = true) {
                 answer.show(action, placement) { next ->
-                    ModelSession.current === model && service.agentScreenAccess == consent &&
-                        (!vision || service.agentVision) && (!live || service.agentLive) &&
-                        service.beginAgent(next, model, origin.windowId, previous = PreviousExchange(goal, action.text))
+                    sameAccess() && service.beginAgent(next, model, origin.windowId, previous = PreviousExchange(goal, action.text))
                 }
             }
         }
@@ -1439,10 +1451,10 @@ internal class AgentRun(
         main.postDelayed({ dismiss() }, 90_000)
     }
 
-    private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
+    private fun fail(id: Int) = finish(text(id), PipMood.ERROR, retry = offersRetry(id))
 
     private fun finish(
-        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
+        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false, retry: Boolean = false
     ) {
         if (!active) return
         stop()
@@ -1457,11 +1469,14 @@ internal class AgentRun(
         val resuming = (mood == PipMood.DONE || verifiedLaunch) &&
             source?.let { service.queueVoiceFollowUp(this, it) } == true
         if (!resuming) service.endVoiceFollowUp()
-        strip.update(mood, text(if (resuming) R.string.pip_follow_up_soon else state), message,
-            if (resuming) R.string.stop else R.string.close, finished = true, keepStop = resuming) {
-            service.showHandle()
+        strip.update(mood, text(if (resuming) R.string.pip_follow_up_soon else state), message, when {
+            resuming -> R.string.stop
+            retry -> R.string.agent_try_again
+            else -> R.string.close
+        }, finished = true, keepStop = resuming) {
+            if (retry) service.retryGoal(goal) else service.showHandle()
         }
-        if (!resuming) main.postDelayed({ service.showHandle() }, 6_000L)
+        if (!resuming) main.postDelayed({ service.showHandle() }, service.readingTime(6_000))
     }
 
     private fun stop() {
