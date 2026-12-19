@@ -26,7 +26,7 @@ class AssistantTest(unittest.TestCase):
 
 def confirm(**attrs):
     return Element("node", {
-        "class": "android.widget.Button", "text": "Confirm", "bounds": "[20,40][160,90]",
+        "class": "android.widget.Button", "text": "Allow once", "bounds": "[20,40][160,90]",
         "enabled": "false", "clickable": "true", **attrs,
     })
 
@@ -45,7 +45,7 @@ class ConfirmTest(unittest.TestCase):
         }.items():
             with self.subTest(name=name), self.assertRaises(AssertionError):
                 snapshot.return_value = (0, nodes)
-                smoke.button("Confirm", enabled=False)
+                smoke.button("Allow once", enabled=False)
         shell.assert_not_called()
 
     def test_checks_both_approval_states(self, snapshot, shell):
@@ -53,16 +53,16 @@ class ConfirmTest(unittest.TestCase):
             with self.subTest(enabled=enabled):
                 node = confirm(enabled=str(enabled).lower())
                 snapshot.return_value = (0, [node])
-                self.assertIs(smoke.button("Confirm", enabled=enabled), node)
+                self.assertIs(smoke.button("Allow once", enabled=enabled), node)
                 with self.assertRaises(AssertionError):
-                    smoke.button("Confirm", enabled=not enabled)
+                    smoke.button("Allow once", enabled=not enabled)
         shell.assert_not_called()
 
     def test_scrolls_to_the_disabled_button(self, snapshot, shell):
         scroll = Element("node", scrollable="true", bounds="[0,0][360,700]")
         node = confirm()
         snapshot.side_effect = lambda: (0, [node] if shell.called else [scroll])
-        self.assertIs(smoke.button("Confirm", enabled=False), node)
+        self.assertIs(smoke.button("Allow once", enabled=False), node)
         shell.assert_called_once()
         self.assertEqual(shell.call_args.args[:2], ("input", "swipe"))
 
@@ -84,7 +84,7 @@ class ConfirmTest(unittest.TestCase):
         status = confirm(text="Stopped", **{"class": "android.widget.TextView"})
         snapshot.side_effect = lambda: (0, [status, confirm(enabled="true")] if shell.called
                                         else [scroll, confirm()])
-        with self.assertRaisesRegex(AssertionError, "Expected Confirm"):
+        with self.assertRaisesRegex(AssertionError, "Expected Allow once"):
             smoke.expect("Stopped")
 
 

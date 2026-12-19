@@ -17,12 +17,16 @@
     <string name="model_in">输入</string>
     <string name="model_out">输出</string>
     <string name="model_unknown">价格未知。服务商可能会收费。</string>
-    <string name="model_estimate">输入 1,000 加输出 250 个词元约 %1$s。一项任务可能发送多次请求。\n每次请求的输出词元上限\n预览 %2$d · 自动操作每步 %3$d · 绘图 %4$d</string>
+    <string name="model_estimate">一次约输入 1,000 个词元、输出 250 个词元的简短请求，费用约 %1$s。一项任务可能发送多次请求。\n每次回复的词元上限：预览 %2$d，自动操作每步 %3$d，绘图 %4$d。</string>
     <string name="model_usage">输入 %1$d · 输出 %2$d · %3$s</string>
     <string name="model_cost_result">估计 %1$s</string>
     <string name="model_no_usage">未返回词元用量。请向服务商查询费用。</string>
     <string name="model_bad_rates">请填写两项非负价格，最多六位小数，或全部留空。</string>
-    <string name="model_bad_config">请检查密钥和服务器地址。自定义地址须以 /v1 结尾。HTTP 仅限 127.0.0.1 且不可带密钥。</string>
+    <string name="model_bad_config">Pip 无法使用此服务器地址。请输入不含空格、用户名或查询参数的 https:// 地址。</string>
+    <string name="model_bad_key">API 密钥包含空格或不支持的字符。请重新粘贴密钥。</string>
+    <string name="model_plain_http">只有 127.0.0.1 上的服务器可以使用 http://。请改用 https:// 地址。</string>
+    <string name="model_local_key">本地 http:// 服务器不能接收 API 密钥。请清除密钥或改用 https:// 地址。</string>
+    <string name="model_bad_path">自定义服务器地址必须以 /v1 结尾，例如 https://example.com/v1。</string>
     <string name="model_use">在本次运行中使用</string>
     <string name="model_forget">清除模型</string>
     <string name="model_ask">询问模型</string>
@@ -33,7 +37,7 @@
     <string name="model_invalid">请使用不超过 512 个字符的纯文本目标。</string>
     <string name="model_format">回复不是受支持的计划。未执行操作。</string>
     <string name="model_connection">无法连接模型。请检查服务器和网络。</string>
-    <string name="model_http">服务器拒绝了请求。请检查网址、模型 ID 和密钥。</string>
+    <string name="model_http">服务器返回了错误。请重试，或检查模型 ID 和服务器地址。</string>
     <string name="model_key_invalid">服务商拒绝了 API 密钥。请检查密钥或更换服务商。</string>
     <string name="model_busy">模型暂时不可用。请稍后再试。</string>
     <string name="model_restricted">服务商不允许此请求。请检查模型和账户权限。</string>

@@ -2,13 +2,15 @@
     <string name="screen_launch_only">试试“搜索小熊猫”或“打开时钟”。这里无法读取屏幕标签。</string>
     <string name="screen_title">屏幕指令</string>
     <string name="screen_run">执行</string>
-    <string name="screen_allow">确认这一步</string>
+    <string name="screen_allow">允许一次</string>
     <string name="screen_checking">正在检查当前应用…</string>
     <string name="screen_unavailable">无法读取当前应用。请打开其他应用并重试。</string>
     <string name="screen_changed">屏幕已变化。已停止后续操作。请重新打开Pip。</string>
     <string name="screen_hint">问问 Pip…</string>
     <string name="screen_local_only">此处仅支持本地问答。试试“18 × 4”或“剩余电量”。</string>
-    <string name="screen_header">%1$s · %2$d 个标签</string>
+    <plurals name="screen_header">
+        <item quantity="other">Pip 在 %2$s 中找到 %1$d 个标签。</item>
+    </plurals>
     <string name="screen_help">说出或输入指令。搜索、滚动和导航可直接执行。其他更改会等待确认。</string>
     <string name="screen_no_match">试试“搜索小熊猫”、“打开时钟”或“向下滚动”。</string>
     <string name="screen_missing">没有唯一且可用的目标。请检查标签、可见性和输入框是否为空。</string>
@@ -45,8 +47,8 @@
     <string name="screen_marked">已标记“%1$s”。关闭以返回应用。</string>
     <string name="step_tap">点按“%1$s”</string>
     <string name="step_hold">长按“%1$s”</string>
-    <string name="step_xy">点按坐标 %1$d，%2$d</string>
-    <string name="step_type">在“%2$s”输入“%1$s”</string>
+    <string name="step_spot">点按 Pip 标记的位置</string>
+    <string name="step_type">在“%2$s”中输入“%1$s”</string>
     <string name="step_point">标记“%1$s”</string>
     <string name="step_wait">等待“%1$s”出现</string>
     <string name="screen_found">已找到“%1$s”。</string>

@@ -32,8 +32,8 @@ These runs used the signed Control APK on an Android 15 emulator with synthetic 
 
 | Starting screen | Request | Observed result |
 | --- | --- | --- |
-| Home | Show me where to change how my phone rings | With screen sharing off, GPT received only the request. Its reply took 3.29 s. Android opened Sound & vibration and left the ringtone unchanged. |
-| Phone | Can you take me to where I can see what is using up space on my phone | With screen sharing off, one model reply took 2.82 s. Android opened Storage. The model received no storage data. |
+| Home | Show me where to change how my phone rings | With Agent mode off, GPT received only the request. Its reply took 3.29 s. Android opened Sound & vibration and left the ringtone unchanged. |
+| Phone | Can you take me to where I can see what is using up space on my phone | With Agent mode off, one model reply took 2.82 s. Android opened Storage. The model received no storage data. |
 | Display settings | Can you check Phone for any missed calls | With Agent mode on, Pip opened Phone, selected Recents from Favorites and reported that no missed calls were visible. The test phone’s list was empty. |
 | Answer over Phone | Take me to where I can change how long the screen stays on | The model received the previous exchange and proposed Display. Pip waited for approval. The tester tapped Stop and Phone stayed open. |
 

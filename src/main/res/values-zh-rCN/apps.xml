@@ -3,7 +3,7 @@
     <string name="app_search">名称或包名</string>
     <string name="app_lookup">查找“%1$s”</string>
     <string name="app_lookup_help">要在本机上查找同名应用吗？</string>
-    <string name="app_help">应用名称仅在本机处理。选择应用进行预览，确认后才会打开。</string>
+    <string name="app_help">应用名称仅在本机处理。选择应用进行预览，点按“允许一次”后才会打开。</string>
     <string name="app_empty">未找到匹配的应用。请换个名称试试。</string>
     <string name="app_duplicate">存在同名应用 · %1$s</string>
     <string name="launch_app">启动应用 %1$s</string>

@@ -13,7 +13,7 @@
     <string name="control_unavailable">Pip couldn’t open. Check Accessibility in Android Settings.</string>
     <string name="control_model_setup">Choose a model</string>
     <string name="control_model_ready">%1$s · %2$s</string>
-    <string name="control_access_description">Pip can read text, tap, scroll, drag and type in your apps. Your model receives your request and, if you enable agent mode, visible text at each step. Sharing screenshots is a separate choice in Freedive. Turn this service off to disconnect Pip. On Android 13 and later, Pip can also use your keyboard to enter text and submit searches.</string>
+    <string name="control_access_description">Pip can read text, tap, scroll, drag and type in your apps. Your model receives your request and, if you turn on Agent mode, visible text at each step. Sharing screenshots is a separate choice in Freedive. Turn this service off to disconnect Pip. On Android 13 and later, Pip can also use your keyboard to enter text and submit searches.</string>
     <string name="control_service_label">Freedive Control</string>
     <string name="control_service_summary">Let Pip use your apps when you ask</string>
     <item type="id" name="control_access" />

@@ -190,6 +190,13 @@ internal class ControlViews(val context: Context) {
         filterTouchesWhenObscured = true
     }
 
+    // Wrap long goals while Enter still submits.
+    fun goalField(hint: Int, id: Int) = field(hint, id).apply {
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        setHorizontallyScrolling(false)
+        maxLines = 4
+    }
+
     fun check(title: Int, id: Int) = CheckBox(context).apply {
         this.id = id
         setText(title)

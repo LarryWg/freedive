@@ -1,14 +1,17 @@
 <resources>
     <string name="screen_title">Screen commands</string>
     <string name="screen_run">Run</string>
-    <string name="screen_allow">Confirm step</string>
+    <string name="screen_allow">Allow once</string>
     <string name="screen_checking">Checking the active app…</string>
     <string name="screen_unavailable">No readable app here. Open another app and try again.</string>
     <string name="screen_changed">The screen changed. Stopped before the next action. Tap Pip to try again.</string>
     <string name="screen_hint">Ask Pip…</string>
     <string name="screen_launch_only">Try “Search for red pandas” or “Open Clock”. Screen labels are unavailable here.</string>
     <string name="screen_local_only">On-device answers only. Try “18 × 4” or “Battery level”.</string>
-    <string name="screen_header">%1$s · Labels %2$d</string>
+    <plurals name="screen_header">
+        <item quantity="one">Pip found %1$d label in %2$s.</item>
+        <item quantity="other">Pip found %1$d labels in %2$s.</item>
+    </plurals>
     <string name="screen_help">Say or type a command. Search, scrolling and navigation can run immediately. Other changes pause for review.</string>
     <string name="screen_no_match">Try “Search for red pandas”, “Open Clock” or “Scroll down”.</string>
     <string name="screen_missing">No unique available target. Check the label, visibility and whether the field is empty.</string>
@@ -45,7 +48,7 @@
     <string name="screen_marked">Marked “%1$s”. Close to return to the app.</string>
     <string name="step_tap">Tap “%1$s”</string>
     <string name="step_hold">Long press “%1$s”</string>
-    <string name="step_xy">Tap at %1$d, %2$d</string>
+    <string name="step_spot">Tap the spot Pip marked</string>
     <string name="step_type">Type “%1$s” into “%2$s”</string>
     <string name="step_point">Point to “%1$s”</string>
     <string name="step_wait">Wait for “%1$s”</string>

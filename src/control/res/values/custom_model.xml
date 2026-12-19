@@ -17,12 +17,16 @@
     <string name="model_in">Input</string>
     <string name="model_out">Output</string>
     <string name="model_unknown">Price unknown. Your provider may charge you.</string>
-    <string name="model_estimate">1,000 input + 250 output tokens ≈ %1$s. A task can use several requests.\nOutput token limits per request\nPreview %2$d · Agent step %3$d · Drawing %4$d</string>
+    <string name="model_estimate">A short request of about 1,000 tokens in and 250 tokens out costs about %1$s. One task can send several requests.\nEach reply has a token limit: preview %2$d, agent step %3$d, drawing %4$d.</string>
     <string name="model_usage">Input %1$d · Output %2$d · %3$s</string>
     <string name="model_cost_result">Estimated %1$s</string>
     <string name="model_no_usage">No token usage reported. Check your provider for charges.</string>
     <string name="model_bad_rates">Use two nonnegative rates with at most six decimal places, or leave both blank.</string>
-    <string name="model_bad_config">Check the key and server address. Custom URLs must end in /v1. HTTP works only on 127.0.0.1 without a key.</string>
+    <string name="model_bad_config">Pip can’t use this server address. Enter a plain https:// address without spaces, a user name or a query.</string>
+    <string name="model_bad_key">The API key contains spaces or unsupported characters. Paste the key again.</string>
+    <string name="model_plain_http">Plain http:// works only for a server on 127.0.0.1. Use an https:// address instead.</string>
+    <string name="model_local_key">A local http:// server can’t receive an API key. Clear the key or use an https:// address.</string>
+    <string name="model_bad_path">A custom server address must end in /v1, for example https://example.com/v1.</string>
     <string name="model_use">Use for this session</string>
     <string name="model_forget">Forget model</string>
     <string name="model_ask">Ask model</string>
@@ -33,7 +37,7 @@
     <string name="model_invalid">Use a plain-text goal of up to 512 characters.</string>
     <string name="model_format">The reply was not a supported plan. No action taken.</string>
     <string name="model_connection">Could not reach the model. Check the server and network.</string>
-    <string name="model_http">The server declined the request. Check the endpoint, ID and key.</string>
+    <string name="model_http">The server returned an error. Try again, or check the model ID and server address.</string>
     <string name="model_key_invalid">The provider rejected the API key. Check the key or choose another provider.</string>
     <string name="model_busy">The model is temporarily unavailable. Try again later.</string>
     <string name="model_restricted">The provider does not allow this request. Check model and account access.</string>

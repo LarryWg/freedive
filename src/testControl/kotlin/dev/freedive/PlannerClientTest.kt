@@ -54,6 +54,25 @@ class PlannerClientTest {
         assertFalse(PlannerConfig(local.baseUrl, "tiny\u202etest").isValid)
     }
 
+    @Test fun nameTheServerRuleThatFailed() {
+        fun problem(base: String, key: String = "") = PlannerConfig(base, "tiny", key).serverProblem()
+        assertNull(problem(local.baseUrl))
+        assertNull(problem("https://example.org/proxy/v1/", "fake-credential"))
+        assertEquals(R.string.model_bad_key, problem("https://example.org/v1", "demo key"))
+        assertEquals(R.string.model_bad_key, problem("https://example.org/v1", "a".repeat(4097)))
+        assertEquals(R.string.model_plain_http, problem("http://example.org/v1"))
+        assertEquals(R.string.model_plain_http, problem("http://localhost:8080/v1"))
+        assertEquals(R.string.model_local_key, problem(local.baseUrl, "demo"))
+        assertEquals(R.string.model_bad_path, problem("https://example.org"))
+        assertEquals(R.string.model_bad_path, problem("http://127.0.0.1:8080/api"))
+        assertEquals(R.string.model_bad_path, problem("https://example.org/v1/chat/completions"))
+        for (base in listOf("https://example.org/v1?key=demo", "https://demo:demo@example.org/v1",
+            "https://example.org /v1", "https://example.org/../v1", "file:///test/v1", ""))
+            assertEquals(base, R.string.model_bad_config, problem(base))
+        val preset = PlannerConfig("https://other.example/v1", "tiny", "fake-credential", provider = ModelProvider.OPENAI)
+        assertEquals(R.string.model_bad_config, preset.serverProblem())
+    }
+
     @Test fun rejectAmbiguousOrOversizedInputBeforeNetworking() {
         assertTrue(validPlannerInput(goal, labels))
         assertTrue(validPlannerInput("写真を開く 📷", emptyList()))

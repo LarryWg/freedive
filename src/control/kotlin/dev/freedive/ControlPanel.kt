@@ -650,8 +650,8 @@ internal class ControlPanel(
             input.text.clear()
             writing = false
         }
-        app.text = service.getString(R.string.screen_header, screen.packageName,
-            screen.numberedTargets.size)
+        val count = screen.numberedTargets.size
+        app.text = service.resources.getQuantityString(R.plurals.screen_header, count, count, screen.packageName)
         labels.text = ""
         showList(false)
     }
@@ -751,11 +751,8 @@ internal class ControlPanel(
                 val action = getString(if (step.point) R.string.step_point else R.string.step_tap, label)
                 getString(R.string.screen_target, action, "#${step.number}")
             }
-            is TapAt -> {
-                val description = getString(R.string.step_xy, step.x, step.y)
-                val label = screen.resolve(step)?.label
-                if (label == null) description else getString(R.string.screen_target, description, label)
-            }
+            is TapAt -> screen.resolve(step)?.label?.let { getString(R.string.step_tap, it) }
+                ?: getString(R.string.step_spot)
             is Drag -> getString(R.string.step_drag, step.source, step.destination)
             is Type -> getString(R.string.step_type, step.text, step.label ?: screen.resolve(step)?.label.orEmpty())
             is Point -> getString(R.string.step_point, step.label)
