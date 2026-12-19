@@ -218,10 +218,23 @@ class AgentSessionTest {
             val peer = RealtimeChannelTest.Peer(socket)
             socket.soTimeout = 8_000
             peer.begin(whileListening = true)
-            peer.done("""{"back":true,"continue":true}""")
-            val input = peer.begin(whileListening = true)
+            fun JSONArray.turn() = JSONObject(getJSONObject(length() - 1).getJSONArray("content").getJSONObject(0).getString("text"))
+            var input: JSONArray
+            var replans = 0
+            // A fixture change before Back is checked replans on the same app.
+            do {
+                peer.done("""{"back":true,"continue":true}""")
+                input = peer.begin(whileListening = true)
+                val replanned = !input.turn().has("history")
+                if (replanned) assertTrue(input.turn().getString("lastResult").startsWith("The screen changed"))
+            } while (replanned && ++replans < 3)
+            val fixture = context.packageManager.getApplicationLabel(inst.context.applicationInfo).toString()
+            for (item in peer.skipped) item.optJSONObject("item")?.let {
+                val app = JSONObject(it.getJSONArray("content").getJSONObject(0).getString("text"))
+                assertEquals(fixture, JSONObject(app.getString("untrusted_screen")).getString("app"))
+            }
             assertEquals("Turn after Back: $input, items ${peer.skipped}".take(4_000), 1, input.length())
-            val turn = JSONObject(input.getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"))
+            val turn = input.turn()
             assertEquals(goal, turn.getString("goal"))
             assertFalse(turn.has("app"))
             assertFalse(turn.has("screen"))
