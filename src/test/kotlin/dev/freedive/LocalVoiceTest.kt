@@ -434,6 +434,27 @@ class LocalVoiceTest {
         assertEquals(1, first.starts)
     }
 
+    @Test fun captureTimeoutAfterSpeechEndsDoesNotDiscardTheResult() {
+        start()
+        first.events.ready()
+        first.events.processing()
+        first.events.timeout()
+        first.events.result("Open the timer")
+        assertEquals(listOf("Open the timer"), finals)
+        assertTrue(errors.isEmpty())
+        first.assertReleased()
+    }
+
+    @Test fun processingStillTimesOutWhenTheEngineNeverAnswers() {
+        start()
+        first.events.ready()
+        first.events.processing()
+        first.events.error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
+        assertEquals(listOf("Voice input timed out. Try again or type."), errors)
+        assertTrue(finals.isEmpty())
+        first.assertReleased()
+    }
+
     @Test fun packReportsDistinguishInstalledPendingDownloadableAndUnknown() {
         fun classify(tag: String) = speechSupport(
             tag, listOf("EN-us", "sr-Latn-RS"), listOf("zh-CN"), listOf("es-ES", "zh-CN")

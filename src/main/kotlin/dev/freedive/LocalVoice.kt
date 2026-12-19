@@ -243,7 +243,14 @@ class LocalVoice internal constructor(
             onError(message(resource))
         }
 
-        override fun timeout() = fail(R.string.voice_error_timeout)
+        override fun timeout() {
+            // The capture deadline stops applying once the engine has the
+            // audio and is processing it. The input enforces a separate
+            // processing deadline, so a late capture timeout must not
+            // discard a result that is still on its way.
+            if (ended) return
+            fail(R.string.voice_error_timeout)
+        }
 
         override fun error(code: Int) {
             fail(when (code) {
@@ -262,6 +269,11 @@ private class AndroidVoiceInput(
     private val recognizer: SpeechRecognizer,
     private val context: Context
 ) : VoiceInput {
+    private companion object {
+        const val CAPTURE_TIMEOUT_MS = 12_000L
+        const val PROCESSING_TIMEOUT_MS = 10_000L
+    }
+
     private val timer = Handler(Looper.getMainLooper())
     private var listenRequested = false
 
@@ -311,6 +323,7 @@ private class AndroidVoiceInput(
     }
 
     override fun listen(listener: VoiceInput.Listener, languageTag: String?) {
+        val captureTimeout = Runnable { listener.timeout() }
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onPartialResults(partialResults: Bundle?) = listener.partial(transcript(partialResults))
             override fun onResults(results: Bundle?) = listener.result(transcript(results))
@@ -319,11 +332,22 @@ private class AndroidVoiceInput(
             override fun onBeginningOfSpeech() = listener.ready()
             override fun onRmsChanged(rmsdB: Float) = listener.level(rmsdB)
             override fun onBufferReceived(buffer: ByteArray?) = Unit
-            override fun onEndOfSpeech() = listener.processing()
+            override fun onEndOfSpeech() {
+                // Capture is over, but the engine may still need time to
+                // transcribe the audio. Swap the capture deadline for a
+                // processing one so a slow result is not discarded, while
+                // an engine that never answers still times out.
+                timer.removeCallbacks(captureTimeout)
+                timer.postDelayed(
+                    { listener.error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT) },
+                    PROCESSING_TIMEOUT_MS
+                )
+                listener.processing()
+            }
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
         })
 
-        timer.postDelayed(listener::timeout, 12_000L)
+        timer.postDelayed(captureTimeout, CAPTURE_TIMEOUT_MS)
         listenRequested = true
         recognizer.startListening(speechIntent(languageTag))
     }
