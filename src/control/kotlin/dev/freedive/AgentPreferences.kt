@@ -10,8 +10,12 @@ internal var Context.followUpVoiceEnabled: Boolean
         putBoolean("follow_up_voice", value)
     }
 
+internal val PlannerConfig.acceptsImages: Boolean
+    get() = !phone && provider != ModelProvider.DEEPSEEK
+
+// Window screenshots need Android 14.
 internal val PlannerConfig.supportsVision: Boolean
-    get() = Build.VERSION.SDK_INT >= 34 && !phone && provider != ModelProvider.DEEPSEEK
+    get() = Build.VERSION.SDK_INT >= 34 && acceptsImages
 
 internal val PlannerConfig.isRealtime: Boolean
     get() = account == null && provider.isRealtime(model)
