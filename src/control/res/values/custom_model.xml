@@ -67,7 +67,7 @@
     <string name="phone_unavailable">Gemini Nano is unavailable on this phone right now. Choose another provider or try again later.</string>
     <string name="model_with_key">API key</string>
     <string name="model_server">Connect a server</string>
-    <string name="model_server_hint">Ollama, LM Studio or a custom server</string>
+    <string name="model_server_hint">Ollama, LM Studio, your computer or a custom server</string>
     <string name="provider_openai">OpenAI</string>
     <string name="provider_anthropic">Anthropic · Claude</string>
     <string name="provider_gemini">Google Gemini</string>

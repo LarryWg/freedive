@@ -74,7 +74,7 @@ In **Assist**, select **Freedive Assist** as the default digital assistant. Invo
 
 Use Python 3.10+ for the smoke tests. [Device tests](device-testing.md) cover the real model and physical-phone checks. The [Android workflow](../.github/workflows/android.yml) includes permission checks, smoke tests and the device matrix.
 
-Control includes OkHttp and Okio for [model sessions](custom-models.md#sessions-and-streaming) and the [WebRTC Android SDK](https://github.com/webrtc-sdk/android) for live calls. Their [notices and licenses](../src/control/assets/licenses/NETWORK-NOTICES.txt) ship in the APK under `assets/licenses`.
+Control includes OkHttp and Okio for [model sessions](custom-models.md#sessions-and-streaming) and the [WebRTC Android SDK](https://github.com/webrtc-sdk/android) for live calls. Their [notices and licenses](../src/control/assets/licenses/NETWORK-NOTICES.txt) ship in the APK under `assets/licenses`. The QR scanner used for [pairing a computer](custom-models.md#pair-a-computer-on-your-network) comes from Google Play services under the [ML Kit terms](https://developers.google.com/ml-kit/terms).
 
 Control unit tests check model replies with the platform JSON parser through [Robolectric](https://github.com/robolectric/robolectric) (MIT, tests only). The first run downloads its Android 15 runtime, about 200 MB, to `~/.m2`.
 

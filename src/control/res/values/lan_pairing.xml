@@ -1,0 +1,19 @@
+<resources>
+    <string name="provider_paired">Computer on your network</string>
+    <string name="pair_intro">On your computer, run tools/pair.py from the Freedive repository. Then scan the QR code it shows or paste the code.</string>
+    <string name="pair_code">Pairing code</string>
+    <string name="pair_hint">freedive-pair:1:…</string>
+    <string name="pair_scan">Scan QR code</string>
+    <string name="pair_scan_failed">Couldn’t scan. Try again or paste the code.</string>
+    <string name="pair_scan_downloading">The scanner is still downloading. Try again in a minute or paste the code.</string>
+    <string name="pair_ready">Paired with %1$s, port %2$d.</string>
+    <string name="pair_malformed">This isn’t a complete pairing code. Copy all of it or scan the QR code.</string>
+    <string name="pair_public">This address isn’t on a private network. Pair only with a computer on your Wi-Fi or Tailscale.</string>
+    <string name="pair_memory">The code stays in memory for this session. Freedive connects only to the computer with this certificate.</string>
+    <string name="pair_expired">The computer didn’t accept this code. Run pair.py again and use the new code.</string>
+    <string name="model_pin_changed">The computer’s certificate doesn’t match the pairing code. Nothing was sent. Pair again.</string>
+    <item type="id" name="pair_code" />
+    <item type="id" name="pair_scan" />
+    <item type="id" name="pair_status" />
+    <item type="id" name="model_paired" />
+</resources>

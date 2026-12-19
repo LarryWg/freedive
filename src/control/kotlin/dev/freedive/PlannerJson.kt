@@ -164,7 +164,7 @@ internal fun plannerBody(
         }
     } else {
         request.put("max_tokens", tokens)
-        if (provider == ModelProvider.CUSTOM || provider.url.startsWith("http://")) request.put("temperature", 0)
+        if (provider.selfHosted) request.put("temperature", 0)
         if (turn != null && provider == ModelProvider.GEMINI) {
             geminiEffort(model)?.let { request.put("reasoning_effort", it) }
         }
@@ -173,7 +173,7 @@ internal fun plannerBody(
             request.put("thinking", JSONObject().put("type", "disabled"))
         }
     }
-    if (noThinking && (provider == ModelProvider.CUSTOM || provider.url.startsWith("http://"))) {
+    if (noThinking && provider.selfHosted) {
         request.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
     }
     return request.toString().toByteArray()
