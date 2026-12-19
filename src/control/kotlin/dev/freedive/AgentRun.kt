@@ -47,6 +47,7 @@ internal class AgentRun(
     private var prepared = listening?.prepared
     private var feed: LiveFeed? = null
     private val quick = service.quickNavigation
+    private val profile = FormProfile.load(service)
     @Volatile private var apps: List<LaunchableApp> = emptyList()
     private var namedApps: List<String> = emptyList()
     private var launched: LaunchableApp? = null
@@ -276,7 +277,7 @@ internal class AgentRun(
         if (!guard()) return
         screen = fresh
         if (finishSearch(fresh)) return
-        if (vision && fresh.source.visionSafe) {
+        if (vision && fresh.imageSafe) {
             feed?.imageFor(fresh)?.let { return plan(it) }
             feed?.follow(null)
             val token = generation
@@ -1163,7 +1164,15 @@ internal class AgentRun(
         } ?: return retry("That ID is not available on the current screen. Read the current row IDs.")
         val step: ControlStep
         val label: String
+        var summary: String? = null
         val decision: Decision
+        val fill = (action as? AgentAction.Type)?.let { profile.fill(it.text) }
+        when (fill) {
+            null, is ProfileFill.Value -> Unit
+            ProfileFill.Mixed -> return retry("Use one profile placeholder alone in each field.")
+            is ProfileFill.Empty -> return finish(text(R.string.profile_missing, text(fill.field.title)), PipMood.ERROR)
+            is ProfileFill.Unknown -> return finish(text(R.string.profile_unknown, fill.key), PipMood.ERROR)
+        }
         when (action) {
             is AgentAction.Tap -> {
                 step = ControlStep.Tap(item.label)
@@ -1175,7 +1184,14 @@ internal class AgentRun(
                 label = text(R.string.step_hold, item.label)
                 decision = item.tapDecision(goal, hold = true)
             }
-            is AgentAction.Type -> {
+            is AgentAction.Type -> if (fill is ProfileFill.Value) {
+                // The person reviews the real value. History keeps only the placeholder.
+                step = ControlStep.Type(item.label, fill.text)
+                label = text(R.string.agent_type, fill.text, item.label)
+                summary = text(R.string.agent_type, action.text, item.label)
+                decision = if (action.submit) Decision.MANUAL else item.profileDecision()
+                if (decision == Decision.MANUAL) return finish(text(R.string.profile_refused), PipMood.ERROR)
+            } else {
                 step = ControlStep.Type(item.label, action.text)
                 label = text(if (action.submit) R.string.agent_type_search else R.string.agent_type,
                     action.text, item.label)
@@ -1251,7 +1267,7 @@ internal class AgentRun(
                             val entry = if (step is ControlStep.Type) VerifiedEntry(target, step.text) else null
                             val finalTab = action is AgentAction.Tap && action.finishOnSelection &&
                                 decision == Decision.DIRECT
-                            outcome(view, label, entry, tapped = step is ControlStep.Tap,
+                            outcome(view, summary ?: label, entry, tapped = step is ControlStep.Tap,
                                 selection = target.takeIf { finalTab }, submit = action is AgentAction.Type && action.submit)
                         }
                     }

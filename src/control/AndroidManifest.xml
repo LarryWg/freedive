@@ -37,6 +37,8 @@
         <activity android:name=".PipEntrySettings" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PipSettings" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".LiveSettings" android:exported="false" android:theme="@style/PipTheme" />
+        <activity android:name=".FormProfileSettings" android:exported="false"
+            android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize" />
         <service android:name=".LiveCallService" android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" android:stopWithTask="true" />
         <activity android:name=".ModelSettings" android:exported="false"

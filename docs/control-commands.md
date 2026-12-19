@@ -37,6 +37,12 @@ Pip waits for both the final transcript and the model’s proposal before acting
 
 **[Live sessions](custom-models.md#live-sessions)** has separate consent for continuous video and microphone audio. During a GPT-Live call, Pip uses recent speech and the model’s request to start a task. You can stop the entire call with Pip or in Settings. Video sharing continues during tasks even with **Share screenshots** off.
 
+## Fill forms from your profile
+
+Save your name, email, phone, address, city, postcode and country under **Settings > Profile for forms**. They stay on the phone and are left out of backups. Passwords, card numbers and ID numbers are refused.
+
+With Agent mode on, ask *“Fill in my email”* on a form. The model only learns which details exist, like `{email}`, and asks to type a placeholder. Pip shows the real value in the preview, and you allow each field. Pip removes saved values from everything it sends, including screen labels and history, and skips screenshots while one is visible. If a detail is missing, Pip stops and names it. It won’t fill password, code, card or search fields from your profile. **Clear** deletes everything saved.
+
 ## Answers over apps
 
 Ask a general question, or enable **Agent mode** and ask `What does this screen mean?` Pip shows up to 480 characters of plain text. With screen access, it looks for space near the relevant label and tries to keep that label, controls and the keyboard visible.

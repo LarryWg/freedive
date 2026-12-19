@@ -118,6 +118,10 @@ class PipSettings : Activity() {
                     R.drawable.model_next, R.id.live_sessions).apply {
                     setOnClickListener { startActivity(Intent(context, LiveSettings::class.java)) }
                 })
+                line(option(R.string.profile_title, R.string.profile_detail, R.drawable.form_profile,
+                    R.drawable.model_next, R.id.form_profile).apply {
+                    setOnClickListener { startActivity(Intent(context, FormProfileSettings::class.java)) }
+                })
                 section(R.string.pip_assistant)
                 line(access, 10)
                 line(option(R.string.pip_entries, R.string.pip_entries_detail, R.drawable.pip_entries,
