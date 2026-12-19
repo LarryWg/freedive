@@ -27,10 +27,18 @@ class LiveTranscriptTest {
 
     @Test fun anAcknowledgmentDoesNotDelayAnAlreadyMatchedDelegation() {
         val speech = LiveTranscript()
+        speech.append("Go home", 10, 40)
+        assertEquals("Go home", speech.delegate("prior", 50))
         speech.append("Open Clock", 100, 300)
         speech.answered(500)
+        assertFalse(speech.append(" late word", 40, 50))
         assertFalse(speech.awaitingSpeech(400))
         assertEquals("Open Clock", speech.delegate("confirmed", 400))
+
+        speech.append("Open Calendar", 600, 750)
+        speech.answered(950)
+        assertFalse(speech.append(" tomorrow", 760, 810))
+        assertNull(speech.delegate("incomplete", 850))
     }
 
     @Test fun aFragmentFromAConsumedTurnCannotPoisonTheNextRequest() {

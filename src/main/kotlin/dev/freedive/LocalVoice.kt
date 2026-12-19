@@ -138,7 +138,7 @@ class LocalVoice internal constructor(
         onFinal: (String) -> Unit,
         onError: (String) -> Unit
     ) {
-        cancel()
+        if (!releaseInput()) return onError(message(R.string.voice_error_recognition))
         val input = try {
             if (isAvailable()) openInput() else null
         } catch (_: SecurityException) {
@@ -164,15 +164,27 @@ class LocalVoice internal constructor(
     }
 
     fun cancel() {
-        val input = active?.input ?: return
-        // Invalidate first in case cancel delivers a queued result.
+        releaseInput()
+    }
+
+    internal fun cancelForRestart(): Boolean = releaseInput()
+
+    private fun releaseInput(): Boolean {
+        val input = active?.input ?: return true
+        // Invalidate first in case cancel or destroy delivers a queued result.
         active = null
+        var cancelled = false
         try {
             input.cancel()
-        } catch (_: SecurityException) {
-            // Microphone access may have been revoked.
-        } finally {
+            cancelled = true
+        } catch (_: RuntimeException) {
+            // A recognizer can disconnect or lose permission while stopping.
+        }
+        return try {
             input.destroy()
+            cancelled
+        } catch (_: RuntimeException) {
+            false
         }
     }
 
@@ -233,8 +245,11 @@ class LocalVoice internal constructor(
         override fun result(text: String?) {
             if (active !== this) return
             if (text.isNullOrBlank()) return fail(R.string.voice_error_empty)
-            cancel()
-            onFinal(text.trim())
+            if (releaseInput()) {
+                onFinal(text.trim())
+            } else {
+                onError(message(R.string.voice_error_recognition))
+            }
         }
 
         fun fail(resource: Int) {

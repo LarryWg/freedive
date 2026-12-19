@@ -1,6 +1,7 @@
 package dev.freedive
 
 import android.app.UiAutomation
+import android.view.inspector.WindowInspector
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
@@ -33,6 +34,7 @@ class LiveConversationTest {
     private val previous = ModelSession.current
     private val sent = LinkedBlockingQueue<JSONObject>()
     private val requests = LinkedBlockingQueue<JSONObject>()
+    @Volatile private var proposal = """{"answer":"A paper airplane."}"""
     private var ended: Int? = null
     private lateinit var device: UiDevice
     private lateinit var controls: ControlService
@@ -49,7 +51,7 @@ class LiveConversationTest {
             val body = Buffer().apply { chain.request().body!!.writeTo(this) }.readUtf8()
             val data = JSONObject(body).getJSONArray("messages").getJSONObject(1)
             requests.add(JSONObject(data.getString("content")))
-            val reply = JSONObject.quote("""{"answer":"A paper airplane."}""")
+            val reply = JSONObject.quote(proposal)
             val json = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":$reply}}]}"""
             Response.Builder().request(chain.request()).code(200).message("OK").protocol(Protocol.HTTP_1_1)
                 .body(json.toResponseBody()).build()
@@ -135,6 +137,29 @@ class LiveConversationTest {
         assertNotEquals(before, controls.tree.activeWindowId())
     }
 
+    @Test fun pointingStaysVisibleWhenTheCallReturnsToListening() {
+        openEditor()
+        proposal = """{"point":1}"""
+        speak("Point to the first item here", 100)
+        delegate("point", 300)
+        val result = checkNotNull(sent.poll(8, SECONDS))
+        val first = requests.remove().getJSONArray("screen").getJSONArray(0)
+        assertEquals(context.getString(R.string.agent_point, first.getString(1)), result.getString("content"))
+
+        fun pointing(): Boolean {
+            var visible = false
+            inst.runOnMainSync {
+                visible = WindowInspector.getGlobalWindowViews().any {
+                    it is PipCursor && it.isShown && it.alpha > 0f
+                }
+            }
+            return visible
+        }
+        assertTrue("The Live result removed the pointer", pointing())
+        inst.runOnMainSync { call.close(false) }
+        assertFalse("The pointer remained after Stop", pointing())
+    }
+
     @Test fun finishSpeakingInAnotherAppUsesItsCurrentControls() {
         speak("What can I", 100)
         openEditor()
@@ -160,6 +185,25 @@ class LiveConversationTest {
         val next = requests.remove()
         assertEquals("What can I fold?", next.getString("goal"))
         assertFalse(next.has("previous"))
+    }
+
+    @Test fun aDelegationBeforeTheFirstWordCannotFollowTheUserIntoAnotherApp() {
+        assumeTrue(device.executeShellCommand("pm path dev.freedive").startsWith("package:"))
+        val before = checkNotNull(controls.tree.activeWindowId())
+        // Keep the speech deadline queued while Android changes the real foreground window.
+        inst.runOnMainSync {
+            call.event(JSONObject(delegation("late", 300)))
+            device.executeShellCommand("am start -W -n dev.freedive/.MainActivity")
+            val ready = device.wait({
+                // Refresh cached windows while accessibility events are queued.
+                controls.serviceInfo = controls.serviceInfo
+                controls.tree.activeWindowId()?.let { it != before } == true
+            }, 2000)
+            assertTrue(ready)
+            call.event(JSONObject(speech("Select the second item", 100)))
+        }
+        assertEquals(context.getString(R.string.call_moved), checkNotNull(sent.poll(2, SECONDS)).getString("content"))
+        assertTrue(requests.isEmpty())
     }
 
     @Test fun oldSpeechCannotMoveANewRequestToAnotherWindow() {
@@ -201,6 +245,7 @@ class LiveConversationTest {
             old.dismissDrawing()
             old.handoff()
             assertSame(current, call.task)
+            call.event(JSONObject(speech(" late fragment from the first request", 100)))
         }
         val interrupted = sent.remove()
         assertEquals("first", interrupted.getString("delegation_id"))

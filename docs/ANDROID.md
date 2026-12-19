@@ -10,6 +10,8 @@ In **Control**, Pip uses a model you choose to answer questions over apps, navig
 
 ## Build or install
 
+Download [Freedive Control](https://github.com/LarryWg/freedive/releases/download/v0.6.0/Freedive-Control.apk) or see [all three APKs and checksums](https://github.com/LarryWg/freedive/releases/tag/v0.6.0).
+
 ### Build from source
 
 Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set `ANDROID_HOME` or use an untracked `local.properties`. With USB debugging enabled on a test phone, check that `adb devices` shows only the intended device.
@@ -47,6 +49,7 @@ With a standard model, turn on **Settings → Keep listening after a task**, the
 Tap the square Stop button or, while Pip is listening, say “stop listening.” Silence, speech or task failure, a sensitive handoff, an app switch by the user, screen lock, or two minutes also ends the sequence. The setting is off by default and never starts listening by itself. Screen-sharing settings and action approvals are unchanged.
 
 For continuous screen video and microphone audio in a source build, open **Settings → [Live sessions](custom-models.md#live-sessions)**. GPT-Live uses its own voice connection and requires a separately billed OpenAI API key. Skydive opens in Joyride with a separate sign-in.
+For continuous screen video and microphone audio in Control, open **Settings → [Live sessions](custom-models.md#live-sessions)**. GPT-Live uses its own voice connection and requires a separately billed OpenAI API key. Skydive opens in Joyride with a separate sign-in.
 
 ### Drawing
 

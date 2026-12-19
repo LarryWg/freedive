@@ -72,12 +72,18 @@ class ControlVoiceTest {
         device.setCompressedLayoutHierarchy(true)
         device.pressHome()
         service = device.awaitControl()
+        // Home can finish switching windows after UI Automator reports idle.
+        val launcher = checkNotNull(device.launcherPackageName)
+        assertTrue("Home did not take focus", device.wait({
+            service.tree.sessionSource()?.packageName == launcher
+        }, 6000))
         device.waitForIdle()
         main {
             check(service.showHandle())
             service.open(voice)
         }
-        check(device.wait(Until.hasObject(view("screen_voice").enabled(true)), 6000))
+        assertTrue("The voice prompt did not become ready on Home",
+            device.wait(Until.hasObject(view("screen_voice").enabled(true)), 6000))
         assertFalse(device.hasObject(view("screen_cancel")))
         assertFalse(device.hasObject(view("pill_logo")))
         assertFalse(voice.isListening)

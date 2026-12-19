@@ -578,8 +578,8 @@ open class MainActivity : Activity() {
             requestMicrophone()
             return
         }
+        if (!voice.cancelForRestart()) return clearPreview(R.string.voice_error_recognition)
         // Only a ready recognizer can continue a hint with “Open it”.
-        voice.cancel()
         session.edit()
         clearPendingControls()
         home.ready(false)

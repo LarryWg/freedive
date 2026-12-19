@@ -2,6 +2,36 @@
 
 The [36-second launch film](https://larrywg.github.io/freedive/#film) shows model selection and stopping on a physical Pixel 9 in Firebase Test Lab. Clock, the answer card, the email draft and the 22-stroke whale ran on an Android 15 emulator. The edit trims setup and waiting, preserves the drawing speed and replaces device audio with music and sound effects. For timing, see the [separate, instrumented comparison](performance.md).
 
+## Across apps in 0.6.0
+
+These are individual trials on an Android 15 emulator with synthetic data. Freedive Control sent requests through a local adapter to GPT-6.2-Sol in Codex, signed in with ChatGPT and with tools disabled. The times run from submitting the goal to the checked result. They include model calls and app startup. They are not a comparison with another product or a measurement of GPT-Live.
+
+| Starting screen | Request | Observed result |
+| --- | --- | --- |
+| Contacts | Busca Arizona en la app Files | Files showed the matching nested file `Arizona.txt` after 15.87 s. |
+| Settings | Can you search Files for Heather | The model received the goal without Settings controls. It searched Files and verified `Heather.txt` in 17.17 s. |
+| Photos | Bring up my address book | Android resolved the contacts app. The foreground app was checked in 4.08 s. |
+| Calendar | Open my email | Gmail opened in 4.63 s. There was no recipient or message. |
+| Contacts | Where is the Camera app | GPT requested the icon directly. Pip checked it in All Apps in 6.06 s and left Camera closed. |
+| Contacts | Look in Files under Downloads and tell me which month my climbing schedule is for | Pip opened Files and answered “August” from the filename in 8.04 s. On an earlier try, Files still had a search open. Pip asked before clearing it. The tester closed the old search before this run. |
+| Files | Can you look inside Seeds and tell me what is in there | An earlier build mistook a folder for an app. After a change to the model instructions, GPT inspected the screen, opened the folder and reported the two visible filenames in 13.51 s. Pip discarded an early answer while the list was loading. |
+| Contacts | Open the Cloud Marbles app | The test app name did not exist. GPT asked for clarification. The retry included the goal and launch failure, with no screen, foreground app or installed-app list. |
+| Files | Open my contacts and see if I have any saved here | GPT requested the contacts app by purpose and checked “No contacts yet”. A separate request, “Actually go back to where I was”, returned to Downloads without an approval prompt. |
+| Contacts | Show me my queue in AntennaPod | On the first launch of AntennaPod 3.13.0, GPT chose the app and then selected Queue from its visible controls. Pip verified the tab in 8.44 s. |
+| Home | Show me my subscriptions in AntennaPod | The [uncut 24-second recording](https://github.com/LarryWg/freedive/releases/download/v0.6.0/Freedive-AntennaPod.mp4) includes typing, both model calls and the result. AntennaPod opened on Queue. Pip moved to Subscriptions and checked the new screen. |
+| Home | Point to my texting app | Pip pointed to Messages without opening it. |
+| Photos | Describe the first picture here including the background color | With screenshot sharing enabled, GPT identified the white character, cursor and purple background. The first attempt saw the backup prompt. The tester dismissed it. |
+
+On an Android 12 emulator we added 64 temporary launcher entries and asked *“Find the Maps icon for me”* from Contacts. Android scrolled through All Apps and Pip pointed to Maps in 7.18 s. We checked the visible icon separately after the action. The model received one request containing the goal.
+
+For the AntennaPod recording, the test tapped Pip on Home, entered the request and pressed Enter. All further actions came from the model. The recording build allowed capture of Pip’s overlays. The clip runs at original speed without audio.
+
+**Incomplete YouTube search.** Android asked about notifications on first launch. After the tester dismissed the prompt, the emulator’s YouTube app returned a server error and later required an update. GPT retried the same query in the browser. Chrome and Firefox each required setup. FOSS Browser redirected the search to Invidious, which showed glassblowing videos after Pip stopped checking. We could not verify a result in YouTube.
+
+Separate Android 12 and 15 tests used controlled replies to check gestures, keyboard dismissal, keeping a draft intact across Home, stale app identities, delayed speech, cancellation and a row disappearing mid-read. The temporary row failure recovered. A persistent gap blocked dispatch. On Android 15 we made a destination unavailable during approval and separately paused a launch preview. In both cases the next request omitted the previous app and its screen. These cases exercise Android behavior independently of model quality.
+
+On both Android versions we reproduced three Live issues with synthetic voice events. A late first word could move a task into a different app, an old fragment could interrupt the next request and the cursor disappeared as soon as the call resumed listening. After the fixes, the app rejected the first task and completed the second. We verified that the cursor stayed visible, then cleared on Stop, an app change, new speech or timeout.
+
 ## What the model did
 
 The test entered the prompts and operated the controls a person would use to set up Pip, move or close an answer, save a drawing, pause and stop. Each command began at Home, except the lap time question, which followed the Clock task. Neither the app to open nor the controls to tap were supplied by the test as separate instructions. The model received the user's words, the names of matching apps, and the screen context allowed for the task.
@@ -33,7 +63,7 @@ A separate Android test app recreated its controls and inserted a weather row du
 
 The 0.4.0 Pixel recordings predate the final menu fix. The same goal passed on the Android 15 emulator with the fix. The Calculator clip uses the earlier physical walkthrough, trimmed between inputs.
 
-## GPT-Live transport in the source build
+## GPT-Live transport in Control
 
 On Android 12 and 15 ARM64 emulators, two WebRTC peers in the same test process exchanged H.264 screen video, audio packets and control events. The test received decoded frames, opened Clock and stopped a second request before Contacts opened. Android’s screen share dialog was real. The test supplied transcripts, delegation events and planner replies. It used no API key, no live speech and no external inference. This measures neither GPT-Live response speed nor Skydive performance.
 
@@ -68,6 +98,12 @@ The [voice benchmark](performance.md#voice-navigation) separates the effect of p
 The uncut Live GPT recording shows the third run. Nine goals passed. The YouTube results were visible but Pip could not verify the video rows from Chrome’s accessibility data. It stopped and asked for help. The [separate search clip](https://larrywg.github.io/freedive/#youtube) comes from the [standard GPT run](https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-GPT-Standard.mp4) with Live mode off. All ten goals passed there. Both recordings include the pause and stop checks. A search checks the results page without playing a video. The email demo copies an unsent draft.
 
 ## Signed APKs
+
+For 0.6.0 we installed the published 0.5.0 APKs on Android 12 and 15 emulators and upgraded each one in place. All six combinations kept their original install times and launched. The signing certificates matched 0.5.0. Each of the debug and release builds passed 805 unit tests.
+
+On a signed Android 15 Control candidate, a request from Files opened Android’s Bluetooth settings. From there, the next request revealed the Drive icon in the launcher without opening Drive. The GPT adapter received only the goal for each request. These runs used empty test devices. The [Camera recording](https://github.com/LarryWg/freedive/releases/download/v0.6.0/Freedive-Find-Camera.mp4) shows a typed request at original speed without audio. It used a 0.6.0 recording build on an Android 15 emulator with overlay capture enabled, before the final Live fixes.
+
+### Previous builds
 
 On an Android 15 emulator, all three signed APKs upgraded from 0.3.0 through 0.4.0, 0.4.1 and 0.4.2 to 0.5.0. Android retained the first install times and each app reached its launcher activity. All 800 release unit tests passed. We also ran 100 focused Android tests for streaming, sign-in flows with simulated providers, cancellation, ink, same-length edits and spoken drafts. Live account sign-in in the Android app, Gemini Nano inference, microphone pickup and YouTube playback remain unverified end to end.
 

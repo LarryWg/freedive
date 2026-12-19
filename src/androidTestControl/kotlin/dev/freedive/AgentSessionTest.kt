@@ -190,19 +190,39 @@ class AgentSessionTest {
     }
 
     @Test fun backCanContinueWithoutSendingTheUnexpectedApp() {
-        main { context.agentScreenAccess = true }
-        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity")
+        val launcher = checkNotNull(device.launcherPackageName)
+        assertTrue("Home did not take focus", device.wait({
+            service.tree.sessionSource()?.packageName == launcher
+        }, 6_000))
+        val target = "${inst.context.packageName}/dev.freedive.GestureTargetActivity"
+        device.executeShellCommand("am start -W -S -n $target --ez slowBack true")
         assertTrue(device.wait(Until.hasObject(By.text("Ready")), 5_000))
-        device.waitForIdle()
+        service.awaitKeyboard(false)
         val goal = "Go back and then bring up the display settings"
-        request(goal).use { it.reply("""{"back":true,"continue":true}""") }
-        request(goal, false).use {
-            assertFalse(lastRequest.has("app"))
-            assertFalse(lastRequest.has("screen"))
-            assertTrue(lastRequest.getJSONArray("history").length() > 0)
-            it.reply("""{"settings":"display"}""")
+        main {
+            val config = PlannerConfig("http://127.0.0.1:${server.localPort}/v1", "realtime/demo")
+            ModelSession.current = ModelSession(config, null)
+            context.agentScreenAccess = true
+            context.agentLive = true
+            check(service.startGoal(goal))
         }
-        assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings").depth(0)), 6_000))
+        server.accept().use { socket ->
+            val peer = RealtimeChannelTest.Peer(socket)
+            socket.soTimeout = 8_000
+            peer.begin(whileListening = true)
+            peer.done("""{"back":true,"continue":true}""")
+            val input = peer.begin(whileListening = true)
+            assertEquals(1, input.length())
+            val turn = JSONObject(input.getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"))
+            assertEquals(goal, turn.getString("goal"))
+            assertFalse(turn.has("app"))
+            assertFalse(turn.has("screen"))
+            assertTrue(turn.getJSONArray("history").length() > 0)
+            assertTrue(device.wait(Until.hasObject(By.pkg(launcher).depth(0)), 5_000))
+            peer.done("""{"settings":"display"}""")
+            assertTrue(device.wait(Until.hasObject(By.pkg("com.android.settings").textStartsWith("Display")), 6_000))
+            assertTrue("Unexpected Realtime update after Back", peer.disconnected())
+        }
     }
 
     @Test fun backFromAnEmptyEditorRequiresNoExtraTapInQuickMode() {

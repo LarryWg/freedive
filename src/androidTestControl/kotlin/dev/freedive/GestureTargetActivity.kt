@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.DragEvent
 import android.view.Gravity
 import android.view.MotionEvent
@@ -57,8 +58,10 @@ class GestureTargetActivity : Activity() {
                 true
             }
         }
-        if (intent.hasExtra("persistent")) {
-            stateLabel.rows = ChangingList(stateLabel, intent.getBooleanExtra("persistent", false))
+        if (intent.hasExtra("slowBack")) {
+            stateLabel.rows = ChangingList(stateLabel, true, this)
+        } else if (intent.hasExtra("persistent")) {
+            stateLabel.rows = ChangingList(stateLabel, intent.getBooleanExtra("persistent", false), null)
             source.text = "Refresh"
             source.setOnClickListener { stateLabel.text = "Refreshing" }
             destination.text = "Open"
@@ -71,8 +74,14 @@ class GestureTargetActivity : Activity() {
         setContentView(page)
     }
 
-    // The final row vanishes between listing its ID and asking Android for its contents.
-    private class ChangingList(private val target: TextView?, private val persistent: Boolean) : AccessibilityNodeProvider() {
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        if (intent.hasExtra("slowBack")) status?.text = "Refreshing" else super.onBackPressed()
+    }
+
+    private class ChangingList(
+        private val target: TextView?, private val persistent: Boolean, private val closing: Activity?
+    ) : AccessibilityNodeProvider() {
         // Keep the missing row beyond Android's automatic prefetch batch.
         private val lastRow = 64
 
@@ -82,6 +91,11 @@ class GestureTargetActivity : Activity() {
                 setSource(host)
                 host.onInitializeAccessibilityNodeInfo(this)
                 if ("Refreshing".equals(host.text)) for (row in 1..lastRow) addChild(host, row)
+            }
+            if (id == lastRow && closing != null) {
+                // Let Back finish while the accessibility read is still blocked.
+                closing.finish()
+                SystemClock.sleep(250)
             }
             if (id == lastRow && !persistent) host.text = "Refreshed"
             if (id !in 1 until lastRow) return null

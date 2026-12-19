@@ -46,16 +46,21 @@ internal class AgentLaunch(
     }
 }
 
-private fun Context.systemLaunch(goal: String, page: SettingsPage): AgentLaunch? {
-    if (page.action.isBlank()) return null
-    val intent = Intent(page.action)
+internal fun Context.settingsIntent(action: String): Intent? {
+    if (action.isBlank()) return null
+    val intent = Intent(action)
     val flags = PackageManager.MATCH_DEFAULT_ONLY or PackageManager.MATCH_SYSTEM_ONLY
     val info = packageManager.resolveActivity(intent, flags)?.activityInfo ?: return null
-    if (!info.exported || !info.enabled || info.packageName == "android") return null
-    intent.setClassName(info.packageName, info.name)
+    if (!info.exported || !info.enabled || info.packageName == "android" || !info.permission.isNullOrEmpty()) return null
+    // NEW_TASK alone can restore a different page on top of the requested one.
+    return intent.setClassName(info.packageName, info.name).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+}
+
+private fun Context.systemLaunch(goal: String, page: SettingsPage): AgentLaunch? {
+    val intent = settingsIntent(page.action) ?: return null
     val name = getString(page.label)
     val named = goal.supplies(name) || goal.supplies(page.tool.replace('_', ' '))
-    return AgentLaunch(name, info.packageName, if (named) Decision.DIRECT else Decision.REVIEW,
+    return AgentLaunch(name, checkNotNull(intent.component).packageName, if (named) Decision.DIRECT else Decision.REVIEW,
         intent, systemPage = true)
 }
 

@@ -422,7 +422,12 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 Recents -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
                 Home -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
                 is Open -> {
-                    service.startActivity(step.destination.intent(service).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    val destination = step.destination
+                    val request = destination.intent(service)
+                    val intent = if (destination is Destination && destination.isSettingsPage) {
+                        request.action?.let(service::settingsIntent) ?: throw ActivityNotFoundException()
+                    } else request
+                    service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     true
                 }
                 else -> false

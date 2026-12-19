@@ -47,7 +47,8 @@ internal fun liveResult(id: String, message: String): String = JSONObject()
 // Match one delegation to recent user speech. Screen and assistant events never supply a goal.
 internal class LiveTranscript {
     private val words = StringBuilder()
-    private var start = -1L
+    var startMs = -1L
+        private set
     private var end = -1L
     private var consumed = -1L
     private var invalid = false
@@ -62,16 +63,16 @@ internal class LiveTranscript {
         require(id.isVisibleValue(256) && delegations.size < 512 && delegations.add(id))
     }
 
-    fun startsAfter(offset: Long) = end >= 0 && start > offset
+    fun startsAfter(offset: Long) = end >= 0 && startMs > offset
 
     fun awaitingSpeech(offset: Long) = !invalid && answered == null && consumed < offset && end < offset
 
     fun append(delta: String, startMs: Long, endMs: Long): Boolean {
         require(startMs >= 0 && endMs >= startMs)
-        answered = null
-        // Old audio cannot become part of the next request.
+        // A late correction invalidates only its own acknowledgment.
+        if (endMs >= this.startMs) answered = null
         if (endMs <= consumed) return false
-        if (end < 0) start = startMs
+        if (end < 0) this.startMs = startMs
         if (startMs <= consumed || endMs < end || words.length + delta.length > MAX_GOAL) invalid = true
         if (!invalid) words.append(delta)
         end = maxOf(endMs, end)

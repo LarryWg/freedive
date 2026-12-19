@@ -22,15 +22,15 @@ For “Open Clock then show me the stopwatch”, the model can propose Clock and
 
 ## Live sessions
 
-In the Control source build, go to **Settings → Live sessions**. Choose the connection that matches your account.
+In Freedive Control, go to **Settings → Live sessions**. Choose the connection that matches your account.
 
 **GPT-Live 1.2 in Pip**
 
 1. Choose a regular OpenAI chat model with your own OpenAI API key. That model plans phone actions. The same key needs access to [GPT-Live 1.2](https://developers.openai.com/api/docs/models/gpt-live-1.2). OpenAI bills the call and the action model separately.
-2. Enable Freedive Control in Accessibility and turn on **Agent mode**. Return to **Live sessions**, tap **Share screen and mic**, grant microphone access and choose what Android shares. Keep sensitive apps and notifications out of view.
+2. Enable Freedive Control in Accessibility and turn on **Agent mode**. Return to **Live sessions**, tap **Share entire screen and mic**, grant microphone access and review Android’s full-screen sharing request. Keep sensitive apps and notifications out of view.
 3. Ask a question about the screen or tell Pip to do something. For example, ask it to point to a visible control. Tap **Stop** on Pip to end the call. You can also end it in Settings or from the notification if visible.
 
-The [WebRTC connection](https://developers.openai.com/api/docs/guides/voice-webrtc/) sends continuous microphone audio and screen video to OpenAI, including while Pip acts. Android protects secure surfaces. Video can contain private details even when **Share screenshots** is off. That switch separately controls still images for the action planner. Single-app video sharing does not restrict Android Accessibility to that app.
+The [WebRTC connection](https://developers.openai.com/api/docs/guides/voice-webrtc/) sends continuous microphone audio and screen video to OpenAI, including while Pip acts. Android protects secure surfaces. Video can contain private details even when **Share screenshots** is off. That switch separately controls still images for the action planner. Pip asks Android for the entire display so you can switch apps during the call.
 
 GPT-Live speaks directly. For [delegated tasks](https://developers.openai.com/api/docs/guides/live-delegation/), Pip matches recent speech to the active window and asks the selected chat model for actions using the normal review and target checks. Speech transcripts can be incomplete or wrong. New speech interrupts an active task. Pip ends sharing after ten minutes, when the screen locks, when permissions or the model change, or when handing over a drawing or draft. Each new call requires fresh screen consent.
 

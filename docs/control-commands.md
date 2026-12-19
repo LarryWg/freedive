@@ -2,16 +2,17 @@
 
 [Set up Freedive Control](ANDROID.md#try-a-command) on Android 12 or later. Drag Pip to move it. Tap to open the prompt, then type or use the microphone. Pip waits for the final transcript before acting.
 
-## Try it from Home
+## Try it from any app
 
 | Ask | Watch for |
 | --- | --- |
 | “Three pints in cups” | Pip can answer a fragment without reading your screen. |
 | “Why do leaves change color?” | A short answer appears over the current app. |
 | “Draft a short email asking Jo to move rehearsal to Friday.” | A card shows a subject and an unsent message. |
-| “Search for axolotl.” | A brief preview of the query, then a Google search. |
-| “Show me the timer in Clock, then search Google for leaf sheep.” | Pip visits Timer before switching apps. Name the site when a search follows another step. |
-| “Open Clock, then show me the stopwatch.” | Pip opens Clock, reads the available controls and finds the stopwatch. |
+| “Search Google for axolotl.” | A brief preview of the query, then a Google search. |
+| “Where is the Camera app?” | Pip can point to its icon in All Apps without opening it. |
+| “Bring up my address book.” | Android resolves the contacts app on your phone. |
+| “Hide the keyboard.” | The editor stays open with your draft intact. |
 | “Where is the timer in Clock?” | Pip’s cursor points to Timer without tapping. |
 | “What is 7 times 9 in Calculator?” | Pip taps the keypad and checks the result for 63. |
 | “Open Files and search for orchids.” | The query goes into the named app’s empty search field. |
@@ -54,7 +55,7 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 ## Pause, review and stop
 
 - While a run has screen access, Android reports changes to the current window. Pip rechecks the target before acting and looks for the result before choosing another step. It also checks after a short wait if the app sends no event.
-- **Quick navigation** is on initially. Public searches, opening a named app, ordinary navigation and entering the requested search topic into an eligible empty search field can run after a short preview. Turn Quick navigation off in Settings to review steps individually.
+- **Quick navigation** is on initially. Opening a named app or a verified Android default, ordinary navigation and submitting your topic in an eligible empty search field can run after a short preview. Public searches can also run this way when you name the destination. Turn Quick navigation off in Settings to review steps individually.
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
 - **Done** can quote a visible result, identify a selected tab, confirm a local numerical comparison, point to a target or finish Pip’s own drawing. **Check the result** means another app needs you to verify the outcome. A model can still choose the wrong control or misinterpret a label.
@@ -65,7 +66,13 @@ Open Pip from the floating button, the **Ask Pip** Quick Settings tile or the la
 
 The selected model chooses an action. Android resolves names using the launchable apps in your current profile. A task can continue after a verified launch, including a trip to Home. With **Agent mode** on, the model can request the list of launchable apps. Pip asks before sharing up to 200 unambiguous names for the current request. Package names, activities and versions stay on the phone.
 
-Pip can go Home or Back, display Recents, open the notification shade or show Quick Settings. A system panel puts you in control. Pip can also take you to Android settings pages that the device supports. In Settings you can still ask a question, go Home or open a named app. Pip does not read Settings controls or change them. During a Live call, Android shares the display you approved separately.
+You can ask for an app by purpose, such as your browser, camera, calendar, calculator, contacts, email, files, gallery, maps, messaging or music. Pip checks the app again just before opening it. Android may have no single handler, or an app may need setup. Opening a camera does not take a picture. Opening email does not send anything.
+
+Ask Pip to hide the keyboard, scroll a list, swipe in a direction, press and hold a control or drag between items. For a swipe, hold or drag, review the highlighted action. Drag needs Android 12L or later and an app that exposes Android drag targets. If a row disappears during a read, Pip can read that window again. It discards an interrupted screenshot and checks the target again before acting.
+
+When you ask where a named app is, the model can ask Android to show All Apps. Pip looks through the launcher on the phone and points to one verified icon. It stops if the launcher is unsupported, the label is ambiguous, or the target changes. This lookup keeps the app list out of the action model’s requests. A GPT-Live call can still see your display.
+
+Pip can go Home or Back, display All Apps or Recents, open the notification shade or show Quick Settings. A system panel puts you in control. Pip can also take you to Android settings pages that the device supports. In Settings you can still ask a question, go Home or open a named app. Pip does not read Settings controls or change them. During a Live call, Android shares the display you approved separately.
 
 ## Search from any app
 

@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://larrywg.github.io/freedive/">Website</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/download/v0.5.0/Freedive-Control.apk">Download APK</a> ·
+  <a href="https://github.com/LarryWg/freedive/releases/download/v0.6.0/Freedive-Control.apk">Download APK</a> ·
   <a href="docs/custom-models.md">Choose a model</a> ·
   <a href="README.zh-CN.md" title="简体中文">中文</a>
 </p>
@@ -21,16 +21,16 @@
 
 ## Quick start
 
-Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.5.0) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
+Install [**Freedive Control**](https://github.com/LarryWg/freedive/releases/tag/v0.6.0) on Android 12 or later. You can also [build it from source](docs/ANDROID.md).
 
 1. Open Freedive and tap **Choose a model**. Sign in, enter an API key, connect a server or use Gemini Nano on a supported phone.
 2. Tap **Set up Pip** and enable **Freedive Control** in Android Accessibility.
-3. In Freedive settings, turn on **Agent mode** to share visible text and controls with your model. Screenshots have their own switch. Both start off.
-4. Tap **Show Pip**, go Home and ask *“Where’s the timer in Clock?”*
+3. In Freedive settings, turn on **Agent mode** to share visible text and controls with your model. On Android 14 or later you can also share screenshots. Both options start off.
+4. Tap **Show Pip**, open another app and tap the floating Pip. Type *“Bring up my address book”* or tap the mic and say it. You can also open Pip with the [Ask Pip tile or assistant gesture](docs/ANDROID.md#optional-assistant).
 
 [Watch GPT](https://larrywg.github.io/freedive/#run) · [Watch Qwen](https://larrywg.github.io/freedive/#qwen) · Both Android emulator recordings play at 1×.
 
-In a [source build](docs/ANDROID.md), open **Settings → [Live sessions](docs/custom-models.md#live-sessions)** to share your screen and mic with GPT-Live using an OpenAI API key, or open Joyride for Skydive. The [Realtime option](docs/custom-models.md#live-mode) shares partial transcripts and screen updates.
+For live video and voice, open **Settings → [Live sessions](docs/custom-models.md#live-sessions)** to share your screen and mic with GPT-Live using an OpenAI API key, or open Joyride for Skydive. The [Realtime option](docs/custom-models.md#live-mode) shares partial transcripts and screen updates.
 
 Pip previews the next action and checks what changed. Quick navigation handles searches and ordinary taps. Edits need approval. If Pip loses the app or can’t verify a result, it tells you.
 

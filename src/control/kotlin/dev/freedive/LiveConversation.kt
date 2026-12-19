@@ -19,7 +19,7 @@ internal class LiveConversation(
         private set
     private var previous: PreviousExchange? = null
     private var previousWindow: Int? = null
-    private class Pending(val id: String, val offset: Long)
+    private class Pending(val id: String, val offset: Long, val window: Int?)
     private var pending: Pending? = null
     private var origin: Int? = null
     private var speaking = false
@@ -42,10 +42,10 @@ internal class LiveConversation(
         if (started) connected() else connecting()
     }
 
-    private fun show(text: String, mood: PipMood = PipMood.LISTENING) {
+    private fun show(text: String, mood: PipMood = PipMood.LISTENING, pointWindow: Int? = null) {
         if (closed || task != null || drawing != null) return
         main.removeCallbacks(reset)
-        val bar = strip ?: controls.liveStrip().also { strip = it }
+        val bar = strip ?: controls.liveStrip(pointWindow).also { strip = it }
         bar.update(mood, controls.getString(R.string.call_title), text, R.string.stop) {
             end(R.string.call_ended, false)
         }
@@ -76,8 +76,8 @@ internal class LiveConversation(
         val bindWindow = pending == null || transcript.text.isEmpty()
         val previousGoal = transcript.previousGoal
         if (!transcript.append(delta, start, finish)) {
-            // A running action may have started from incomplete speech.
-            if (spoken && task != null) {
+            // Only a late fragment from this turn can invalidate the running task.
+            if (spoken && task?.let { finish >= it.startMs } == true) {
                 interrupt()
                 reset.run()
             }
@@ -87,6 +87,7 @@ internal class LiveConversation(
         if (parseCommand(transcript.text) == Command.Stop) return end(R.string.call_ended, false)
         if (spoken) {
             interrupt()
+            controls.clearCursor()
             drawing = null
             // A delayed transcript must not retarget a pending request.
             if (bindWindow) origin = controls.tree.activeWindowId()
@@ -119,7 +120,7 @@ internal class LiveConversation(
             transcript.reserve(id)
             return result(id, controls.getString(R.string.call_busy))
         }
-        val next = Pending(id, offset)
+        val next = Pending(id, offset, controls.tree.activeWindowId())
         pending = next
         // Wait for a missing suffix as well as a missing first fragment.
         if (transcript.awaitingSpeech(offset)) {
@@ -144,12 +145,12 @@ internal class LiveConversation(
         origin = null
         if (interrupted) return result(id, controls.getString(R.string.call_interrupted))
         if (goal == null) return result(id, controls.getString(R.string.call_repeat))
-        if (window == null || controls.tree.activeWindowId() != window) {
+        if (window == null || next.window != window || controls.tree.activeWindowId() != window) {
             return result(id, controls.getString(R.string.call_moved))
         }
         strip?.close()
         strip = null
-        val delegation = Delegation(id, goal)
+        val delegation = Delegation(id, goal, transcript.startMs)
         task = delegation
         // A prior speaker goal can resolve references, but screen answers stay with their window.
         val context = previous?.let { if (previousWindow == window) it else PreviousExchange(it.goal, "") }
@@ -177,15 +178,15 @@ internal class LiveConversation(
     }
 
     // Only the task that owns an action or drawing may complete it.
-    inner class Delegation(val id: String, val goal: String) {
-        fun finished(message: String, mood: PipMood) {
+    inner class Delegation(val id: String, val goal: String, val startMs: Long) {
+        fun finished(message: String, mood: PipMood, pointWindow: Int? = null) {
             if (closed || task !== this) return
             task = null
             val answer = message.takeIf { mood == PipMood.DONE && validAnswerText(it) }.orEmpty()
             remember(goal, answer, controls.tree.activeWindowId())
             result(id, message)
             if (closed) return
-            show(message, mood)
+            show(message, mood, pointWindow)
             main.postDelayed(reset, 3500)
         }
 
