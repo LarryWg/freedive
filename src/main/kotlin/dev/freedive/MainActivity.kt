@@ -25,6 +25,9 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 
 private const val DIRECT_REQUESTS = "direct_requests"
+private const val PHRASE_EXPORT = 3
+private const val PHRASE_IMPORT = 4
+private const val PHRASE_MIME = "application/json"
 
 open class MainActivity : Activity() {
     private val chinese get() = resources.configuration.locales[0].language == "zh"
@@ -64,7 +67,7 @@ open class MainActivity : Activity() {
     internal open val voice by lazy { LocalVoice(this) }
     private var microphoneNeedsReview = false
     private val dialogs by lazy {
-        CommandDialogs(this, ::submit, { countdown != null }) { stop(R.string.stopped) }
+        CommandDialogs(this, ::submit, { countdown != null }, { stop(R.string.stopped) }, ::transferPhrases)
     }
     private val directory by lazy { AppDirectory(applicationContext) }
     private val reader = Executors.newSingleThreadExecutor()
@@ -566,6 +569,63 @@ open class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 2 && assistant) {
             home.status.setText(if (gestureAssigned() == true) R.string.assistant_selected else R.string.assistant_intro)
+        }
+        if (requestCode == PHRASE_EXPORT || requestCode == PHRASE_IMPORT) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) {
+                reader.execute {
+                    val message = if (requestCode == PHRASE_EXPORT) exportPhrases(uri) else importPhrases(uri)
+                    runOnUiThread { if (!isFinishing && !isDestroyed) dialogs.phrases(message) }
+                }
+            }
+        }
+    }
+
+    // Export and import use the system file picker. No storage permission and no network.
+    private fun transferPhrases(export: Boolean) {
+        val name = "freedive-phrases.json"
+        val intent = if (export) {
+            Intent(Intent.ACTION_CREATE_DOCUMENT).setType(PHRASE_MIME).putExtra(Intent.EXTRA_TITLE, name)
+        } else {
+            Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(PHRASE_MIME, "text/plain", "application/json"))
+                .addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        try {
+            startActivityForResult(intent, if (export) PHRASE_EXPORT else PHRASE_IMPORT)
+        } catch (_: ActivityNotFoundException) {
+            dialogs.phrases(R.string.phrase_transfer_unavailable)
+        }
+    }
+
+    private fun exportPhrases(uri: android.net.Uri): Int {
+        val entries = phrases.export()
+        if (entries.isEmpty()) return R.string.phrase_export_empty
+        return try {
+            val text = PhraseArchive.encode(entries)
+            val stream = contentResolver.openOutputStream(uri, "wt") ?: return R.string.phrase_transfer_failed
+            stream.use { it.write(text.toByteArray()) }
+            R.string.phrase_exported
+        } catch (_: Exception) {
+            R.string.phrase_transfer_failed
+        }
+    }
+
+    private fun importPhrases(uri: android.net.Uri): Int {
+        val text = try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                input.readBounded(PHRASE_ARCHIVE_BYTES)?.decodeToString(throwOnInvalidSequence = true)
+            }
+        } catch (_: Exception) {
+            null
+        } ?: return R.string.phrase_transfer_failed
+        val entries = PhraseArchive.decode(text) ?: return R.string.phrase_import_bad
+        val result = phrases.import(entries)
+        return when {
+            result.added > 0 && result.duplicates > 0 -> R.string.phrase_imported_some
+            result.added > 0 -> R.string.phrase_imported
+            result.duplicates > 0 -> R.string.phrase_imported_none
+            else -> R.string.phrase_import_bad
         }
     }
 

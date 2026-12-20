@@ -2,6 +2,8 @@
     <item type="id" name="phrase_text" />
     <item type="id" name="phrase_destination" />
     <item type="id" name="phrase_remove" />
+    <item type="id" name="phrase_export" />
+    <item type="id" name="phrase_import" />
     <string name="phrases">My phrases</string>
     <string name="phrase_hint">Your phrase in any language</string>
     <string name="phrase_destination">Choose a destination</string>
@@ -13,4 +15,14 @@
     <string name="phrase_inactive">Unavailable</string>
     <string name="phrase_remove">Remove</string>
     <string name="phrase_forget">Remove “%1$s”</string>
+    <string name="phrase_export">Export</string>
+    <string name="phrase_import">Import</string>
+    <string name="phrase_export_empty">No saved phrases to export yet.</string>
+    <string name="phrase_exported">Phrases exported. Keep the file private.</string>
+    <string name="phrase_imported">Phrases imported.</string>
+    <string name="phrase_imported_some">Phrases imported. Existing phrases were kept.</string>
+    <string name="phrase_imported_none">No new phrases. They are already saved.</string>
+    <string name="phrase_import_bad">That file is not a Freedive phrase file, or it has no valid phrases.</string>
+    <string name="phrase_transfer_failed">Could not read or write that file. Try another location.</string>
+    <string name="phrase_transfer_unavailable">No file picker is available on this phone.</string>
 </resources>
