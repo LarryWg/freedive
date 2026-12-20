@@ -167,6 +167,27 @@ class SummaryTest(unittest.TestCase):
         self.assertIsNone(result["verified"])
         self.assertIn("| t | 1 | 0 |", run.table([("t", [row("a", "t", "error", "false", "", preview="")])]))
 
+    def test_summarize_separates_models_that_reuse_a_label(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = []
+            # Two runs of the same model should combine; a second model should not.
+            for index, (model, outcome, success) in enumerate((
+                    ("small", "done", "true"), ("large", "stopped", "false"), ("small", "done", "true"))):
+                path = Path(folder) / f"{index}.csv"
+                with path.open("w", newline="", encoding="utf-8") as file:
+                    writer = run.csv.DictWriter(file, run.FIELDS)
+                    writer.writeheader()
+                    writer.writerow(row("baseline", "clock-timer", outcome, success, 1000) | {"model": model})
+                paths.append(str(path))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run.main(["--summarize", *paths, "--out", folder]), 0)
+            text = (Path(folder) / "compare.md").read_text(encoding="utf-8")
+        self.assertIn("## Comparison", text)
+        self.assertIn("| baseline (`small`) | 2 | 2 |", text)
+        self.assertIn("| baseline (`large`) | 1 | 0 |", text)
+        self.assertIn("## baseline (`large`)", text)
+        self.assertNotIn("| clock-timer | 3 |", text)
+
     def test_compares_labels_from_csv(self):
         with tempfile.TemporaryDirectory() as folder:
             paths = []
