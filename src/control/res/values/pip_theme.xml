@@ -1,5 +1,5 @@
 <resources>
-    <color name="pip_paper">#FCFAF7</color>
+    <color name="pip_paper">#F6F8FB</color>
     <color name="pip_iris">#6350CC</color>
     <color name="pip_subtle">#646276</color>
     <color name="pip_mist">#EFEDFC</color>

@@ -5,14 +5,11 @@
 
 <p align="center">
   <strong>告诉 Pip，你想用手机做什么。</strong><br>
-  说出或输入目标，跟着珍珠白的小光标看进度。轻点红色方块，随时停止。
+  Freedive 是一个开源的 Android 智能体。说出或输入目标，跟着 Pip 的珍珠白光标查看它在各个应用中的操作，轻点红色方块即可停止。
 </p>
 
 <p align="center">
-  <a href="https://larrywg.github.io/freedive/">官网</a> ·
-  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Control.apk">下载 APK</a> ·
-  <a href="docs/custom-models.md">选择模型</a> ·
-  <a href="README.md">English</a>
+  <a href="https://github.com/LarryWg/freedive/releases/latest/download/Freedive-Control.apk">下载 APK</a>或访问<a href="https://larrywg.github.io/freedive/">官网</a>。阅读 <a href="README.md">English</a> 版本。
 </p>
 
 <p align="center">
@@ -28,7 +25,7 @@
 3. 在 Freedive 设置中打开**智能体模式**，允许模型查看屏幕上可见的文字和控件。Android 14 及以上版本还可单独开启截屏分享。两项功能默认关闭。
 4. 轻点**显示 Pip**，打开另一个应用，再轻点悬浮的 Pip。输入“打开我的通讯录”，或轻点麦克风说出这句话。也可以通过[快捷设置中的「问问 Pip」或助理手势](docs/ANDROID.md#optional-assistant)唤起 Pip。
 
-[观看 GPT](https://larrywg.github.io/freedive/#run) · [观看 Qwen](https://larrywg.github.io/freedive/#qwen) · 两段 Android 模拟器录屏均以原速播放。
+可以观看 [GPT](https://larrywg.github.io/freedive/#run) 或 [Qwen](https://larrywg.github.io/freedive/#qwen) 的完整 Android 模拟器录屏，均以原速播放。
 
 要连续说出多个指令，请开启**[任务完成后继续聆听](docs/ANDROID.md#voice)**，然后轻点一次麦克风。每条指令都是独立的新任务。轻点停止即可结束。
 
@@ -42,6 +39,13 @@ Pip 会观察当前画面，预览下一步并在执行后检查结果。快速�
 
 如果模型支持流式输出，Pip 收到最先生成的几笔就能开始画。轻点**保存**就能留下这幅画。也可以[看看 Pip 如何在 Slate 里画画](https://larrywg.github.io/freedive/#cabin)。
 
-[真机测试记录](docs/device-testing.md) · [速度测试](docs/performance.md)
+## 文档
 
-[Android 指南](docs/ANDROID.md) · [屏幕控制](docs/control-commands.md) · [网站](website/) · [Blender 模型](art/pip/) · [参与开发](.github/CONTRIBUTING.md) · [安全](.github/SECURITY.md) · [MIT](LICENSE)
+- [Android 指南](docs/ANDROID.md)：构建、安装和测试
+- [选择模型](docs/custom-models.md)：服务商、服务器以及模型会收到哪些内容
+- [屏幕控制](docs/control-commands.md)：Pip 在其他应用上能理解的命令
+- [真机测试记录](docs/device-testing.md)和[速度测试](docs/performance.md)
+- [网站源码](website/)和 [Blender 中的 Pip](art/pip/)
+- [参与开发](.github/CONTRIBUTING.md)和[报告安全问题](.github/SECURITY.md)
+
+Freedive 采用 [MIT 许可证](LICENSE)发布。

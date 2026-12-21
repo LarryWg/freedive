@@ -2,9 +2,9 @@
 
 [![Pip with the Android app](assets/product.webp)](https://larrywg.github.io/freedive/#film)
 
-The [36-second launch film](https://larrywg.github.io/freedive/#film) follows Pip from a voice request to a 22-stroke whale. It combines Pixel 9 and emulator recordings with Blender animation, music and sound effects. The separate [drawing short](https://larrywg.github.io/freedive/#cabin) shows 26 strokes in Slate on the emulator. The site serves the videos, captions, fonts and [Pip renders](../art/pip/) locally.
+The [36-second launch film](https://larrywg.github.io/freedive/#film) follows Pip from a voice request to a 22-stroke whale. It combines Pixel 9 and emulator recordings with Blender animation, music and sound effects. The separate [drawing short](https://larrywg.github.io/freedive/#cabin) shows 26 strokes in Slate on the emulator. The site serves the videos, captions and [Pip renders](../art/pip/) locally and uses the system font.
 
-## Watch in real time
+## Uncut recordings at 1×
 
 Both runs show Freedive on an Android emulator at 1×, including typing, pauses and waits. Select a chapter to play from that step. The test connections ran on a separate Mac. The new male voice repeats the original words. The video frames and timing are unchanged. [See the device checks](../docs/device-testing.md).
 
@@ -29,8 +29,8 @@ To host the site elsewhere, serve this directory as static files with WebVTT ser
 
 All screens play the same widescreen film. Keep `assets/freedive.mp4`, its English captions in `assets/freedive.vtt` and the still in `assets/film-poster.webp` together. Export an H.264 MP4 with AAC audio and the metadata at the start of the file for progressive playback.
 
-Keep each real-time recording in `assets/` with its captions and chapters. For example, the GPT player loads `run.mp4`, `run.vtt` and `run-chapters.vtt`. The Qwen player uses the same filenames with `qwen` in place of `run`. Each chapter cue supplies a button title and start time.
+Keep each uncut recording in `assets/` with its captions and chapters. For example, the GPT player loads `run.mp4`, `run.vtt` and `run-chapters.vtt`. The Qwen player uses the same filenames with `qwen` in place of `run`. Each chapter cue supplies a button title and start time.
 
 The `#how` section in [index.html](index.html) labels each recording with `data-run` and `data-qwen`. Both currently use `emulator`. Use `pixel` only for physical Pixel 9 footage. The GPT setting labels the voice clip and also enables `draft.mp4` and `youtube.mp4` and assumes all seven clips are from the phone when set to `pixel`.
 
-[Instrument Sans license](assets/OFL.txt) · [Caramel-2 voice generator](https://github.com/naklecha/caramel-2) · [Design guidance](https://github.com/Leonxlnx/taste-skill)
+The demo voice was generated with [Caramel-2](https://github.com/naklecha/caramel-2).

@@ -18,7 +18,7 @@ We played *“Open Clock then show me the stopwatch”* from Home. The experimen
 
 Launch marks the call to Android’s `startActivity`. It precedes the first visible frame. Android returned the final transcript a median of 49 ms before launch in the accelerated batch. GPT took a median of **1,223 ms** to finish replying in that batch, measured from the generation request. The app and the model worked in parallel.
 
-Each column covers five trials with the same short recording, animations on, screenshots off and Google Clock force-stopped between trials. The first two batches used software rendering. The third used the Apple M5 GPU. We supplied audio to Android’s recognizer and used a prewarmed, Clock-only test adapter with a signed-in Codex session running GPT-6.2-Sol Ultrafast at low reasoning. The adapter restricted the requests and passed through real model responses. UI Automator independently checked the foreground app and selected tab after each trial. We did not measure a physical microphone, direct ChatGPT sign-in or other tasks here.
+Each column covers five trials with the same short recording, animations on, screenshots off and Google Clock force-stopped between trials. The first two batches used software rendering. The third used the Apple M5 GPU. We supplied audio to Android’s recognizer and used a prewarmed, Clock-only test adapter with a signed-in Codex session running GPT-6.2-Sol Ultrafast at low reasoning. The adapter restricted the requests and passed the model’s responses through unchanged. UI Automator independently checked the foreground app and selected tab after each trial. We did not measure a physical microphone, direct ChatGPT sign-in or other tasks here.
 
 [All 15 trials in milliseconds](voice-launch.csv) include the retries. Before the change, trial 4 cancelled one prediction and took 5,014 ms to launch. In the accelerated batch, trial 2 took 3,301 ms after the adapter rejected an early request and Pip reconnected. Each trial had one completed model reply. Model timings cover the successful request only.
 
@@ -70,7 +70,7 @@ Live mode connected to a local WebSocket adapter that accepted only synthetic Cl
 
 Timings cover successful trials, including the first of each batch. The 95th percentile uses the nearest rank. Request counts include every attempt. Two 0.3.0 trials ended before the first action preview, shown as zero in the CSV. Neither reached the requested tab according to the test.
 
-[Every trial in milliseconds](navigation-times.csv) · [Physical device results](device-testing.md) · [Test code](../src/androidTestControl/kotlin/dev/freedive/AgentDeviceTest.kt)
+Every trial is listed in milliseconds in [navigation-times.csv](navigation-times.csv). See also the [physical device results](device-testing.md) and the [test code](../src/androidTestControl/kotlin/dev/freedive/AgentDeviceTest.kt).
 
 ## What changed
 

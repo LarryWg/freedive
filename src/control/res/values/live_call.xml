@@ -1,5 +1,5 @@
 <resources>
-    <string name="call_title">Pip · Live screen and mic</string>
+    <string name="call_title">Live screen and mic</string>
     <string name="call_connecting">Connecting to GPT-Live…</string>
     <string name="call_prompt">I’m listening</string>
     <string name="call_active">Sharing with OpenAI</string>
