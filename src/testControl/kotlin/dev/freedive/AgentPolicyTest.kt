@@ -526,4 +526,39 @@ class AgentPolicyTest {
         assertEquals("Tap multiply → accepted, no visible label changed", journal.history.first())
         assertNull(journal.feedback)
     }
+
+    @Test fun continuingAfterATakeoverKeepsHistoryButStartsTurnsAttemptsAndProgressAgain() {
+        val journal = AgentJournal()
+        val clock = screen(target("Alarm"))
+        val tap = AgentAction.Tap(1)
+        repeat(AGENT_TURN_LIMIT) { assertTrue(journal.nextTurn()) }
+        assertTrue(journal.begin(clock, tap))
+        journal.observed("open Clock", "opened Clock")
+        val next = checkNotNull(journal.handover(0))
+        assertEquals(listOf("open Clock → opened Clock", AGENT_TAKEN_OVER), next.history)
+        assertEquals(1, next.count)
+
+        val continued = AgentJournal(next.history)
+        assertEquals(next.history, continued.history)
+        assertFalse(continued.progressed)
+        assertNull(continued.feedback)
+        assertTrue(continued.nextTurn())
+        assertTrue(continued.begin(clock, tap))
+        assertEquals(listOf("open Clock → opened Clock", AGENT_TAKEN_OVER, AGENT_TAKEN_OVER),
+            continued.handover(next.count)?.history)
+    }
+
+    @Test fun takeoversStopOfferingContinueAfterTheLimit() {
+        var history = emptyList<String>()
+        repeat(AGENT_CONTINUE_LIMIT) {
+            val next = checkNotNull(AgentJournal(history).handover(it))
+            assertEquals(it + 1, next.count)
+            history = next.history
+        }
+        assertNull(AgentJournal(history).handover(AGENT_CONTINUE_LIMIT))
+        val long = AgentJournal(List(AGENT_HISTORY_LIMIT + 4) { "Move $it → Page $it" })
+        assertEquals(AGENT_HISTORY_LIMIT, long.history.size)
+        assertEquals(AGENT_TAKEN_OVER, long.handover(0)?.history?.last())
+        assertEquals(AGENT_HISTORY_LIMIT, long.handover(0)?.history?.size)
+    }
 }
