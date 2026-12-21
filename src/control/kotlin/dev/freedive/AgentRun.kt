@@ -12,6 +12,9 @@ private const val SETTLE_MS = 4_500L
 private const val LAUNCH_MS = 12_000L
 private const val SEARCH_LOAD_MS = 2_400L
 private const val APPROVAL_MS = 25_000L
+private const val TEACH_SETTLE_MS = 600L
+private const val TEACH_TYPING_MS = 1_500L
+private const val TEACH_TOUCH_MS = 3_000L
 
 // One user goal per instance. No callback survives Stop or a new run.
 internal class AgentRun(
@@ -37,6 +40,8 @@ internal class AgentRun(
         onBoundsChange = ink::onBoundsChange
     }
     private val began = elapsedRealtime()
+    private val started = System.currentTimeMillis()
+    private var recorded = false
     private val draft = wantsEmailDraft(goal)
     private val consent = service.agentScreenAccess
     private val sharing = consent && !draft
@@ -47,6 +52,15 @@ internal class AgentRun(
     private var prepared = listening?.prepared
     private var feed: LiveFeed? = null
     private val quick = service.quickNavigation
+    // Teach mode points and explains. The user performs every step.
+    private val teach = call == null && !draft && (service.teachMode || wantsTeach(goal))
+    private var steps = 0
+    private var lesson: AgentScreen? = null
+    private var lessonStep = ""
+    private var plannedAt = 0L
+    private var touchedAt = 0L
+    @Volatile private var waited = 0L
+    @Volatile private var waitingSince = 0L
     @Volatile private var apps: List<LaunchableApp> = emptyList()
     private var namedApps: List<String> = emptyList()
     private var launched: LaunchableApp? = null
@@ -72,7 +86,7 @@ internal class AgentRun(
     @Volatile private var generation = 0L
     @Volatile private var active = true
 
-    private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, PAUSED, ACTING, CHECKING, FINISHED }
+    private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, PAUSED, ACTING, CHECKING, WAITING, FINISHED }
 
     private fun text(id: Int, vararg args: Any) = service.getString(id, *args)
     private val heading get() = if (call != null) text(R.string.call_title)
@@ -80,7 +94,15 @@ internal class AgentRun(
         else model.config.model
     private val pauseButton get() = if (call == null) R.string.pause else R.string.stop
     private fun valid() = active && ModelSession.current === model && service.agentScreenAccess == consent &&
-        (!vision || service.agentVision) && (!live || service.agentLive) && elapsedRealtime() - began < MAX_RUN_MS
+        (!vision || service.agentVision) && (!live || service.agentLive) && runTime() < MAX_RUN_MS
+
+    // Time spent waiting for the user in teach mode doesn't count toward the run limit.
+    private fun runTime(): Long {
+        val now = elapsedRealtime()
+        return now - began - waited - waitingSince.let { if (it == 0L) 0L else now - it }
+    }
+
+    private val limit = Runnable { fail(R.string.agent_limit) }
 
     private fun connect() {
         if (!model.config.isValid) return
@@ -102,6 +124,11 @@ internal class AgentRun(
     }
 
     private fun outside(event: MotionEvent) {
+        if (teach && active) {
+            touchedAt = elapsedRealtime()
+            if (phase == Phase.WAITING) userActed(TEACH_SETTLE_MS)
+            return
+        }
         // Accessibility gestures can arrive from Android's virtual device (-1) or device 0.
         val own = pendingClick && event.deviceId in -1..0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN
         if (!own && !ink.touching) service.showHandle()
@@ -111,8 +138,12 @@ internal class AgentRun(
         strip.show()
         if (!validAgentGoal(goal)) return fail(R.string.model_refused)
         service.watchContent(false)
+        if (teach) {
+            prepared?.cancel()
+            prepared = null
+        }
         connect()
-        main.postDelayed({ fail(R.string.agent_limit) }, MAX_RUN_MS)
+        main.postDelayed(limit, MAX_RUN_MS)
         strip.update(PipMood.THINKING, heading, text(R.string.agent_starting))
         startWhenReady()
     }
@@ -143,7 +174,7 @@ internal class AgentRun(
         startingApp = current.packageName
         phase = Phase.OBSERVING
         if (tree.isSettings(current)) return plan(null)
-        if (live || call != null && sharing) {
+        if (live || call != null && sharing || teach && sharing) {
             service.watchContent(true)
             if (prepared == null) {
                 read({ tree.agentObservation(current, ::valid)?.screen }) { snapshot ->
@@ -179,8 +210,10 @@ internal class AgentRun(
     private val verify = Runnable {
         if (!active) {
             source?.let { if (!service.sameWindow(it.windowId)) service.showHandle() }
+        } else if (teach && phase == Phase.WAITING) {
+            userActed(TEACH_SETTLE_MS)
         } else if (phase !in setOf(Phase.STARTING, Phase.CHECKING) && !pendingClick && !focused()) {
-            fail(R.string.agent_focus)
+            if (teach && phase != Phase.PAUSED && valid() && strip.visible) relearn() else fail(R.string.agent_focus)
         }
     }
 
@@ -202,6 +235,13 @@ internal class AgentRun(
 
     fun screenChanged(windowId: Int, window: Boolean, edited: Boolean = false) {
         if (!active || phase == Phase.PAUSED) return
+        if (teach && phase == Phase.WAITING) {
+            if (window || edited || elapsedRealtime() - touchedAt < TEACH_TOUCH_MS) {
+                userActed(if (edited) TEACH_TYPING_MS else TEACH_SETTLE_MS)
+            }
+            return
+        }
+        if (teach && edited && phase in setOf(Phase.OBSERVING, Phase.PLANNING, Phase.PREVIEW, Phase.ACTING)) return relearn()
         if (edited && phase == Phase.STARTING && windowId == originWindow) return fail(R.string.agent_focus)
         if (!observing && launchReview == null && phase != Phase.CHECKING) {
             if (edited && windowId == source?.windowId) return fail(R.string.agent_focus)
@@ -233,6 +273,7 @@ internal class AgentRun(
             if (source != origin || checkedScreen !== previous) return@read
             if (phase != Phase.PLANNING && phase != Phase.PREVIEW && phase != Phase.REVIEW) return@read
             if (fresh?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
+            if (teach && fresh != null && previous.editorSizes != fresh.editorSizes) return@read relearn()
             if (fresh != null && (previous.editorSizes != fresh.editorSizes ||
                     phase == Phase.REVIEW && !previous.matchesReview(fresh, reviewingLaunch))) return@read fail(R.string.agent_focus)
             if (changedAgain) {
@@ -312,6 +353,7 @@ internal class AgentRun(
         if (!guard()) return
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
+        plannedAt = elapsedRealtime()
         plannedWithImage = image != null
         // A goal-only turn must also leave the Realtime side channel paused.
         feed?.follow(if (observing) source?.takeUnless(tree::isSettings)?.windowId else null)
@@ -319,7 +361,7 @@ internal class AgentRun(
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
             checkNumber, journal.progressed, previous = previous, availableApps = availableApps,
-            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null)
+            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null, teach = teach)
         val early = prepared
         val status = if (image != null) R.string.agent_seeing else R.string.agent_thinking
         strip.update(PipMood.THINKING, heading, text(status), pauseButton, clicked = ::pause)
@@ -329,7 +371,7 @@ internal class AgentRun(
         val token = generation
         val expected = source
         // Only paper strokes can stream before the full result has been validated.
-        val sketch = quick && screen == null && !draft
+        val sketch = quick && screen == null && !draft && !teach
         var painting = false
         val stream = if (!sketch) null else InkStream { strokes ->
             main.post {
@@ -384,7 +426,7 @@ internal class AgentRun(
             if (phase == Phase.PAUSED && guard()) {
                 connect()
                 if (observing) service.watchContent(true)
-                observe()
+                if (teach) teachNext() else observe()
             }
         }
     }
@@ -406,7 +448,7 @@ internal class AgentRun(
         ink.clear()
         phase = Phase.OBSERVING
         strip.update(PipMood.THINKING, heading, text(R.string.agent_retry))
-        afterChange(100) { observe() }
+        afterChange(100) { if (teach) teachNext() else observe() }
     }
 
     // Pip can use its own overlay and Android shortcuts without inspecting Settings.
@@ -446,6 +488,14 @@ internal class AgentRun(
             return retry(issue, R.string.agent_unverified)
         }
         val current = screen
+        if (teach) {
+            if (action.teachRoute() == TeachRoute.REFUSE) {
+                return retry("Teach mode: never act. Point at the next control with say, or use say alone.")
+            }
+            if (action is AgentAction.Point && action.say == null) return retry("Add a short say to the point.")
+        } else if (action is AgentAction.Say) {
+            return retry("Return just one supported JSON object.", R.string.agent_format)
+        }
         if (source?.let(tree::isSettings) == true && !action.availableFromSettings()) {
             return fail(R.string.agent_settings_private)
         }
@@ -453,6 +503,7 @@ internal class AgentRun(
             is AgentAction.Answer -> reply(action)
             is AgentAction.Draft -> {
                 if (observing || journal.progressed) return fail(R.string.agent_manual)
+                journal.step(text(R.string.history_draft))
                 present { answer.show(action) }
             }
             AgentAction.Inspect -> {
@@ -485,6 +536,7 @@ internal class AgentRun(
                 when (action) {
                     is AgentAction.Done -> finishWithEvidence(action.evidence)
                     AgentAction.Submit -> submitFocusedSearch(current)
+                    is AgentAction.Say -> teachSay(action, current)
                     is AgentAction.Swipe, is AgentAction.Drag -> gesture(action, current)
                     AgentAction.Wait -> {
                         if (!journal.begin(current, action)) return fail(R.string.agent_stuck)
@@ -520,7 +572,9 @@ internal class AgentRun(
         service.clearCursor()
         ink.clear()
         strip.close()
-        if (!show()) {
+        val shown = show()
+        record(if (shown) TaskOutcome.ANSWERED else TaskOutcome.FAILED)
+        if (!shown) {
             service.showHandle()
         } else if (!continueVoice || source?.let { service.queueVoiceFollowUp(this, it, keepAnswer = true) } != true) {
             service.endVoiceFollowUp()
@@ -535,6 +589,7 @@ internal class AgentRun(
         if (!isValidAnswer(action, observed)) return fail(R.string.agent_manual)
         val origin = source ?: return fail(R.string.agent_focus)
         fun show(placement: AgentScreen?) {
+            journal.step(text(R.string.history_answered))
             if (call != null) return finish(action.text, PipMood.DONE)
             present(continueVoice = true) {
                 answer.show(action, placement) { next ->
@@ -594,16 +649,18 @@ internal class AgentRun(
     }
 
     private fun preview(
-        action: AgentAction, label: String, decision: Decision, requireSameScreen: Boolean = false, run: () -> Unit
+        action: AgentAction, label: String, decision: Decision, requireSameScreen: Boolean = false,
+        step: String = label, run: () -> Unit
     ) {
         if (!guard()) return
+        if (teach && action !is AgentAction.Point) return fail(R.string.agent_manual)
         if (decision == Decision.MANUAL) return fail(R.string.agent_manual)
         if (decision == Decision.MISSING) return retry("The requested control is unavailable. Choose a different action.")
         val launching = action is AgentAction.Launch
         if (launching || action is AgentAction.Draw || action == AgentAction.Apps || action is AgentAction.LocateApp) {
             strip.reveal()
         }
-        val review = decision == Decision.REVIEW || !quick
+        val review = decision == Decision.REVIEW || !quick && !teach
         reviewingLaunch = review && action is AgentAction.Open && goal.supplies(action.app)
         val token = generation
         fun proceed() {
@@ -614,7 +671,8 @@ internal class AgentRun(
             if (!launching && !journal.begin(screen, action)) return retry("Already tried on this screen. Do something different.")
             if (action !is AgentAction.Tap) output = null
             phase = Phase.ACTING
-            strip.update(PipMood.WORKING, heading, label)
+            journal.step(step)
+            strip.update(PipMood.WORKING, heading, label, teaching = teach)
             val origin = source
             if ((review || launching) && observed != null && origin != null) {
                 read({ tree.agentSnapshot(origin, ::valid) }) { current ->
@@ -637,7 +695,7 @@ internal class AgentRun(
         fun show() {
             if (!review) {
                 phase = Phase.PREVIEW
-                strip.update(PipMood.WORKING, heading, label, pauseButton, clicked = ::pause)
+                strip.update(PipMood.WORKING, heading, label, pauseButton, teaching = teach, clicked = ::pause)
                 return strip.afterPreview(::proceed)
             }
             feed?.follow(null)
@@ -744,7 +802,10 @@ internal class AgentRun(
             else -> text(R.string.agent_open, launch.label)
         }
         val decision = if (changedDestination && launch.decision == Decision.DIRECT) Decision.REVIEW else launch.decision
-        preview(action, label, decision, requireSameScreen = browser) {
+        val step = if (action is AgentAction.Search || action is AgentAction.AppSearch && launch.nativeSearch) {
+            text(R.string.history_searched, launch.label)
+        } else label
+        preview(action, label, decision, requireSameScreen = browser, step = step) {
             read({ launch.checkedIntent(service) }) dispatch@{ intent ->
                 if (!guard()) return@dispatch
                 if (intent == null) {
@@ -1161,6 +1222,7 @@ internal class AgentRun(
                 else current.items.singleOrNull { action.direction in it.target.scrollActions }
             else -> null
         } ?: return retry("That ID is not available on the current screen. Read the current row IDs.")
+        if (teach && !teachCanPoint(item.label)) return fail(R.string.agent_manual)
         val step: ControlStep
         val label: String
         val decision: Decision
@@ -1189,13 +1251,20 @@ internal class AgentRun(
             }
             is AgentAction.Point -> {
                 step = ControlStep.Point(item.label)
-                label = text(R.string.agent_point, item.label)
+                label = action.say?.takeIf { teach }?.let { text(R.string.teach_step, steps + 1, it) }
+                    ?: text(R.string.agent_point, item.label)
                 decision = Decision.DIRECT
             }
             else -> return fail(R.string.agent_format)
         }
         if (action !is AgentAction.Scroll && decision != Decision.MANUAL) strip.reveal(item.target)
-        preview(action, label, decision) {
+        val entered = when {
+            action is AgentAction.Type -> text(R.string.history_entered)
+            // A lesson can mention what to type. Keep only the control's name.
+            teach -> text(R.string.agent_point, item.label)
+            else -> label
+        }
+        preview(action, label, decision, step = entered) {
             val origin = source ?: return@preview fail(R.string.agent_focus)
             read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
                 if (!guard()) return@read
@@ -1210,7 +1279,7 @@ internal class AgentRun(
                     else -> null
                 }
                 fun changed(before: AgentScreen, after: ControlScreen?, target: ControlTarget) {
-                    if ((directTap || directPoint) && before.canReplan(after, target)) {
+                    if (teach || (directTap || directPoint) && before.canReplan(after, target)) {
                         service.clearCursor()
                         refreshPlan()
                     } else fail(R.string.agent_focus)
@@ -1235,6 +1304,8 @@ internal class AgentRun(
                                 if (!view.source.stillMatches(pointed) && !(directPoint && view.stableTarget(pointed, target))) {
                                     return@check shifted(pointed)
                                 }
+                                if (teach) return@check awaitUser(view, label,
+                                    "Step ${steps + 1}: pointed at ${row.label}, said \"${(action as AgentAction.Point).say}\"")
                                 finish(label, PipMood.DONE, keepCursor = true)
                             }
                             return@fly
@@ -1411,6 +1482,7 @@ internal class AgentRun(
 
     private fun offerDrawing(drawing: InkDrawing) {
         stop()
+        record(TaskOutcome.DONE)
         service.endVoiceFollowUp()
         service.clearCursor()
         val token = generation
@@ -1439,21 +1511,115 @@ internal class AgentRun(
         main.postDelayed({ dismiss() }, 90_000)
     }
 
-    private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
+    private fun teachSay(action: AgentAction.Say, current: AgentScreen) {
+        val origin = source ?: return fail(R.string.agent_focus)
+        if (!journal.begin(current, action)) return retry("Already said on this screen. Wait for the user or choose another step.")
+        service.clearCursor()
+        read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
+            if (!guard()) return@read
+            if (!current.source.stillMatches(fresh)) return@read retry("The screen changed. Teach from the updated IDs.")
+            awaitUser(current, text(R.string.teach_step, steps + 1, action.text), "Step ${steps + 1}: said \"${action.text}\"")
+        }
+    }
+
+    private fun awaitUser(shown: AgentScreen, line: String, summary: String) {
+        if (!guard()) return
+        advance()
+        steps++
+        lesson = shown
+        lessonStep = summary
+        phase = Phase.WAITING
+        main.removeCallbacks(limit)
+        waitingSince = elapsedRealtime()
+        strip.update(PipMood.PAUSED, text(R.string.teach_heading), line, R.string.teach_skip, teaching = true) {
+            if (phase == Phase.WAITING) learned("skipped by the user")
+        }
+        later(TEACH_WAIT_MS) {
+            if (phase == Phase.WAITING) finish(text(R.string.teach_still_here), PipMood.PAUSED, state = R.string.teach_heading)
+        }
+        if (touchedAt >= plannedAt) userActed(TEACH_SETTLE_MS)
+    }
+
+    // Wait for the screen to settle after the user acts. Ticking content alone is not a step.
+    private fun userActed(delay: Long) {
+        if (phase != Phase.WAITING) return
+        val shown = lesson ?: return
+        afterChange(delay) {
+            val origin = source ?: return@afterChange fail(R.string.agent_focus)
+            read({
+                val now = tree.sessionSource()
+                now to if (now == origin) tree.agentSnapshot(now, ::valid)?.forAgent(shown.app) else null
+            }) { (now, fresh) ->
+                if (phase != Phase.WAITING || now == null) return@read
+                if (now == origin && (fresh == null || fresh.fingerprint() == shown.fingerprint())) return@read
+                learned("the user changed the screen")
+            }
+        }
+    }
+
+    private fun learned(result: String) {
+        waited += elapsedRealtime() - waitingSince
+        waitingSince = 0L
+        advance()
+        main.removeCallbacks(limit)
+        main.postDelayed(limit, (MAX_RUN_MS - runTime()).coerceAtLeast(0))
+        journal.observed(lessonStep, result)
+        lesson = null
+        teachNext()
+    }
+
+    private fun relearn() {
+        advance()
+        client?.cancel()
+        client = null
+        phase = Phase.OBSERVING
+        service.clearCursor()
+        later(TEACH_SETTLE_MS) { teachNext() }
+    }
+
+    // The user drives teach mode. Follow them to the window they opened.
+    private fun teachNext(since: Long = elapsedRealtime()) {
+        phase = Phase.OBSERVING
+        service.clearCursor()
+        strip.update(PipMood.THINKING, heading, text(R.string.agent_seeing))
+        read(tree::sessionSource) { now ->
+            if (!valid() || !strip.visible) return@read fail(R.string.agent_focus)
+            if (now == null) {
+                if (elapsedRealtime() - since < 3_000L) return@read later(160) { teachNext(since) }
+                return@read fail(R.string.agent_private)
+            }
+            if (tree.isSettings(now)) return@read finish(text(R.string.agent_settings_private), PipMood.PAUSED)
+            if (now != source) {
+                source = now
+                screen = null
+                launched = null
+            }
+            observe()
+        }
+    }
+
+    private fun fail(id: Int) = finish(text(id), PipMood.ERROR, reason = id)
 
     private fun finish(
-        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
-    ) {
-        if (!active) return
-        stop()
-        if (!keepCursor) service.clearCursor()
-        ink.clear()
-        if (call != null) return call.finished(message, mood, if (keepCursor) source?.windowId else null)
-        val state = when (mood) {
+        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false,
+        state: Int = when (mood) {
             PipMood.DONE -> R.string.agent_done
             PipMood.PAUSED -> R.string.agent_handed_off
             else -> R.string.agent_stopped
-        }
+        },
+        reason: Int = 0
+    ) {
+        if (!active) return
+        stop()
+        record(when (mood) {
+            PipMood.DONE -> TaskOutcome.DONE
+            // A takeover reports why Pip stopped. There is no result to check.
+            PipMood.PAUSED -> if (state == R.string.agent_stopped) TaskOutcome.STOPPED else TaskOutcome.CHECK
+            else -> TaskOutcome.FAILED
+        }, reason)
+        if (!keepCursor) service.clearCursor()
+        ink.clear()
+        if (call != null) return call.finished(message, mood, if (keepCursor) source?.windowId else null)
         val resuming = (mood == PipMood.DONE || verifiedLaunch) &&
             source?.let { service.queueVoiceFollowUp(this, it) } == true
         if (!resuming) service.endVoiceFollowUp()
@@ -1480,7 +1646,18 @@ internal class AgentRun(
         availableApps = emptyList()
     }
 
+    // Live call delegations come from the call model, not from the person.
+    private fun record(outcome: TaskOutcome, reason: Int = 0) {
+        if (recorded || call != null) return
+        recorded = true
+        val config = model.config
+        val name = if (config.phone) text(R.string.provider_phone) else text(config.provider.title) + " · " + config.model
+        service.recordTask(journal.record(goal, started, elapsedRealtime() - began, outcome,
+            if (reason == 0) null else service.resources.getResourceEntryName(reason), name))
+    }
+
     override fun close() {
+        if (active) record(TaskOutcome.STOPPED)
         stop()
         source = null
         answer.close()

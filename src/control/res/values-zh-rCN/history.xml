@@ -1,0 +1,23 @@
+<resources>
+    <string name="history_title">任务记录</string>
+    <string name="history_detail">最近的目标和 Pip 执行的步骤</string>
+    <string name="history_keep">保留任务记录</string>
+    <string name="history_keep_detail">在本机保存最近 50 个目标以及 Pip 执行的步骤。不会保存输入的文字、回答或截图，也不会备份。关闭后会删除记录。</string>
+    <string name="history_clear">清除记录</string>
+    <string name="history_clear_confirm">要从本机删除所有已保存的任务吗？此操作无法撤消。</string>
+    <string name="history_empty">还没有保存的任务。</string>
+    <string name="history_off">任务记录已关闭。</string>
+    <string name="history_run_again">再次运行</string>
+    <string name="history_run_again_detail">以相同目标开始新任务。不会重放任何操作：Pip 会重新读取屏幕，并预览每一步。</string>
+    <string name="history_no_steps">Pip 没有执行任何步骤。</string>
+    <string name="history_answered">已回答</string>
+    <string name="history_draft">已显示草稿</string>
+    <string name="history_entered">已在输入框中输入文字</string>
+    <string name="history_searched">在%1$s中搜索</string>
+    <string name="history_stopped">你已停止</string>
+    <string name="history_item">%1$s，%2$s</string>
+    <string name="history_step">%1$d. %2$s</string>
+    <plurals name="history_steps">
+        <item quantity="other">%d 个步骤</item>
+    </plurals>
+</resources>

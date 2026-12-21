@@ -72,6 +72,7 @@ class PipSettings : Activity() {
     private lateinit var vision: CompoundButton
     private lateinit var quick: CompoundButton
     private lateinit var followUp: CompoundButton
+    private lateinit var teach: CompoundButton
     private var refreshing = false
     private var displayedModel: ModelSession? = null
 
@@ -103,6 +104,9 @@ class PipSettings : Activity() {
             }.apply {
                 text = itemText(R.string.pip_follow_up_voice, getString(R.string.pip_follow_up_detail))
             }
+            teach = preference(R.id.pip_teach_mode) { teachMode = it }.apply {
+                text = itemText(R.string.pip_teach, getString(R.string.pip_teach_detail))
+            }
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
             }
@@ -124,9 +128,14 @@ class PipSettings : Activity() {
                     R.drawable.model_next, R.id.pip_entries).apply {
                     setOnClickListener { startActivity(Intent(context, PipEntrySettings::class.java)) }
                 })
+                line(option(R.string.history_title, R.string.history_detail, R.drawable.pip_history,
+                    R.drawable.model_next, R.id.pip_history).apply {
+                    setOnClickListener { startActivity(Intent(context, PipHistory::class.java)) }
+                })
                 line(mic)
                 line(followUp)
                 line(quick)
+                line(teach)
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,
                     R.drawable.model_next, R.id.pip_tools).apply {
                     setOnClickListener {
@@ -191,6 +200,7 @@ class PipSettings : Activity() {
         vision.isChecked = agentVision
         quick.isChecked = quickNavigation
         followUp.isChecked = followUpVoiceEnabled
+        teach.isChecked = teachMode
         followUp.isEnabled = config != null && !config.isRealtime
         refreshing = false
         agent.isEnabled = config != null

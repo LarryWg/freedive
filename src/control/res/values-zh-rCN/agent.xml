@@ -102,4 +102,8 @@
     <string name="agent_swipe_left">向左滑动</string>
     <string name="agent_swipe_right">向右滑动</string>
     <string name="agent_swipe_area">在“%2$s”内%1$s</string>
+    <string name="teach_heading">教学模式：轮到你了</string>
+    <string name="teach_step">第 %1$d 步：%2$s</string>
+    <string name="teach_skip">跳过</string>
+    <string name="teach_still_here">准备好了我还在。再问一次 Pip 即可继续。</string>
 </resources>

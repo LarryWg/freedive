@@ -19,6 +19,7 @@
     <item type="id" name="pip_settings" />
     <item type="id" name="pip_mic" />
     <item type="id" name="pip_follow_up_voice" />
+    <item type="id" name="pip_teach_mode" />
     <item type="id" name="pip_tools" />
     <item type="id" name="agent_screen_access" />
     <item type="id" name="agent_vision" />
