@@ -16,6 +16,14 @@ internal var Context.speakAnswers: Boolean
         putBoolean("speak_answers", value)
     }
 
+// Needs both halves: spoken answers and listening again.
+internal var Context.conversationMode: Boolean
+    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("conversation", false) &&
+        speakAnswers && followUpVoiceEnabled
+    set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {
+        putBoolean("conversation", value)
+    }
+
 internal var Context.offlineVoiceMissing: Boolean
     get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("offline_voice_missing", false)
     set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {

@@ -20,6 +20,7 @@
     <item type="id" name="pip_mic" />
     <item type="id" name="pip_follow_up_voice" />
     <item type="id" name="pip_speak" />
+    <item type="id" name="pip_conversation" />
     <item type="id" name="pip_tools" />
     <item type="id" name="agent_screen_access" />
     <item type="id" name="agent_vision" />

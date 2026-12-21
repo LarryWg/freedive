@@ -16,6 +16,7 @@ import java.util.Locale
 internal sealed interface SpokenEvent {
     class Answer(val text: String) : SpokenEvent
     data object Review : SpokenEvent
+    data object Allow : SpokenEvent
     class Ended(val mood: PipMood, val reason: Int = 0, val state: Int = 0) : SpokenEvent
 }
 
@@ -23,6 +24,7 @@ internal sealed interface SpokenEvent {
 internal fun spokenText(event: SpokenEvent, string: (Int) -> String): String? = when (event) {
     is SpokenEvent.Answer -> event.text.takeIf(::validAnswerText)?.replace('\n', ' ')
     SpokenEvent.Review -> string(R.string.agent_review)
+    SpokenEvent.Allow -> string(R.string.pip_conversation_allow)
     is SpokenEvent.Ended -> when (event.mood) {
         PipMood.DONE -> string(R.string.agent_done)
         // Say what the strip says, such as Pip stopped after a takeover.
@@ -56,9 +58,20 @@ internal class PipSpeaker(private val context: Context) : AutoCloseable {
     private var utterance: String? = null
     private var count = 0
     private var checked: (() -> Unit)? = null
-    private val slowStart = Runnable { if (!ready) pending = null }
+    private val slowStart = Runnable {
+        if (!ready) pending = null
+        update()
+    }
+    private var announced = false
 
     val speaking get() = pending != null || utterance != null
+    var changed: ((Boolean) -> Unit)? = null
+
+    private fun update() {
+        if (announced == speaking) return
+        announced = speaking
+        changed?.invoke(announced)
+    }
 
     fun say(event: SpokenEvent) {
         if (!context.speakAnswers) return
@@ -68,6 +81,7 @@ internal class PipSpeaker(private val context: Context) : AutoCloseable {
         stop()
         pending = text
         if (ready) flush() else start()
+        update()
     }
 
     fun prepare(done: () -> Unit) {
@@ -92,6 +106,7 @@ internal class PipSpeaker(private val context: Context) : AutoCloseable {
         if (voice == null || tts.setVoice(voice) != TextToSpeech.SUCCESS) {
             // Try again next time in case a voice is installed meanwhile.
             pending = null
+            update()
             return release()
         }
         tts.setAudioAttributes(attributes)
@@ -124,7 +139,7 @@ internal class PipSpeaker(private val context: Context) : AutoCloseable {
         val text = pending ?: return
         pending = null
         val tts = engine ?: return
-        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return update()
         val id = "pip-${++count}"
         utterance = id
         if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id) != TextToSpeech.SUCCESS) finished(id)
@@ -134,14 +149,17 @@ internal class PipSpeaker(private val context: Context) : AutoCloseable {
         if (utterance != id) return
         utterance = null
         audio.abandonAudioFocusRequest(focus)
+        update()
     }
 
     fun stop() {
         pending = null
-        if (utterance == null) return
-        utterance = null
-        engine?.stop()
-        audio.abandonAudioFocusRequest(focus)
+        if (utterance != null) {
+            utterance = null
+            engine?.stop()
+            audio.abandonAudioFocusRequest(focus)
+        }
+        update()
     }
 
     private fun release() {

@@ -57,4 +57,7 @@
     <string name="pip_speak_detail">Pip reads answers and how a task ended aloud with an offline voice on this phone, and says when a step needs your approval. It doesn’t read labels or fields from the screen. TalkBack reads Pip instead when it’s on.</string>
     <string name="pip_speak_missing">No offline voice for this language. Download one in Android’s text-to-speech settings. Pip stays silent until then.</string>
     <string name="pip_speak_stopped">%1$s. %2$s</string>
+    <string name="pip_conversation">Conversation mode</string>
+    <string name="pip_conversation_detail">Pip reads each answer aloud, then listens for your next question with the last answer as context. Turns on Speak answers and Keep listening. Tap Stop talking or Pip on the card to cut in. Steps still need a tap on Allow once. Saying yes doesn’t approve them. Two quiet minutes, Stop, locking the phone or leaving the app ends it.</string>
+    <string name="pip_conversation_allow">Tap Allow once to continue</string>
 </resources>

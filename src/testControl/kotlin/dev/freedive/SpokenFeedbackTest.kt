@@ -13,6 +13,7 @@ class SpokenFeedbackTest {
         R.string.agent_handed_off to "Check the result",
         R.string.agent_stopped to "Pip stopped",
         R.string.agent_review to "Needs your approval",
+        R.string.pip_conversation_allow to "Tap Allow once to continue",
         R.string.agent_focus to "The app or target changed.",
         R.string.pip_speak_stopped to "%1\$s. %2\$s"
     )
@@ -25,6 +26,7 @@ class SpokenFeedbackTest {
         assertEquals("Pip stopped", say(SpokenEvent.Ended(PipMood.ERROR)))
         assertEquals("Pip stopped. The app or target changed.", say(SpokenEvent.Ended(PipMood.ERROR, R.string.agent_focus)))
         assertEquals("Needs your approval", say(SpokenEvent.Review))
+        assertEquals("Tap Allow once to continue", say(SpokenEvent.Allow))
         for (mood in listOf(PipMood.IDLE, PipMood.LISTENING, PipMood.THINKING, PipMood.WORKING)) {
             assertNull(say(SpokenEvent.Ended(mood)))
         }

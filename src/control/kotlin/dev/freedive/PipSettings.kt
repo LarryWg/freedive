@@ -73,6 +73,7 @@ class PipSettings : Activity() {
     private lateinit var quick: CompoundButton
     private lateinit var followUp: CompoundButton
     private lateinit var speak: CompoundButton
+    private lateinit var conversation: CompoundButton
     private var refreshing = false
     private var displayedModel: ModelSession? = null
 
@@ -100,14 +101,30 @@ class PipSettings : Activity() {
             vision = preference(R.id.agent_vision) { agentVision = it }
             followUp = preference(R.id.pip_follow_up_voice) {
                 followUpVoiceEnabled = it
-                if (!it) ControlService.connected?.turnOffVoiceFollowUp()
+                if (!it) {
+                    conversationMode = false
+                    ControlService.connected?.turnOffVoiceFollowUp()
+                }
             }.apply {
                 text = itemText(R.string.pip_follow_up_voice, getString(R.string.pip_follow_up_detail))
             }
             speak = preference(R.id.pip_speak) {
                 speakAnswers = it
                 val speaker = ControlService.connected?.speaker
-                if (it) speaker?.prepare { if (!isDestroyed) refresh() } else speaker?.stop()
+                if (it) speaker?.prepare { if (!isDestroyed) refresh() } else {
+                    conversationMode = false
+                    speaker?.stop()
+                }
+            }
+            conversation = preference(R.id.pip_conversation) {
+                if (it) {
+                    speakAnswers = true
+                    followUpVoiceEnabled = true
+                    ControlService.connected?.speaker?.prepare { if (!isDestroyed) refresh() }
+                }
+                conversationMode = it
+            }.apply {
+                text = itemText(R.string.pip_conversation, getString(R.string.pip_conversation_detail))
             }
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
@@ -133,6 +150,7 @@ class PipSettings : Activity() {
                 line(mic)
                 line(followUp)
                 line(speak)
+                line(conversation)
                 line(quick)
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,
                     R.drawable.model_next, R.id.pip_tools).apply {
@@ -200,6 +218,8 @@ class PipSettings : Activity() {
         followUp.isChecked = followUpVoiceEnabled
         followUp.isEnabled = config != null && !config.isRealtime
         speak.isChecked = speakAnswers
+        conversation.isChecked = conversationMode
+        conversation.isEnabled = followUp.isEnabled
         refreshing = false
         speak.text = itemText(R.string.pip_speak, getString(
             if (speakAnswers && offlineVoiceMissing) R.string.pip_speak_missing else R.string.pip_speak_detail
