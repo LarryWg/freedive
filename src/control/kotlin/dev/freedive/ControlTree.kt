@@ -241,7 +241,8 @@ internal class ControlTree(private val service: AccessibilityService) {
                 if (pkg == settingsPackage || !controlApp(pkg, service.packageName) ||
                     expectedSource != null && pkg != expectedSource.packageName) return@active null
                 val bounds = Rect().also(window::getBoundsInScreen)
-                ControlScan(pkg, window.id, nodes, fresh, selection, running, agent, service) {
+                ControlScan(pkg, window.id, nodes, fresh, selection, running, agent, service,
+                    personal = agent && FormProfile.current.inUse) {
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                         .resolveActivity(service.packageManager)?.packageName == pkg
                 }.apply { visit(root, "0", bounds, true) }
@@ -289,6 +290,7 @@ internal class ControlScan(
     private val running: () -> Boolean = { true },
     private val agent: Boolean = false,
     private val service: AccessibilityService? = null,
+    private val personal: Boolean = false,
     isHome: () -> Boolean
 ) {
     private val home by lazy(LazyThreadSafetyMode.NONE, isHome)
@@ -379,7 +381,7 @@ internal class ControlScan(
         if (selection != null) {
             // An observation creates no actionable targets and does not change the normal scan.
             if (node.isEditor()) {
-                checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node))
+                checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node), personal)
                 return
             }
             if (node.collectionItemInfo != null) {
@@ -447,12 +449,17 @@ internal class ControlScan(
     // Return true only for a region whose contents and controls must be omitted.
     private fun checkPrivacy(node: Node, widget: Boolean = false, item: ControlNode? = null): Boolean {
         require(node.windowId == windowId && (widget || node.packageName?.toString() == pkg))
-        require(!node.isPassword && !privateInput(node.inputType) &&
+        require(!node.isPassword && !privateInput(node.inputType, personal) &&
             !privateControl(node.className?.toString()))
         if (Build.VERSION.SDK_INT >= 34) require(!node.isAccessibilityDataSensitive)
-        if (!privateControl(node.viewIdResourceName?.substringAfterLast('/'))) return false
-        require(item != null && node.collectionItemInfo != null && !node.isEditor() && item.canMaskNavigationId())
-        return true
+        // Contact fields keep their names but never appear in an image.
+        if (personalInput(node.inputType)) visionSafe = false
+        val name = node.viewIdResourceName?.substringAfterLast('/')
+        if (!privateControl(name)) return false
+        if (item != null && node.collectionItemInfo != null && !node.isEditor() && item.canMaskNavigationId()) return true
+        require(personal && !secretControl(name))
+        visionSafe = false
+        return false
     }
 
     private fun describe(node: Node, id: ControlNode, bounds: Rect, available: Boolean): ControlTarget {
@@ -466,16 +473,16 @@ internal class ControlScan(
             needsUser = true
         }
         val label = if (!agent || editor) {
-            node.controlName(editor, empty, associated)
+            node.controlName(editor, empty, associated, personal)
         } else {
             val names = listOfNotNull(node.text, node.contentDescription, node.hintText, associated)
                 .filter { it.isNotBlank() }
-            val safe = names.map(::controlLabel)
+            val safe = names.map { controlLabel(it, personal) }
             // Keep ambiguous controls out of the action list, without losing the whole screen.
             if (safe.any { it == null } && !node.hasOnlyImageTimestamp(names)) visionSafe = false
             safe.firstOrNull()?.takeIf { first -> safe.all { first.equals(it, true) } }
         }
-        if (needsUser || editor && (!empty || label == null)) visionSafe = false
+        if (needsUser || editor && (!empty || label == null) || privateControl(label)) visionSafe = false
         if (agent && editor) editorSizes += if (empty) 0 else node.text?.length ?: 0
         val click = node.actionLabel(Node.ACTION_CLICK)
         val hold = node.actionLabel(Node.ACTION_LONG_CLICK)
@@ -511,7 +518,7 @@ internal class ControlScan(
             require(visibleNodes?.contains(label) != false)
             linkedLabels.add(label)
         }
-        return requireNotNull(controlName(label.text, label.hintText, label.contentDescription, null))
+        return requireNotNull(controlName(label.text, label.hintText, label.contentDescription, null, personal = personal))
     }
 
     private fun refreshed(id: ControlNode): Node {
@@ -530,7 +537,8 @@ internal class ControlScan(
             describe(node, target.node, bounds, true)
         } else {
             // A newly added sibling can make the previous caption ambiguous.
-            val subtree = ControlScan(pkg, windowId, nodes, fresh = false, agent = agent, running = running) { home }
+            val subtree = ControlScan(pkg, windowId, nodes, fresh = false, agent = agent, running = running,
+                personal = personal) { home }
             subtree.visit(node, target.node.path, bounds, true)
             subtree.targets.firstOrNull()
         }
@@ -553,13 +561,13 @@ internal class ControlScan(
     }
 
     private fun enter(node: Node, target: ControlTarget, text: String, focused: () -> Boolean): Boolean {
-        if (!target.editable || !text.isVisibleValue(MAX_ENTRY) || privateControl(text)) return false
+        if (!target.editable || !text.isVisibleValue(MAX_ENTRY) || privateControl(text, personal)) return false
         if (node.maxTextLength >= 0 && text.length > node.maxTextLength) return false
         if (service == null) return false
-        return service.enterText(node, text, agent, focused) {
+        return service.enterText(node, text, agent, personal, focused) {
             val current = refreshed(target.node)
             val empty = emptyEditor(current.text, current.hintText, current.isShowingHintText)
-            val name = current.controlName(true, empty, associatedLabel(current))
+            val name = current.controlName(true, empty, associatedLabel(current), personal)
             if ((empty || name != null) && name.orEmpty() != target.label) return@enterText false
             if (!current.hintText.isNullOrBlank() && name == null) return@enterText false
             current.isEditable && (current.maxTextLength < 0 || text.length <= current.maxTextLength) &&
@@ -571,7 +579,7 @@ internal class ControlScan(
         if (service == null || Build.VERSION.SDK_INT < 33 || !focused()) return false
         return service.submitSearch(byId.getValue(field.node), field, focused) {
             val node = refreshed(field.node)
-            checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node))
+            checkEditorLabels(node.hintText, node.contentDescription, associatedLabel(node), personal)
         }
     }
 
@@ -582,7 +590,7 @@ internal class ControlScan(
         val node = refreshed(target.node)
         val bounds = Rect().also(node::getBoundsInScreen)
         if (bounds != Rect(current.left, current.top, current.right, current.bottom)) return false
-        if (node.hintText?.isNotBlank() == true && controlLabel(node.hintText) != target.label) return false
+        if (node.hintText?.isNotBlank() == true && controlLabel(node.hintText, personal) != target.label) return false
         return node.isEditable && !node.isShowingHintText && node.text?.toString() == expected
     }
 }
@@ -658,5 +666,5 @@ private fun scrollActions(actions: List<Int>): Map<ScrollDirection, Int> = build
     }
 }
 
-internal fun Node.controlName(editor: Boolean, empty: Boolean, associated: CharSequence?): String? =
-    controlName(if (editor) null else text, hintText, contentDescription, associated, editor, empty)
+internal fun Node.controlName(editor: Boolean, empty: Boolean, associated: CharSequence?, personal: Boolean = false) =
+    controlName(if (editor) null else text, hintText, contentDescription, associated, editor, empty, personal)

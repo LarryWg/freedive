@@ -51,6 +51,7 @@ class ControlActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         preparePipWindow()
+        FormProfile.load(this)
         with(ControlViews(this)) {
             val header = LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -334,6 +335,10 @@ class ControlActivity : Activity() {
             return cancel(R.string.model_invalid)
         }
         hideKeyboard()
+        if (wantsCamera(text)) {
+            goal.text.clear()
+            return openCamera(fromPip = false)
+        }
         val service = ControlService.connected
         if (service == null) {
             if (ModelSession.current != null) requestPlan() else accessSettings()

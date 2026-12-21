@@ -4,6 +4,11 @@
             android:theme="@android:style/Theme.Material.Light.NoActionBar"
             android:excludeFromRecents="true"
             android:exported="true" />
+        <activity android:name="dev.freedive.FormFixtureActivity"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:windowSoftInputMode="stateHidden|adjustPan"
+            android:excludeFromRecents="true"
+            android:exported="true" />
         <activity android:name="dev.freedive.GestureTargetActivity"
             android:theme="@android:style/Theme.Material.Light.NoActionBar"
             android:excludeFromRecents="true"

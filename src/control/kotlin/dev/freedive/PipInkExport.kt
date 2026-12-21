@@ -52,7 +52,9 @@ internal fun InkDrawing.writePng(output: OutputStream): Boolean {
 }
 
 // Call off the main thread after the user taps Save.
-internal fun Context.saveDrawing(drawing: InkDrawing): Boolean {
+internal fun Context.saveDrawing(drawing: InkDrawing) = savePicture { drawing.writePng(it) }
+
+internal fun Context.savePicture(write: (OutputStream) -> Boolean): Boolean {
     val resolver = contentResolver
     val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     val details = ContentValues().apply {
@@ -66,7 +68,7 @@ internal fun Context.saveDrawing(drawing: InkDrawing): Boolean {
     try {
         val item = resolver.insert(images, details) ?: return false
         pending = item
-        if (resolver.openOutputStream(item, "w")?.use { drawing.writePng(it) } != true) return false
+        if (resolver.openOutputStream(item, "w")?.use(write) != true) return false
         details.clear()
         details.put(MediaStore.Images.Media.IS_PENDING, 0)
         published = resolver.update(item, details, null, null) == 1

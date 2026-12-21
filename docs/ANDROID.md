@@ -58,6 +58,10 @@ Ask `Draw a curious little otter holding a flower`. With Quick navigation on, Pi
 
 To draw inside a compatible app, open a blank canvas and name it in your request. The app must expose a visible, unobstructed drawing area through Accessibility. Review the proposed stroke count before allowing it. The receiving app supplies the brush and handles saving. [Drawing behavior and limits](control-commands.md#drawing).
 
+### Camera
+
+Open Pip's options and tap **Camera**, or say `Look through the camera`. Pip reads text in the live view on the phone, and you can tap a line to hear or copy it. Tap **Ask** to send a question with the recognized text to your model. A photo is sent only when you include it for that question. Pip is not a navigation or safety aid. [Camera reading, privacy and limits](camera.md).
+
 ## Phone tools
 
 Open **Settings → Phone tools** in Control. Try `18 × 4`, `5 miles to km` or `Open Wi-Fi settings`. See [timers, places, calendar, selected text, shortcuts and app lookup](phone-tools.md) and the [command languages](languages.md).
@@ -74,7 +78,7 @@ In **Assist**, select **Freedive Assist** as the default digital assistant. Invo
 
 Use Python 3.10+ for the smoke tests. [Device tests](device-testing.md) cover the real model and physical-phone checks. The [Android workflow](../.github/workflows/android.yml) includes permission checks, smoke tests and the device matrix.
 
-Control includes OkHttp and Okio for [model sessions](custom-models.md#sessions-and-streaming) and the [WebRTC Android SDK](https://github.com/webrtc-sdk/android) for live calls. Their [notices and licenses](../src/control/assets/licenses/NETWORK-NOTICES.txt) ship in the APK under `assets/licenses`.
+Control includes OkHttp and Okio for [model sessions](custom-models.md#sessions-and-streaming) and the [WebRTC Android SDK](https://github.com/webrtc-sdk/android) for live calls. Their [notices and licenses](../src/control/assets/licenses/NETWORK-NOTICES.txt) ship in the APK under `assets/licenses`. The camera uses CameraX and ML Kit text recognition. See the [camera notices](../src/control/assets/licenses/CAMERA-NOTICES.txt).
 
 Control unit tests check model replies with the platform JSON parser through [Robolectric](https://github.com/robolectric/robolectric) (MIT, tests only). The first run downloads its Android 15 runtime, about 200 MB, to `~/.m2`.
 

@@ -79,6 +79,7 @@ class ControlService : AccessibilityService() {
         if (connected === this) return
         connection = WeakReference(this)
         registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        FormProfile.load(this)
     }
 
     internal fun layout(width: Int = LayoutParams.WRAP_CONTENT) = LayoutParams(

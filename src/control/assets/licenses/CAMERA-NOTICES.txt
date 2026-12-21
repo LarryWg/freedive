@@ -1,0 +1,19 @@
+Freedive Control camera libraries
+
+CameraX 1.5.3 (camera-core, camera-camera2, camera-lifecycle, camera-view,
+camera-mlkit-vision)
+Copyright The Android Open Source Project
+https://developer.android.com/jetpack/androidx/releases/camera
+
+CameraX is distributed under the Apache License, Version 2.0.
+The full license is included in Apache-2.0.txt in this directory.
+
+ML Kit Text Recognition v2 through Google Play services
+play-services-mlkit-text-recognition 19.0.2
+play-services-mlkit-text-recognition-chinese 16.0.2
+https://developers.google.com/ml-kit/vision/text-recognition/v2
+
+The recognition models are downloaded by Google Play services and are not
+included in this APK. ML Kit is provided by Google under the ML Kit Terms of
+Service.
+https://developers.google.com/ml-kit/terms

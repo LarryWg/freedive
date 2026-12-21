@@ -1,0 +1,72 @@
+<resources>
+    <item type="id" name="screen_camera" />
+    <item type="id" name="camera_preview" />
+    <item type="id" name="camera_overlay" />
+    <item type="id" name="camera_close" />
+    <item type="id" name="camera_pip" />
+    <item type="id" name="camera_answer" />
+    <item type="id" name="camera_speak" />
+    <item type="id" name="camera_copy" />
+    <item type="id" name="camera_dismiss" />
+    <item type="id" name="camera_status" />
+    <item type="id" name="camera_read" />
+    <item type="id" name="camera_ask" />
+    <item type="id" name="camera_freeze" />
+    <item type="id" name="camera_save" />
+    <item type="id" name="camera_photo" />
+    <item type="id" name="camera_prompt" />
+    <item type="id" name="camera_stop" />
+    <item type="id" name="camera_rationale" />
+    <item type="id" name="camera_continue" />
+    <item type="id" name="camera_settings" />
+    <item type="id" name="camera_retry" />
+    <style name="CameraTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:colorAccent">@color/pip_iris</item>
+        <item name="android:fontFamily">@font/pip_sans</item>
+    </style>
+    <string name="camera_open">Camera</string>
+    <string name="camera_title">Look through the camera</string>
+    <string name="camera_rationale">Pip reads text in the live view on this phone. The camera stays off until you continue. Frames stay in memory, and nothing is saved unless you tap Save. Pip is not a navigation or safety aid.</string>
+    <string name="camera_continue">Turn on camera</string>
+    <string name="camera_blocked">Camera access is off for Freedive. Allow it in app settings to continue.</string>
+    <string name="camera_settings">Open app settings</string>
+    <string name="camera_unavailable">The camera couldn’t start.</string>
+    <string name="camera_view">Camera view with recognized text</string>
+    <string name="camera_close">Close camera</string>
+    <string name="camera_pip">Ask Pip by voice</string>
+    <string name="camera_looking">Looking for text…</string>
+    <string name="camera_no_text">No text in view yet. Hold the phone steady.</string>
+    <string name="camera_tap_hint">Tap text to hear it or copy it.</string>
+    <string name="camera_ask_hint">Ask a question about the text in view.</string>
+    <string name="camera_read">Read</string>
+    <string name="camera_ask">Ask</string>
+    <string name="camera_freeze">Freeze</string>
+    <string name="camera_resume">Resume</string>
+    <string name="camera_frozen">Frame paused. The camera is off until you tap Resume.</string>
+    <string name="camera_save">Save</string>
+    <string name="camera_saved">Saved to Pictures/Freedive.</string>
+    <string name="camera_save_failed">Couldn’t save. Try again.</string>
+    <string name="camera_speak">Read aloud</string>
+    <string name="camera_copy">Copy</string>
+    <string name="camera_copied">Copied</string>
+    <string name="camera_dismiss">Dismiss</string>
+    <string name="camera_no_voice">No offline voice is installed for this language. You can still copy the text.</string>
+    <string name="camera_hint">Ask about what the camera sees</string>
+    <string name="camera_send">Send question</string>
+    <string name="camera_listening">Listening…</string>
+    <string name="camera_photo">Include photo with this question</string>
+    <string name="camera_photo_failed">Couldn’t attach the photo. Nothing was sent.</string>
+    <string name="camera_sends">Sends your question and the text Pip reads to %1$s. Text that looks like an email, link or long number stays on the phone.</string>
+    <string name="camera_sends_photo">Sends your question, the text Pip reads and this photo to %1$s.</string>
+    <string name="camera_no_model">Choose a model in Freedive to ask questions. Reading stays on the phone.</string>
+    <string name="camera_ocr_preparing">Getting text recognition ready…</string>
+    <string name="camera_ocr_failed">Text recognition couldn’t download. Check your connection and try again.</string>
+    <string name="camera_ocr_unsupported">Reading text needs Google Play services, which this phone doesn’t have.</string>
+    <string name="camera_retry">Try again</string>
+    <string name="camera_needs_photo">Text recognition isn’t ready. Include the photo to ask about this view.</string>
+    <string name="camera_no_reader">Text recognition isn’t ready and %1$s doesn’t accept photos here, so you can’t ask yet.</string>
+    <string name="camera_marked">%1$s. Marked by Pip. %2$s</string>
+</resources>

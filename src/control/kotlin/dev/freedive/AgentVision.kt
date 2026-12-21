@@ -49,7 +49,7 @@ internal fun ControlService.agentImage(
     }
 }
 
-private fun Bitmap.jpegThumbnail(): String? {
+internal fun Bitmap.jpegThumbnail(): String? {
     val ratio = minOf(1f, 960f / maxOf(width, height))
     val resized = scale((width * ratio).roundToInt(), (height * ratio).roundToInt(), filter = true)
     return try {
