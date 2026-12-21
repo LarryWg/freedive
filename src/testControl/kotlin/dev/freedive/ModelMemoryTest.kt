@@ -106,6 +106,14 @@ class ModelMemoryTest {
         assertEquals(ModelResume.SIGN_IN, chat.resume)
     }
 
+    @Test fun aPairedComputerIsNotRestored() {
+        val prefs = MemoryPrefs()
+        val paired = PlannerConfig("https://192.168.1.20:8443/v1", "local-example", "example-pairing-token",
+            provider = ModelProvider.PAIRED, pin = ByteArray(32) { 7 })
+        prefs.saveModel(paired, null)
+        assertNull(prefs.savedModel())
+    }
+
     @Test fun forgetClearsOnlyTheModel() {
         val prefs = MemoryPrefs(mutableMapOf("quick_navigation" to false))
         prefs.saveModel(local, TokenRates.parse("1", "1"))

@@ -76,7 +76,8 @@ internal fun SharedPreferences.savedModel(): SavedModel? = try {
     val url = if (provider == ModelProvider.CUSTOM) getString("model_url", null) else provider?.url
     val effort = getString("model_effort", null)
     when {
-        provider == null || model == null || access == null || url == null -> null
+        // A paired computer needs its certificate pin, which is never saved. Scan the code again.
+        provider == null || provider == ModelProvider.PAIRED || model == null || access == null || url == null -> null
         provider == ModelProvider.PHONE && model != PlannerConfig.PHONE_MODEL -> null
         provider == ModelProvider.CUSTOM && PlannerConfig(url, model).modelsEndpoint == null -> null
         effort != null && !effort.validModelId() -> null
@@ -94,6 +95,10 @@ internal val Context.modelMemory: SharedPreferences
 // Returns false when a key that should be remembered could not be saved.
 internal fun Context.rememberModel(config: PlannerConfig, rates: TokenRates?, keepKey: Boolean = false): Boolean {
     val vault = keyVault
+    if (config.provider == ModelProvider.PAIRED) {
+        forgetRememberedModel()
+        return true
+    }
     modelMemory.saveModel(config, rates)
     if (!keepKey || config.token.isEmpty() || config.account != null) {
         vault.forget()
