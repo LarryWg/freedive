@@ -76,6 +76,14 @@ In Pip **Settings**, open **Task history** and turn on **Keep task history**. It
 
 Tap a task to see its steps. **Run again** starts a new task with the same goal. Nothing is replayed: Pip reads the screen again, previews each step and asks for approval as usual. **Clear history** or turning the setting off deletes the saved tasks. History is excluded from Android backups and device transfers.
 
+## Routines
+
+Open a task that ended with **Done** in [Task history](#task-history) and tap **Save as routine**. A routine keeps a name, the goal and the steps Pip took without asking: opening an app, tapping a label, scrolling, Back and Home. If the task typed text, needed your approval or used any other step, the routine keeps only the goal. Pip saves up to 20 routines on this phone, outside Android backups. Clearing history keeps them.
+
+Open **Routines** in Pip **Settings** to run, rename or delete one. **Run** starts a new task with the same goal. Pip tries each saved step on the current screen and previews it. A step runs only if the same app is open, exactly one row has the same label, no text field is filled or focused, the keyboard is hidden and the tap needs no approval. Pip checks the screen again before acting, and **Stop** works as usual. At the first difference, the model continues the goal from the current screen and its history shows which steps ran. Each step counts toward the [action limits](#pause-review-and-stop). Approvals are never reused.
+
+Turn on **Show on the app icon** to add up to 4 routines to the Freedive icon menu. A shortcut opens Pip with that routine and runs nothing while the phone is locked. Deleting a routine also removes its shortcut.
+
 ## Across apps
 
 Open Pip from the floating button, the **Ask Pip** Quick Settings tile or the launcher shortcut. You can also select Freedive as your Android assistant. If the app changes as the prompt opens, tap the handle again over the app you want.

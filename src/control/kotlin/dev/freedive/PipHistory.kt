@@ -159,6 +159,11 @@ class PipHistory : Activity() {
             line(button(R.string.history_run_again, R.id.history_run_again, primaryText).apply {
                 setOnClickListener { runAgain(record.goal) }
             }, 10)
+            if (record.outcome == TaskOutcome.DONE) {
+                line(button(R.string.routine_save, R.id.history_save_routine).apply {
+                    setOnClickListener { saveRoutine(record) }
+                }, 10)
+            }
             line(button(R.string.close).apply { setOnClickListener { dialog.dismiss() } })
         }.apply { background = null })
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -175,6 +180,23 @@ class PipHistory : Activity() {
             null -> accessSettings()
             true -> moveTaskToBack(true)
             false -> Toast.makeText(this, R.string.control_unavailable, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // Clearing history keeps saved routines.
+    private fun saveRoutine(record: TaskRecord) {
+        details?.dismiss()
+        askRoutineName(record.goal.take(60), R.string.routine_save) { name ->
+            val routine = record.toRoutine(name, System.currentTimeMillis())
+                ?: return@askRoutineName Toast.makeText(this, R.string.routine_invalid, Toast.LENGTH_LONG).show()
+            changeRoutines({ add(routine) }) { added, _ ->
+                val message = when {
+                    !added -> R.string.routine_full
+                    routine.steps.isEmpty() -> R.string.routine_saved_goal
+                    else -> R.string.routine_saved
+                }
+                Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+            }
         }
     }
 

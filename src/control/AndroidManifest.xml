@@ -37,6 +37,7 @@
         <activity android:name=".PipEntrySettings" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PipSettings" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PipHistory" android:exported="false" android:theme="@style/PipTheme" />
+        <activity android:name=".PipRoutines" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".LiveSettings" android:exported="false" android:theme="@style/PipTheme" />
         <service android:name=".LiveCallService" android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" android:stopWithTask="true" />
