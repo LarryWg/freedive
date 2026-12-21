@@ -1,0 +1,42 @@
+<resources>
+    <string name="setup_guide">Setup guide</string>
+    <string name="setup_guide_detail">Model, Accessibility and a first request</string>
+    <string name="setup_progress">Step %1$d of %2$d</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_later">Not now</string>
+    <string name="setup_done">Done</string>
+    <string name="setup_welcome">Say or type a goal. Pip shows what it will do in your apps, then does it while you watch.</string>
+    <string name="setup_safety">Pip only acts after you ask. Tap the red square to stop anytime.</string>
+    <string name="setup_model_detail">Pip uses a model to understand your requests. Pick one you already have. You can change it later in Settings.</string>
+    <string name="setup_using">Using %1$s</string>
+    <string name="setup_local">Free and private: run a model on your computer</string>
+    <string name="setup_access_title">Allow Pip to see and tap</string>
+    <string name="setup_access_sent">Nothing is sent until you ask. Then your model receives your request. With Agent mode on, it also receives the visible text at each step. Screenshots are a separate choice. Gemini Nano keeps everything on this phone.</string>
+    <string name="setup_access_off">Turn off Freedive Control in Accessibility to disconnect Pip.</string>
+    <string name="setup_understand">I understand what Pip can see and send</string>
+    <string name="setup_access_on">Freedive Control is on</string>
+    <string name="setup_restricted">Installed the APK yourself? Android may restrict this setting. Check where the APK came from before you allow it.</string>
+    <string name="setup_restricted_link">Android’s guidance</string>
+    <string name="setup_try_title">Try it</string>
+    <string name="setup_try_detail">Tap a request to start it. Pip appears over your apps.</string>
+    <string name="setup_try_model">Choose a model first.</string>
+    <string name="setup_try_access">Allow Pip to see and tap first.</string>
+    <string name="setup_try_timer">Where is the timer in Clock?</string>
+    <string name="setup_try_leaves">Why do leaves change color?</string>
+    <string name="setup_agent_off">Off · Turn on for tasks that need your screen</string>
+    <string name="setup_agent_on">On · Shares screen text during a task</string>
+    <string name="setup_try_later">Later, tap Pip over any app to type or speak.</string>
+    <item type="id" name="setup_guide" />
+    <item type="id" name="setup_welcome" />
+    <item type="id" name="setup_skip" />
+    <item type="id" name="setup_back" />
+    <item type="id" name="setup_next" />
+    <item type="id" name="setup_model" />
+    <item type="id" name="setup_local" />
+    <item type="id" name="setup_understand" />
+    <item type="id" name="setup_access_state" />
+    <item type="id" name="setup_status" />
+    <item type="id" name="setup_finish" />
+    <item type="id" name="setup_agent" />
+</resources>

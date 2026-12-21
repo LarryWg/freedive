@@ -192,9 +192,23 @@ class ModelSettings : Activity() {
         if (intent.action == LiveSettings.CHOOSE_PLANNER) {
             return configure(ModelProvider.OPENAI, previous?.takeIf { it.config.provider == ModelProvider.OPENAI })
         }
+        val start = ModelProvider.entries.firstOrNull { it.name == intent.getStringExtra(PROVIDER) }
+        val group = intent.getIntExtra(GROUP, 0)
+        if (state == null && (start != null || group != 0)) return begin(start, group)
         val account = previous?.config?.account
         if (account != null) connected(account, previous.config.model)
         else if (previous == null) providers() else configure(previous.config.provider, previous)
+    }
+
+    // The setup guide opens one choice directly.
+    private fun begin(provider: ModelProvider?, group: Int) {
+        if (provider == ModelProvider.PHONE) return configure(provider, null)
+        providers()
+        when (provider) {
+            ModelProvider.CHATGPT, ModelProvider.OPENROUTER -> onReturn = { signIn(provider) }
+            null -> if (group == R.id.model_keys || group == R.id.model_servers) findViewById<View>(group).performClick()
+            else -> Unit
+        }
     }
 
     private fun providers(problem: Int? = null): Unit = with(ControlViews(this)) {
@@ -791,5 +805,10 @@ class ModelSettings : Activity() {
         cancelLogin()
         worker.shutdown()
         super.onDestroy()
+    }
+
+    internal companion object {
+        const val PROVIDER = "dev.freedive.PROVIDER"
+        const val GROUP = "dev.freedive.GROUP"
     }
 }

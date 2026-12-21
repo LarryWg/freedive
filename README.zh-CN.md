@@ -28,6 +28,8 @@
 3. 在 Freedive 设置中打开**智能体模式**，允许模型查看屏幕上可见的文字和控件。Android 14 及以上版本还可单独开启截屏分享。两项功能默认关闭。
 4. 轻点**显示 Pip**，打开另一个应用，再轻点悬浮的 Pip。输入“打开我的通讯录”，或轻点麦克风说出这句话。也可以通过[快捷设置中的「问问 Pip」或助理手势](docs/ANDROID.md#optional-assistant)唤起 Pip。
 
+首次启动时，设置向导会带你完成第 1、2 步并试一个请求。之后可在**设置 → 设置向导**中再次打开。
+
 [观看 GPT](https://larrywg.github.io/freedive/#run) · [观看 Qwen](https://larrywg.github.io/freedive/#qwen) · 两段 Android 模拟器录屏均以原速播放。
 
 要连续说出多个指令，请开启**[任务完成后继续聆听](docs/ANDROID.md#voice)**，然后轻点一次麦克风。每条指令都是独立的新任务。轻点停止即可结束。
