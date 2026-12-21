@@ -1,0 +1,17 @@
+<resources>
+    <string name="share_title">问问 Pip</string>
+    <string name="share_hint">就此提问…</string>
+    <string name="share_send">发送问题</string>
+    <string name="share_explain">解释一下</string>
+    <string name="share_translate">翻译一下</string>
+    <string name="share_summarize">总结一下</string>
+    <string name="share_trimmed">Pip 只会发送前 4,000 个字符。</string>
+    <string name="share_picture">分享的图片</string>
+    <string name="share_picture_consent">随问题发送这张图片</string>
+    <string name="share_picture_detail">仅适用于下一次请求。图片可能包含隐私信息。</string>
+    <string name="share_picture_unsupported">此模型无法读取图片。若要询问图片，请选择支持图片的模型。</string>
+    <string name="share_picture_needed">勾选“发送这张图片”后即可询问。</string>
+    <string name="share_picture_error">Pip 无法打开这张图片。</string>
+    <string name="share_nothing">分享一段文字或一张图片，即可向 Pip 提问。</string>
+    <string name="share_answer_only">Pip 只能回答关于你分享内容的问题。</string>
+</resources>

@@ -273,7 +273,8 @@ internal class PlannerClient(
 
     fun next(turn: AgentTurn, delta: ((String) -> Unit)? = null): PlannerResult {
         claim()?.let { return PlannerResult(error = it) }
-        if (!validAgentGoal(turn.goal) || turn.image != null && (!config.supportsVision || turn.screen == null)) {
+        if (!validAgentGoal(turn.goal) || turn.image != null &&
+            (if (turn.shared != null) !sharedImageAllowed(config) else !config.supportsVision || turn.screen == null)) {
             return PlannerResult(error = PlannerError.REFUSED)
         }
         return complete(turn.goal, emptyList(), turn, delta)

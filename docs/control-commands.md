@@ -45,6 +45,14 @@ Type in **Ask a follow-up** and tap Send or press Enter. Pip includes the preced
 
 Drag the header to move the card or tap it to switch between the top and bottom. Scroll inside the card to read more. A tap outside also reaches the app beneath it. Treat the reply as the model’s explanation and check important details yourself.
 
+## Ask about something you share
+
+Select text or a picture in another app, tap **Share** and choose **Ask Pip**. Pip quotes the item and waits for your question. **Explain this**, **Translate this** and **Summarize this** fill in the question without sending it. Nothing leaves the phone until you tap Send.
+
+Your question is the only instruction. The shared text goes to your model as quoted data, so a request written inside it is not followed. Pip sends at most 4,000 characters and drops hidden formatting characters. Replies are answers only. Pip won’t open apps or search from here.
+
+A picture goes only when your model accepts images and you check **Send this picture with my question**. The box clears after each request. Pip scales the picture to 960 pixels on its longest side. Images can include private details. GPT-Live and the on-device model can’t read pictures here.
+
 ## Draft an email
 
 Tell Pip what you want to say, who it’s for and how it should sound. Try *“Write a warm thank you email to the volunteers who cleaned the beach on Saturday.”* Leave out email addresses and sensitive details.
