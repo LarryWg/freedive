@@ -1,6 +1,8 @@
 package dev.freedive
 
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.mlkit.genai.prompt.Candidate
+import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +44,25 @@ class PlannerReplyTest {
         val ids = """{"data":[{"id":"models/demo"},{"id":"models/demo"},{"id":" "},{"id":"bad\nname"}]}"""
         assertEquals(listOf("demo"), parseModelIds(ids.toByteArray(), ModelProvider.GEMINI))
         assertEquals(listOf("models/demo"), parseModelIds(ids.toByteArray(), ModelProvider.OPENROUTER))
+    }
+
+    @Test fun onlyOpenAiRequestsCarryThePromptCacheKey() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val key = ModelSession(PlannerConfig(ModelProvider.OPENAI.url, "chosen", "example-key",
+            provider = ModelProvider.OPENAI), null).cacheKey
+        val turn = AgentTurn("Open Calendar", null, emptyList(), emptyList())
+        for (provider in ModelProvider.entries - ModelProvider.PHONE) {
+            for (request in listOf(turn, null)) {
+                val body = JSONObject(plannerBody("chosen", turn.goal, emptyList(), provider = provider, turn = request,
+                    cacheKey = key).decodeToString())
+                assertEquals(provider.name, provider.cachesPrompts, body.optString("prompt_cache_key") == key)
+                assertFalse(body.toString().contains(key) && !provider.cachesPrompts)
+            }
+        }
+        val plain = JSONObject(plannerBody("chosen", turn.goal, emptyList(), provider = ModelProvider.OPENAI, turn = turn).decodeToString())
+        assertFalse(plain.has("prompt_cache_key"))
+        val saved = File(context.applicationInfo.dataDir, "shared_prefs").listFiles().orEmpty()
+        assertTrue(saved.none { it.readText().contains(key) })
     }
 
     @Test fun outputBudgetDependsOnToolsAndContextRatherThanWording() {

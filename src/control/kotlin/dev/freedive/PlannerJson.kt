@@ -136,9 +136,13 @@ private fun geminiEffort(model: String): String? = when (model.removePrefix("mod
     else -> null
 }
 
+// Other compatible servers may reject unknown fields.
+internal val ModelProvider.cachesPrompts get() = this == ModelProvider.OPENAI || this == ModelProvider.CHATGPT
+
 internal fun plannerBody(
     model: String, goal: String, labels: List<String>, noThinking: Boolean = false,
-    provider: ModelProvider = ModelProvider.CUSTOM, turn: AgentTurn? = null, effort: String? = null
+    provider: ModelProvider = ModelProvider.CUSTOM, turn: AgentTurn? = null, effort: String? = null,
+    cacheKey: String? = null
 ): ByteArray {
     val messages = turn?.messages(provider) ?: plannerMessages(goal, labels, noThinking && provider != ModelProvider.CHATGPT)
     if (provider == ModelProvider.CHATGPT) {
@@ -149,12 +153,14 @@ internal fun plannerBody(
         if (turn != null && effort in listOf("none", "minimal", "low")) {
             request.put("reasoning", JSONObject().put("effort", effort))
         }
+        cacheKey?.let { request.put("prompt_cache_key", it) }
         return request.toString().toByteArray()
     }
     val request = JSONObject()
         .put("model", model)
         .put("messages", messages)
         .put("stream", turn != null)
+    if (provider.cachesPrompts) cacheKey?.let { request.put("prompt_cache_key", it) }
     val tokens = outputBudget(turn)
     if (provider == ModelProvider.OPENAI) {
         request.put("max_completion_tokens", tokens)

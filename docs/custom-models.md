@@ -103,6 +103,7 @@ Other connections and unrecognized model IDs use provider defaults. Models can i
 - With **Agent mode** on, a screen request can include visible labels and their action types, the current app name, apps mentioned in the goal and recent results. Filled editor values are omitted from the text list. Visible text elsewhere can still contain private information.
 - For an explicit launch or a tab in a named app, such as *“Show me the Saved tab in Sketch Pad”*, Pip can request the launch without sending rows, images or history from the previous app. The model still chooses whether to open the named app. Pip checks the new screen before taking another step.
 - **Share screenshots** samples the active app on Android 14+ during a task. A request-based model receives a checked image with a screen observation. A Realtime session with **Live mode** enabled can receive changing frames as the task runs. Android can deny capture. Pip omits the image when its checks fail. Text filtering cannot remove every private detail from an image.
+- OpenAI and ChatGPT requests include a random cache key so OpenAI can reuse repeated instructions. Pip keeps it in memory and creates a new one each time you choose a model, sign in or switch accounts. It isn't derived from your goal, screen or account.
 - Credentials stay in memory for the session. Use **Forget model** for a manual connection or **Sign out** for an account. A provider can retain requests according to its own terms.
 
 ## Cost and limits
