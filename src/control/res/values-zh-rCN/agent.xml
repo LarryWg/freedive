@@ -102,4 +102,9 @@
     <string name="agent_swipe_left">向左滑动</string>
     <string name="agent_swipe_right">向右滑动</string>
     <string name="agent_swipe_area">在“%2$s”内%1$s</string>
+    <string name="agent_tap_spot">点按标记的位置</string>
+    <string name="agent_vision_off">此应用没有标注控件。开启“分享截屏”后 Pip 才能查看。</string>
+    <string name="agent_vision_unsupported">此应用没有标注控件。查看它需要安卓 14 和支持图片的模型。</string>
+    <string name="agent_screenshot_blocked">此应用禁止截屏，Pip 无法查看。</string>
+    <string name="agent_vision_unchecked">Pip 无法读取此应用，请自行查看结果。</string>
 </resources>

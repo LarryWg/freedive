@@ -111,4 +111,9 @@
     <string name="agent_swipe_left">Swipe left</string>
     <string name="agent_swipe_right">Swipe right</string>
     <string name="agent_swipe_area">%1$s inside “%2$s”</string>
+    <string name="agent_tap_spot">Tap the marked spot</string>
+    <string name="agent_vision_off">This app doesn’t label its controls. Turn on Share screenshots so Pip can look.</string>
+    <string name="agent_vision_unsupported">This app doesn’t label its controls. Looking at it needs Android 14 and a model that accepts images.</string>
+    <string name="agent_screenshot_blocked">This app blocks screenshots, so Pip can’t look at it.</string>
+    <string name="agent_vision_unchecked">Pip can’t read this app, so check the result yourself.</string>
 </resources>

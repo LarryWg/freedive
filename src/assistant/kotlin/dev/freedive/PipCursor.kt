@@ -40,6 +40,7 @@ internal class PipCursor(context: Context) : View(context) {
         swipe: PointF? = null,
         indicate: Boolean = false,
         above: Boolean = false,
+        pointFor: Long = 5_000L,
         arrived: () -> Unit
     ) {
         clear()
@@ -98,7 +99,7 @@ internal class PipCursor(context: Context) : View(context) {
                         pointingSince = SystemClock.uptimeMillis()
                         alpha = 1f
                         tilt = 0f
-                        postDelayed(dismiss, 5_000L)
+                        postDelayed(dismiss, pointFor)
                     }
                     arrived()
                 }

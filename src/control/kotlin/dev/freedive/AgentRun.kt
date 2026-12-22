@@ -61,6 +61,9 @@ internal class AgentRun(
     private var launchReview: ControlScreen? = null
     private val checkedScreen get() = screen?.source ?: launchReview
     private var plannedWithImage = false
+    // Set only for a turn that offered taps by image coordinates.
+    private var picture: ScreenImage? = null
+    private var tappedPicture = false
     private var output: ControlTarget? = null
     private var phase = Phase.STARTING
     private var reviewingLaunch = false
@@ -276,8 +279,9 @@ internal class AgentRun(
         if (!guard()) return
         screen = fresh
         if (finishSearch(fresh)) return
+        val unlabeled = fresh.source.needsVision()
         if (vision && fresh.source.visionSafe) {
-            feed?.imageFor(fresh)?.let { return plan(it) }
+            if (!unlabeled) feed?.imageFor(fresh)?.let { return plan(it) }
             feed?.follow(null)
             val token = generation
             val onBusy: (() -> Unit)? = if (!retryBusy) null else ({
@@ -290,15 +294,19 @@ internal class AgentRun(
                     }
                 }
             })
-            service.agentImage(current, onBusy) { image ->
-                if (!active || token != generation || !guard()) return@agentImage
-                if (image == null) return@agentImage plan(null)
+            service.agentCapture(current, onBusy) { capture ->
+                if (!active || token != generation || !guard()) return@agentCapture
+                val image = capture.imageFor(fresh.source, model.config.supportsVision, vision)
+                if (image == null) {
+                    if (unlabeled && capture == ScreenCapture.Secure) return@agentCapture fail(VisionGap.SECURE.message)
+                    return@agentCapture plan(null)
+                }
                 read({ tree.agentObservation(current, ::valid) }) check@{ result ->
                     if (!guard()) return@check
                     val after = result?.screen ?: return@check fail(R.string.agent_private)
                     if (after.requiresPerson()) return@check fail(R.string.agent_challenge)
                     if (!fresh.source.canRefresh(after)) return@check fail(R.string.agent_focus)
-                    if (!result.retried && fresh.canShareImage(after)) plan(image)
+                    if (!result.retried && fresh.canShareImage(after)) plan(image.data, image.takeIf { unlabeled })
                     else {
                         screen = after.forAgent(fresh.app)
                         plan(null)
@@ -308,18 +316,20 @@ internal class AgentRun(
         } else plan(null)
     }
 
-    private fun plan(image: String?) {
+    private fun plan(image: String?, taps: ScreenImage? = null) {
         if (!guard()) return
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
         plannedWithImage = image != null
+        picture = taps
         // A goal-only turn must also leave the Realtime side channel paused.
         feed?.follow(if (observing) source?.takeUnless(tree::isSettings)?.windowId else null)
         screen?.let { journal.rememberSelection(it, goal, namedApps) }
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
             checkNumber, journal.progressed, previous = previous, availableApps = availableApps,
-            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null)
+            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null,
+            tapAt = taps != null)
         val early = prepared
         val status = if (image != null) R.string.agent_seeing else R.string.agent_thinking
         strip.update(PipMood.THINKING, heading, text(status), pauseButton, clicked = ::pause)
@@ -428,6 +438,7 @@ internal class AgentRun(
             return fail(R.string.agent_manual)
         }
         if (action == AgentAction.Blocked) {
+            if (observing) unseen()?.let { return fail(it) }
             return fail(when {
                 journal.feedback != null -> lastIssue
                 observing -> R.string.agent_manual
@@ -483,7 +494,13 @@ internal class AgentRun(
             else -> {
                 if (current == null) return fail(if (sharing) R.string.agent_manual else R.string.agent_needs_screen)
                 when (action) {
-                    is AgentAction.Done -> finishWithEvidence(action.evidence)
+                    is AgentAction.Done -> {
+                        // Labels can still verify a result. Only an unreadable one is left to the user.
+                        if (picture != null && tappedPicture && output == null && !current.evidence(action.evidence)) {
+                            finish(text(R.string.agent_vision_unchecked), PipMood.PAUSED)
+                        } else finishWithEvidence(action.evidence)
+                    }
+                    is AgentAction.TapAt -> tapAt(action, current)
                     AgentAction.Submit -> submitFocusedSearch(current)
                     is AgentAction.Swipe, is AgentAction.Drag -> gesture(action, current)
                     AgentAction.Wait -> {
@@ -558,6 +575,13 @@ internal class AgentRun(
             if (!isValidAnswer(action, current)) return@read fail(R.string.agent_focus)
             show(current)
         }
+    }
+
+    // Explain why Pip can't look at a screen whose tree names too little.
+    private fun unseen(): Int? {
+        val current = screen?.source ?: return null
+        if (picture != null || !current.needsVision()) return null
+        return visionGap(current, model.config.supportsVision, vision)?.message
     }
 
     private fun finishWithEvidence(quote: String, keepCursor: Boolean = false, selectedIn: AgentScreen? = null) {
@@ -668,6 +692,7 @@ internal class AgentRun(
     }
 
     private fun refreshPlan() {
+        service.clearCursor()
         retry("The screen changed. No action was taken. Use the updated IDs for the next action.", R.string.agent_focus)
     }
 
@@ -1278,6 +1303,50 @@ internal class AgentRun(
         }
     }
 
+    private fun tapAt(action: AgentAction.TapAt, current: AgentScreen) {
+        val image = picture
+        if (image == null) {
+            unseen()?.let { return fail(it) }
+            return retry("This screen names its controls. Use a row ID.")
+        }
+        val point = image.spot(action.x, action.y) ?: return fail(R.string.agent_focus)
+        if (current.source.tapAtDecision(point) == Decision.MANUAL) return fail(R.string.agent_manual)
+        val size = service.size / 2
+        val spot = ControlTarget("", ControlNode("tapAt", 0, null, null, null),
+            point.x - size, point.y - size, point.x + size, point.y + size)
+        strip.reveal(spot)
+        service.markPoint(point, APPROVAL_MS)
+        val label = text(R.string.agent_tap_spot)
+        preview(action, label, Decision.REVIEW) {
+            val origin = source ?: return@preview fail(R.string.agent_focus)
+            val token = generation
+            fun running() = generation == token && valid()
+            // The tree can stay the same while a canvas redraws. Compare a fresh picture too.
+            fun recheck(retryBusy: Boolean) {
+                val busy: (() -> Unit)? = if (!retryBusy) null else ({ later(400) { recheck(false) } })
+                service.agentCapture(origin, busy) { capture ->
+                    if (!active || token != generation || !guard()) return@agentCapture
+                    val now = capture.imageFor(current.source, model.config.supportsVision, vision)
+                    if (now == null || !image.sameScreen(now)) return@agentCapture fail(R.string.agent_focus)
+                    service.fly(spot, ControlStep.TapAt(point.x, point.y)) {
+                        if (!guard()) return@fly
+                        phase = Phase.CHECKING
+                        pendingClick = true
+                        feed?.follow(null)
+                        service.agentTapAt(origin, current.source, point, { strip.bounds }, ::running) { sent ->
+                            if (!active || generation != token) return@agentTapAt
+                            pendingClick = false
+                            if (!sent) return@agentTapAt fail(R.string.agent_focus)
+                            tappedPicture = true
+                            outcome(current, "tapAt [${action.x},${action.y}]", tapped = true, pictured = true)
+                        }
+                    }
+                }
+            }
+            recheck(true)
+        }
+    }
+
     private fun submitFocusedSearch(current: AgentScreen) {
         if (current.source.searchField == null) return retry("No focused Search key. Use a visible control if available.")
         val origin = source ?: return fail(R.string.agent_focus)
@@ -1293,7 +1362,7 @@ internal class AgentRun(
 
     private fun outcome(
         before: AgentScreen, summary: String, entry: VerifiedEntry? = null,
-        tapped: Boolean = false, selection: ControlTarget? = null, submit: Boolean = false
+        tapped: Boolean = false, selection: ControlTarget? = null, submit: Boolean = false, pictured: Boolean = false
     ) {
         val since = elapsedRealtime()
         val old = before.items.map { it.label to it.flags() }.toSet()
@@ -1313,6 +1382,12 @@ internal class AgentRun(
                 if (after?.source?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
                 val focusChanged = after != null && wasEditing != after.source.targets.any { it.editorFocused }
                 if (after == null || !focusChanged && entry == null && after.fingerprint() == before.fingerprint()) {
+                    // Only the next picture can show what a tap on an unlabeled screen did.
+                    if (pictured && after != null && elapsedRealtime() - since >= 700) {
+                        journal.observed(summary, "tap sent, check the new image")
+                        phase = Phase.OBSERVING
+                        return@read observe()
+                    }
                     if (remaining) return@read afterChange(120, ::check)
                     if (entry != null || after == null) return@read fail(R.string.agent_unverified)
                     journal.accepted(summary)

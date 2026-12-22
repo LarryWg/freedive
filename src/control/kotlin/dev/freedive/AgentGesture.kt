@@ -154,3 +154,26 @@ internal fun ControlService.agentDrag(
         }
     }
 }
+
+// A picture tap lands only where the app window is uncovered and the observed tree is unchanged.
+internal fun ControlService.agentTapAt(
+    source: SelectionSource, screen: ControlScreen, point: ScreenPoint, strip: () -> Rect,
+    running: () -> Boolean, complete: (Boolean) -> Unit
+) {
+    val spot = Rect(point.x - 2, point.y - 2, point.x + 3, point.y + 3)
+    fun open() = surface(source, strip())?.covers(spot) == true
+    if (!running() || screen.tapAtDecision(point) != Decision.REVIEW || !open()) return complete(false)
+    checkedGesture({ screen.stillMatches(tree.agentSnapshot(source, running)) }) { same ->
+        if (!same || !running() || !open()) return@checkedGesture complete(false)
+        val path = Path().apply { moveTo(point.x.toFloat(), point.y.toFloat()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60L))
+            .build()
+        val listener = object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription) = complete(running())
+            override fun onCancelled(gestureDescription: GestureDescription) = complete(false)
+        }
+        val sent = try { running() && dispatchGesture(gesture, listener, null) } catch (_: RuntimeException) { false }
+        if (!sent) complete(false)
+    }
+}

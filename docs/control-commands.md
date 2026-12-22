@@ -35,6 +35,8 @@ Pip waits for both the final transcript and the model’s proposal before acting
 
 **Share screenshots** lets Pip sample the active app window during a task on supported Android 14+ devices. It starts off. With a request-based model, Pip keeps the latest checked frame on the phone and can include it when a decision needs the screen. With **Live mode**, changed frames can stream to the provider. Pause or stop to end capture. Keep private information off screen when testing.
 
+Some apps don't label their controls, such as games, drawing apps and some web pages. With **Share screenshots** on, Pip can tap a spot in the picture instead. It marks the spot and always asks first. Right before the tap it takes another picture and stops if anything changed. If screenshots are off, the model doesn't accept images or the app blocks screenshots, Pip stops and says why.
+
 **[Live sessions](custom-models.md#live-sessions)** has separate consent for continuous video and microphone audio. During a GPT-Live call, Pip uses recent speech and the model’s request to start a task. You can stop the entire call with Pip or in Settings. Video sharing continues during tasks even with **Share screenshots** off.
 
 ## Answers over apps

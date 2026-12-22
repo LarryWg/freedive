@@ -291,6 +291,11 @@ class ControlService : AccessibilityService() {
         flyTo(tip, null, true, tip.y >= ui.dp(40), arrived)
     }
 
+    internal fun markPoint(point: ScreenPoint, duration: Long) {
+        val tip = PointF(point.x.toFloat() - area.left, point.y.toFloat() - area.top)
+        flyTo(tip, null, true, tip.y >= ui.dp(40), {}, duration)
+    }
+
     internal fun fly(target: ControlTarget, step: ControlStep, drop: ControlTarget? = null, arrived: () -> Unit) {
         val bounds = area
         val tip = PointF((target.left + target.right) / 2f, (target.top + target.bottom) / 2f)
@@ -323,7 +328,9 @@ class ControlService : AccessibilityService() {
         flyTo(tip, PointF(end.x - start.x, end.y - start.y), false, true, arrived)
     }
 
-    private fun flyTo(tip: PointF, swipe: PointF?, indicate: Boolean, above: Boolean, arrived: () -> Unit) {
+    private fun flyTo(
+        tip: PointF, swipe: PointF?, indicate: Boolean, above: Boolean, arrived: () -> Unit, pointFor: Long = 5_000L
+    ) {
         val from = lastTip ?: PointF(anchorX + size / 2f, anchorY + size / 2f)
         val bounds = area
         if (pointer.parent == null) {
@@ -337,7 +344,7 @@ class ControlService : AccessibilityService() {
                 return collapse()
             }
         }
-        pointer.fly(from, tip, swipe, indicate, above) {
+        pointer.fly(from, tip, swipe, indicate, above, pointFor) {
             lastTip = PointF(tip.x + (swipe?.x ?: 0f), tip.y + (swipe?.y ?: 0f))
             arrived()
         }

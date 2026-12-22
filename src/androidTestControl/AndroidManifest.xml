@@ -8,5 +8,9 @@
             android:theme="@android:style/Theme.Material.Light.NoActionBar"
             android:excludeFromRecents="true"
             android:exported="true" />
+        <activity android:name="dev.freedive.CanvasTargetActivity"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar"
+            android:excludeFromRecents="true"
+            android:exported="true" />
     </application>
 </manifest>
