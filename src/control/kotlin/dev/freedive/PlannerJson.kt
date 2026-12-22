@@ -115,7 +115,8 @@ internal fun plannerMessages(goal: String, labels: List<String>, noThinking: Boo
             message("assistant", """[{"type":"Name","text":"Blue"},{"tap":"Find"}]""")
         }
     }
-    request(goal, description?.candidates(labels) ?: labels)
+    val profile = FormProfile.current
+    request(profile.redact(goal), (description?.candidates(labels) ?: labels).map(profile::redact))
     return messages
 }
 

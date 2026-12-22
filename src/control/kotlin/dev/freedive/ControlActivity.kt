@@ -51,6 +51,7 @@ class ControlActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         preparePipWindow()
+        FormProfile.load(this)
         with(ControlViews(this)) {
             val header = LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL

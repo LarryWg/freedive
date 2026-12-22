@@ -302,7 +302,8 @@ internal fun ControlScreen.forAgent(app: String): AgentScreen {
     for (target in targets) {
         if (!target.available || target.editor && !target.editable) continue
         val label = when {
-            target.label.isNotEmpty() -> controlLabel(target.label) ?: continue
+            // Only a scan for Profile for forms can produce a personal label.
+            target.label.isNotEmpty() -> controlLabel(target.label, personal = true) ?: continue
             target.scrollable -> "List"
             target.editable -> "Empty field"
             else -> continue
@@ -408,6 +409,16 @@ private val localScope = Regex(
         """(?:in|from) (?:my |the )?(?:files?|contacts?|photos?|messages?|notes?|gallery|settings|app|library|history))\b|本机|通讯录|我的文件""",
     RegexOption.IGNORE_CASE
 )
+
+// Profile values are typed only after review, never into search or secret fields.
+internal fun AgentItem.profileDecision(): Decision {
+    if (!target.available || !target.editor || !target.editable) return Decision.MISSING
+    val role = target.node.viewId?.substringAfterLast('/')?.replace('_', ' ')
+    if (secretControl(label) || secretControl(role) || target.isSearchControl() || consequentialControl(label)) {
+        return Decision.MANUAL
+    }
+    return Decision.REVIEW
+}
 
 // Check the actual outbound data and destination. The model selects the route.
 internal fun WebSearch.agentDecision(

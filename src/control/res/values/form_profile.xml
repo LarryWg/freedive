@@ -1,0 +1,25 @@
+<resources>
+    <item type="id" name="form_profile" />
+    <item type="id" name="profile_save" />
+    <item type="id" name="profile_clear" />
+    <item type="id" name="profile_status" />
+    <string name="profile_title">Profile for forms</string>
+    <string name="profile_detail">Details Pip types without showing them to the model</string>
+    <string name="profile_intro">Pip can type these into a form after you allow each field. The model only sees names like {email}, never what you save here. Don’t add passwords, card or ID numbers.</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_email">Email</string>
+    <string name="profile_phone">Phone</string>
+    <string name="profile_address1">Address line 1</string>
+    <string name="profile_address2">Address line 2</string>
+    <string name="profile_city">City</string>
+    <string name="profile_postcode">Postcode</string>
+    <string name="profile_country">Country</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_clear">Clear</string>
+    <string name="profile_saved">Saved on this phone</string>
+    <string name="profile_cleared">Cleared</string>
+    <string name="profile_invalid">%1$s looks like a card or ID number. Nothing was saved.</string>
+    <string name="profile_missing">No %1$s saved in Profile for forms.</string>
+    <string name="profile_unknown">Profile for forms has no %1$s field.</string>
+    <string name="profile_refused">Pip won’t fill this field from your profile.</string>
+</resources>

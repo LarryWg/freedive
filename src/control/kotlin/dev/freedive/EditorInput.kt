@@ -36,13 +36,13 @@ private fun AccessibilityService.hasFocus(node: Node): Boolean {
 private class Editor(val info: EditorInfo, val connection: AccessibilityInputConnection)
 
 @RequiresApi(33)
-private fun AccessibilityService.inputFor(node: Node, search: Boolean): Editor? {
+private fun AccessibilityService.inputFor(node: Node, search: Boolean, personal: Boolean = false): Editor? {
     if (!node.isFocused || !node.isEditable || node.isPassword || !node.isVisibleToUser ||
-        !node.isEnabled || privateInput(node.inputType)) return null
+        !node.isEnabled || privateInput(node.inputType, personal)) return null
     val ime = inputMethod ?: return null
     val editor = ime.currentInputEditorInfo ?: return null
     if (!ime.currentInputStarted || editor.packageName != node.packageName?.toString() ||
-        privateInput(editor.inputType) || privateControl(editor.hintText?.toString())) return null
+        privateInput(editor.inputType, personal) || privateControl(editor.hintText?.toString(), personal)) return null
     if (search && (editor.imeOptions and EditorInfo.IME_MASK_ACTION != EditorInfo.IME_ACTION_SEARCH ||
             editor.actionId != 0 || !editor.actionLabel.isNullOrEmpty())) return null
     if (!hasFocus(node) || ime.currentInputEditorInfo !== editor) return null
@@ -72,7 +72,7 @@ internal fun AccessibilityService.submitSearch(
 
 // Called on the accessibility read worker. Wait only for a focus transition or a missing IME.
 internal fun AccessibilityService.enterText(
-    node: Node, value: String, allowIme: Boolean, running: () -> Boolean, refresh: () -> Boolean
+    node: Node, value: String, allowIme: Boolean, personal: Boolean, running: () -> Boolean, refresh: () -> Boolean
 ): Boolean {
     if (!running()) return false
     if (!node.isFocused && (node.actionList.none { it.id == Node.ACTION_FOCUS } ||
@@ -92,12 +92,12 @@ internal fun AccessibilityService.enterText(
                 if (node.setEntry(value)) return true
                 triedSetText = true
             } else if (allowIme && Build.VERSION.SDK_INT >= 33) {
-                val editor = inputFor(node, false)
+                val editor = inputFor(node, false, personal)
                 if (editor != null) {
                     val around = editor.connection.getSurroundingText(1, 1, 0) ?: return false
                     if (around.text.isNotEmpty() || around.selectionStart != 0 || around.selectionEnd != 0 ||
                         !running() || !refresh() || !emptyEditor(node.text, node.hintText, node.isShowingHintText) ||
-                        inputFor(node, false)?.info !== editor.info || !running() ||
+                        inputFor(node, false, personal)?.info !== editor.info || !running() ||
                         inputMethod?.currentInputEditorInfo !== editor.info) return false
                     editor.connection.commitText(value, 1, null)
                     return true

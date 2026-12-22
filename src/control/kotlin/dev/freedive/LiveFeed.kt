@@ -151,7 +151,7 @@ internal class LiveFeed(
             val screen = source?.let { service.tree.agentObservation(it) { valid(token) }?.screen }
             val view = screen?.takeUnless { it.requiresPerson() }?.forAgent(service.appLabel(screen.packageName))
             val text = if (channel == null) null else view?.let {
-                JSONObject().put("app", it.app).put("screen", it.rows()).toString()
+                JSONObject().put("app", FormProfile.current.redact(it.app)).put("screen", it.rows()).toString()
             }
             main.post {
                 if (generation != token) return@post
@@ -169,8 +169,8 @@ internal class LiveFeed(
                     lastText = text
                     frame = null
                 }
-                if (!view.source.visionSafe) frame = null
-                if (images && (task || channel != null) && view.source.visionSafe &&
+                if (!view.imageSafe) frame = null
+                if (images && (task || channel != null) && view.imageSafe &&
                     elapsedRealtime() - lastFrame >= FRAME_INTERVAL_MS) {
                     lastFrame = elapsedRealtime()
                     picture(token, source, view, text)
