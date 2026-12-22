@@ -59,6 +59,7 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 - **Quick navigation** is on initially. Opening a named app or a verified Android default, ordinary navigation and submitting your topic in an eligible empty search field can run after a short preview. Public searches can also run this way when you name the destination. Turn Quick navigation off in Settings to review steps individually.
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
+- **Shake to stop** is on initially. While Pip acts or listens, a few firm back-and-forth shakes stop the run like the red square. Holding the phone, walking, taps and a single knock do not count. Pip uses the motion sensor only during a run and stops reading it right after.
 - **Done** can quote a visible result, identify a selected tab, confirm a local numerical comparison, point to a target or finish Pip’s own drawing. **Check the result** means another app needs you to verify the outcome. A model can still choose the wrong control or misinterpret a label.
 
 ## Across apps

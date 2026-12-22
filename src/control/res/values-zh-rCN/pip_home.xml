@@ -52,4 +52,7 @@
     <string name="pip_follow_up_detail">使用标准模型时，点按一次麦克风。任务成功后，Pip 会使用本机语音识别继续聆听。可随时点按停止。静默、任务失败或达到两分钟时，聆听会结束。</string>
     <string name="pip_follow_up_listening">免手动 · 正在聆听</string>
     <string name="pip_follow_up_soon">即将重新聆听</string>
+    <string name="pip_shake_to_stop">摇一摇停止</string>
+    <string name="pip_shake_detail">Pip 执行操作或聆听时，用力摇动手机即可停止，效果与点按红色方块相同。正常握持或走路不会触发。</string>
+    <string name="pip_shake_stopped">你摇动了手机，Pip 已停止</string>
 </resources>

@@ -72,6 +72,7 @@ class PipSettings : Activity() {
     private lateinit var vision: CompoundButton
     private lateinit var quick: CompoundButton
     private lateinit var followUp: CompoundButton
+    private lateinit var shake: CompoundButton
     private var refreshing = false
     private var displayedModel: ModelSession? = null
 
@@ -103,6 +104,12 @@ class PipSettings : Activity() {
             }.apply {
                 text = itemText(R.string.pip_follow_up_voice, getString(R.string.pip_follow_up_detail))
             }
+            shake = preference(R.id.pip_shake_to_stop) {
+                shakeToStop = it
+                ControlService.connected?.syncShake()
+            }.apply {
+                text = itemText(R.string.pip_shake_to_stop, getString(R.string.pip_shake_detail))
+            }
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
             }
@@ -126,6 +133,7 @@ class PipSettings : Activity() {
                 })
                 line(mic)
                 line(followUp)
+                line(shake)
                 line(quick)
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,
                     R.drawable.model_next, R.id.pip_tools).apply {
@@ -191,6 +199,7 @@ class PipSettings : Activity() {
         vision.isChecked = agentVision
         quick.isChecked = quickNavigation
         followUp.isChecked = followUpVoiceEnabled
+        shake.isChecked = shakeToStop
         followUp.isEnabled = config != null && !config.isRealtime
         refreshing = false
         agent.isEnabled = config != null

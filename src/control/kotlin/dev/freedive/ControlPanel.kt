@@ -377,7 +377,7 @@ internal class ControlPanel(
         followUpWindow = null
         endFeed()
         cancelRecognizer()
-        voicePill.reset()
+        resetVoice()
         done(service.getString(R.string.agent_focus), true)
     }
 
@@ -439,7 +439,7 @@ internal class ControlPanel(
         }
         artwork = null
         cancelRecognizer()
-        voicePill.reset()
+        resetVoice()
         service.clearCursor()
         if (root.parent != null) {
             keyboard(false)
@@ -503,6 +503,13 @@ internal class ControlPanel(
         place()
     }
 
+    val listening get() = active && voicePill.isVisible
+
+    private fun resetVoice() {
+        voicePill.reset()
+        service.syncShake()
+    }
+
     private fun cancelRecognizer() {
         voiceGeneration++
         voice.cancel()
@@ -514,7 +521,7 @@ internal class ControlPanel(
         if (!active) return
         endFeed()
         cancelRecognizer()
-        voicePill.reset()
+        resetVoice()
         done("", false)
     }
 
@@ -560,6 +567,7 @@ internal class ControlPanel(
             feed?.channel == null -> service.getString(R.string.pip_preparing_voice)
             else -> service.getString(R.string.agent_live_listening)
         })
+        service.syncShake()
         val generation = ++voiceGeneration
         fun recognize() {
             if (!active || generation != voiceGeneration || !voicePill.isShown) return
@@ -580,7 +588,7 @@ internal class ControlPanel(
                 service.endVoiceFollowUp()
                 followUpWindow = null
                 endFeed()
-                voicePill.reset()
+                resetVoice()
                 done(message, false)
             })
         }
@@ -600,7 +608,7 @@ internal class ControlPanel(
         }
         if (!ready || spoken == null && input.text.hasAmbiguousFormatting()) {
             service.endVoiceFollowUp()
-            voicePill.reset()
+            resetVoice()
             endFeed()
             done(service.getString(R.string.screen_no_match), !ready)
             return
@@ -618,7 +626,7 @@ internal class ControlPanel(
                 service.endVoiceFollowUp()
                 service.watchContent(false)
                 if (active) {
-                    voicePill.reset()
+                    resetVoice()
                     done(service.getString(R.string.model_cancelled), true)
                 }
             }
@@ -626,7 +634,7 @@ internal class ControlPanel(
         }
         service.endVoiceFollowUp()
         if (spoken != null) {
-            voicePill.reset()
+            resetVoice()
             writing = true
             input.setText(spoken)
             writing = false

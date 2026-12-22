@@ -71,6 +71,7 @@ internal class AgentRun(
     private var changedAgain = false
     @Volatile private var generation = 0L
     @Volatile private var active = true
+    val running get() = active
 
     private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, PAUSED, ACTING, CHECKING, FINISHED }
 
@@ -1478,6 +1479,7 @@ internal class AgentRun(
         apps = emptyList()
         namedApps = emptyList()
         availableApps = emptyList()
+        service.syncShake()
     }
 
     override fun close() {
