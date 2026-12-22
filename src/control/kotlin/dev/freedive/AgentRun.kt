@@ -310,6 +310,11 @@ internal class AgentRun(
 
     private fun plan(image: String?) {
         if (!guard()) return
+        when (journal.look(screen)) {
+            Progress.STOP -> return fail(R.string.agent_loop)
+            Progress.WARN -> lastIssue = R.string.agent_loop
+            Progress.OK -> Unit
+        }
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
         plannedWithImage = image != null
@@ -1203,12 +1208,21 @@ internal class AgentRun(
                 // A named launch targets a label before any image of this app is used.
                 val byLabel = !plannedWithImage || fromLaunch
                 val directPoint = quick && byLabel && action is AgentAction.Point
+                // A list can still be settling after the last scroll. Its rows don't change what scrolling it means.
+                fun settling(after: ControlScreen?): AgentScreen? {
+                    if (action !is AgentAction.Scroll || after == null || !current.source.canRefresh(after)) return null
+                    return after.forAgent(current.app).takeIf { view ->
+                        view.items.any { it.target.node == item.target.node && action.direction in it.target.scrollActions }
+                    }
+                }
+                fun AgentScreen.listRow() = items.firstOrNull { it.target.node == item.target.node }
                 val verified = when {
                     current.source.stillMatches(fresh) -> current
                     directPoint -> current.beforePoint(fresh, item)
                     directTap && byLabel -> current.afterLayout(fresh, item)
-                    else -> null
+                    else -> settling(fresh)
                 }
+                var unsettled = 0
                 fun changed(before: AgentScreen, after: ControlScreen?, target: ControlTarget) {
                     if ((directTap || directPoint) && before.canReplan(after, target)) {
                         service.clearCursor()
@@ -1220,6 +1234,9 @@ internal class AgentRun(
                     val target = row.target
                     // Android reports Changed before dispatch. Only follow a bounds-only move once.
                     fun shifted(after: ControlScreen?) {
+                        val settled = settling(after)?.takeIf { unsettled++ < 3 }
+                        val list = settled?.listRow()
+                        if (settled != null && list != null) return flyTo(settled, list, false)
                         val moved = if (follow) view.afterLayout(after, row) else null
                         val next = moved?.item(row.id)
                         if (moved == null || next == null || next.target == target) return changed(view, after, target)
@@ -1271,8 +1288,10 @@ internal class AgentRun(
                     }
                     return@read changed(current, fresh, item.target)
                 }
-                val verifiedItem = verified.item(item.id) ?: return@read fail(R.string.agent_focus)
-                if (verified !== current) strip.reveal(verifiedItem.target)
+                val scrolling = action is AgentAction.Scroll && verified !== current
+                val verifiedItem = (if (scrolling) verified.listRow() else verified.item(item.id))
+                    ?: return@read fail(R.string.agent_focus)
+                if (verified !== current && !scrolling) strip.reveal(verifiedItem.target)
                 flyTo(verified, verifiedItem, directPoint || followTab)
             }
         }

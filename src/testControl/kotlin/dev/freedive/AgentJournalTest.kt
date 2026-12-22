@@ -91,4 +91,100 @@ class AgentJournalTest {
         journal.rememberSelection(screen("Notes", trap), goal)
         assertTrue(journal.history.isEmpty())
     }
+
+    private fun page(vararg labels: String) =
+        screen("Files", *labels.mapIndexed { index, label -> row(label, index + 1) }.toTypedArray())
+
+    private fun AgentJournal.step(action: AgentAction, after: AgentScreen, before: AgentScreen? = null): Progress {
+        assertTrue(begin(before, action))
+        return look(after)
+    }
+
+    @Test fun togglingBetweenTwoScreensByOtherRoutesWarnsOnceThenStops() {
+        val journal = AgentJournal()
+        val a = page("Page A", "Next", "Previous", "More")
+        val b = page("Page B", "Next", "Previous", "More")
+        assertEquals(Progress.OK, journal.look(a))
+        assertEquals(Progress.OK, journal.step(AgentAction.Tap(2), b, a))
+        assertEquals(Progress.OK, journal.step(AgentAction.Tap(2), a, b))
+        assertEquals(Progress.OK, journal.step(AgentAction.Tap(3), b, a))
+        assertEquals(Progress.WARN, journal.step(AgentAction.Tap(3), a, b))
+        assertEquals(LOOP_FEEDBACK, journal.feedback)
+        assertEquals(Progress.STOP, journal.step(AgentAction.Tap(4), b, a))
+    }
+
+    @Test fun theWarningIsAddedToOtherFeedbackAndGivenOnlyOnce() {
+        val journal = AgentJournal()
+        val a = page("Inbox")
+        val b = page("Archive")
+        journal.look(a)
+        journal.step(AgentAction.Tap(1), b, a)
+        journal.step(AgentAction.Navigate(SystemNavigation.BACK, true), a, b)
+        journal.step(AgentAction.Tap(1, finishOnSelection = true), b, page("Inbox", "Spam"))
+        journal.retry("Android accepted the tap.")
+        assertEquals(Progress.WARN, journal.step(AgentAction.Hold(1), a, b))
+        assertEquals("Android accepted the tap. $LOOP_FEEDBACK", journal.feedback)
+        journal.observed("Open Drafts", "Drafts")
+        assertEquals(Progress.OK, journal.step(AgentAction.Tap(3), page("Drafts"), a))
+        journal.step(AgentAction.Tap(2), a, page("Drafts"))
+        journal.step(AgentAction.Hold(2), b, a)
+        assertEquals(Progress.STOP, journal.step(AgentAction.Point(1), a, b))
+    }
+
+    @Test fun visitingAHubBetweenNewPagesIsProgress() {
+        val journal = AgentJournal()
+        val hub = page("Folders")
+        journal.look(hub)
+        for ((index, folder) in listOf("Music", "Photos", "Work", "Travel").withIndex()) {
+            assertEquals(Progress.OK, journal.step(AgentAction.Tap(index + 1), page(folder), hub))
+            assertEquals(Progress.OK, journal.step(AgentAction.Navigate(SystemNavigation.BACK, true), hub, page(folder)))
+        }
+        assertNull(journal.feedback)
+    }
+
+    @Test fun anEndlessListStopsAfterTheScrollLimit() {
+        val journal = AgentJournal()
+        var before = page("Row 0")
+        journal.look(before)
+        for (n in 1..AGENT_SCROLL_STREAK) {
+            val after = page("Row $n")
+            val expected = if (n == AGENT_SCROLL_STREAK) Progress.WARN else Progress.OK
+            assertEquals(expected, journal.step(AgentAction.Scroll(ScrollDirection.DOWN, null), after, before))
+            before = after
+        }
+        assertEquals(Progress.STOP, journal.step(AgentAction.Scroll(ScrollDirection.DOWN, null), page("Row 99"), before))
+    }
+
+    @Test fun scrollingThatShowsNoNewRowsIsNotProgress() {
+        val journal = AgentJournal()
+        val top = page("Alpha", "Beta", "Gamma")
+        journal.look(top)
+        val shifted = page("Beta", "Gamma", "Alpha")
+        val again = page("Gamma", "Alpha", "Beta")
+        assertEquals(Progress.OK, journal.step(AgentAction.Scroll(ScrollDirection.DOWN, null), shifted, top))
+        assertEquals(Progress.OK, journal.step(AgentAction.Scroll(ScrollDirection.DOWN, null), again, shifted))
+        assertEquals(Progress.WARN, journal.step(AgentAction.Swipe(ScrollDirection.UP), top, again))
+    }
+
+    @Test fun aLongScrollThatFindsTheTargetStillSucceeds() {
+        val journal = AgentJournal()
+        var before = page("Row 1", "Row 2", "Row 3")
+        journal.look(before)
+        for (n in 1..4) {
+            val after = page("Row ${n * 3 + 1}", "Row ${n * 3 + 2}", "Row ${n * 3 + 3}")
+            assertEquals(Progress.OK, journal.step(AgentAction.Scroll(ScrollDirection.DOWN, null), after, before))
+            before = after
+        }
+        assertEquals(Progress.OK, journal.step(AgentAction.Tap(2), page("Row 14 details"), before))
+        assertNull(journal.feedback)
+    }
+
+    @Test fun turnsWithoutAnActionDoNotCount() {
+        val journal = AgentJournal()
+        val a = page("Settings")
+        repeat(6) { assertEquals(Progress.OK, journal.look(a)) }
+        assertTrue(journal.begin(null, AgentAction.Wait))
+        assertEquals(Progress.OK, journal.look(a))
+        assertNull(journal.feedback)
+    }
 }

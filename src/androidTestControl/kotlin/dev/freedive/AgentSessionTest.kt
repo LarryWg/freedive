@@ -893,4 +893,74 @@ class AgentSessionTest {
         visible("control_handle")
         assertFalse(device.hasObject(view("pip_answer_text")))
     }
+
+    private fun openProgressFixture(extra: String = "") {
+        main { context.agentScreenAccess = true }
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.ProgressTargetActivity $extra")
+        device.awaitFixtureSource(service.tree)
+    }
+
+    private fun warned() = lastRequest.optString("lastResult").contains(LOOP_FEEDBACK)
+
+    @Test fun switchingBetweenTwoPagesByOtherRoutesStopsEarly() {
+        val goal = "Use Next, Previous or More to find Page C"
+        openProgressFixture()
+        shows(By.text("Page A"), 5_000)
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        val routes = listOf("Next", "Next", "Previous", "Previous", "More")
+        for ((turn, name) in routes.withIndex()) {
+            request(goal, false).use {
+                assertEquals(turn == routes.lastIndex, warned())
+                it.reply("""{"tap":${row(name).getInt(0)}}""")
+            }
+        }
+        shows(view("screen_progress").text(context.getString(R.string.agent_loop)))
+        server.soTimeout = 1_000
+        assertTrue(runCatching { server.accept().close() }.isFailure)
+    }
+
+    @Test fun anEndlessListStopsAfterTheScrollLimit() {
+        val goal = "Find the last row in this list"
+        openProgressFixture("--ei rows 0")
+        shows(By.text("Row 1"), 5_000)
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        for (turn in 0..AGENT_SCROLL_STREAK) {
+            request(goal, false).use {
+                assertEquals(turn == AGENT_SCROLL_STREAK, warned())
+                it.reply("""{"scroll":"down"}""")
+            }
+        }
+        shows(view("screen_progress").text(context.getString(R.string.agent_loop)))
+    }
+
+    @Test fun aLongListCanStillBeScrolledToItsTarget() {
+        openProgressFixture("--ei rows 400")
+        shows(By.text("Row 1"), 5_000)
+        val page = device.findObjects(By.textStartsWith("Row ")).size
+        val target = "Row ${page * 4 + 2}"
+        val goal = "Show me $target"
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        // A point on a list that is still settling is planned again, so keep answering until Pip is done.
+        val done = view("agent_state").text(context.getString(R.string.agent_done))
+        val until = SystemClock.uptimeMillis() + 90_000
+        var scrolls = 0
+        while (!device.hasObject(done)) {
+            assertTrue(status(), SystemClock.uptimeMillis() < until)
+            server.soTimeout = 1_500
+            val next = try {
+                server.accept()
+            } catch (_: SocketTimeoutException) {
+                continue
+            }
+            next.use {
+                it.readGoal(goal)
+                assertFalse(warned())
+                val rows = lastRequest.getJSONArray("screen")
+                val id = (0 until rows.length()).map(rows::getJSONArray).firstOrNull { row -> row.getString(1) == target }?.getInt(0)
+                if (id == null) assertTrue(++scrolls < AGENT_SCROLL_STREAK)
+                it.reply(if (id != null) """{"point":$id}""" else """{"scroll":"down"}""")
+            }
+        }
+        assertTrue("Reached $target after $scrolls pages", scrolls >= 4)
+    }
 }

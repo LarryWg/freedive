@@ -20,6 +20,7 @@
     <string name="agent_format">Pip couldn’t understand the reply. Please try again.</string>
     <string name="agent_paused">Paused by you</string>
     <string name="agent_stuck">No progress. Try a different route.</string>
+    <string name="agent_loop">Pip was going in circles. Try a more specific goal.</string>
     <string name="agent_retry">Trying another way…</string>
     <string name="agent_declined">Pip couldn’t help with that request.</string>
     <string name="agent_manual">This part needs you. Take over in the app.</string>

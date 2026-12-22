@@ -131,4 +131,4 @@ See [more screen phrases](control-languages.md) and the [destination catalog](la
 
 ## Limits
 
-One goal can contain up to 512 characters. A label can have up to 96 and an entry up to 200. The agent allows 20 decisions over four minutes, three consecutive waits and two retries after a failed step. A review expires after 25 seconds. Some apps block Accessibility or omit controls. When Pip opens a system settings page, you make the change.
+One goal can contain up to 512 characters. A label can have up to 96 and an entry up to 200. The agent allows 20 decisions over four minutes, three consecutive waits and two retries after a failed step. It stops early when it keeps returning to screens it has already seen or scrolls about eight pages in a row, after one hint to try another route. A review expires after 25 seconds. Some apps block Accessibility or omit controls. When Pip opens a system settings page, you make the change.

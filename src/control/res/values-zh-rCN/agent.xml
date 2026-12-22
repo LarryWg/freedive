@@ -16,6 +16,7 @@
     <string name="agent_format">Pip 无法理解回复，请重试。</string>
     <string name="agent_paused">已暂停</string>
     <string name="agent_stuck">没有进展，请尝试其他方式。</string>
+    <string name="agent_loop">Pip 在原地打转。请尝试更具体的目标。</string>
     <string name="agent_retry">正在尝试其他方式…</string>
     <string name="agent_declined">Pip 无法处理这个请求。</string>
     <string name="agent_manual">请在应用中亲自完成此步骤。</string>
