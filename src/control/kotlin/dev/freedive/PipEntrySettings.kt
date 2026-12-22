@@ -47,6 +47,9 @@ class PipEntrySettings : Activity() {
                 }
                 section(R.string.pip_shortcuts)
                 line(label(R.string.pip_shortcuts_help))
+                line(button(R.string.goal_shortcut, R.id.pip_goal_shortcut).apply {
+                    setOnClickListener { startActivity(Intent(context, GoalShortcut::class.java)) }
+                }, 12)
             })
         }
     }
