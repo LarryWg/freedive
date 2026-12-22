@@ -52,11 +52,17 @@ internal class ControlRunner(private val service: ControlService, private val pa
 
     private fun <T> read(work: () -> T, ready: (T) -> Unit) {
         val job = generation
-        service.reads.execute {
-            if (job == generation) {
-                val result = work()
-                main.post { if (job == generation) ready(result) }
+        try {
+            service.reads.execute {
+                if (job == generation) {
+                    val result = runCatching(work)
+                    main.post {
+                        if (job == generation) result.fold(ready) { fail(R.string.screen_unavailable, true) }
+                    }
+                }
             }
+        } catch (_: RuntimeException) {
+            if (job == generation) fail(R.string.screen_unavailable, true)
         }
     }
 

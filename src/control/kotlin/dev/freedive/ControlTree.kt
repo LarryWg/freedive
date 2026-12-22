@@ -269,10 +269,13 @@ internal class ControlTree(private val service: AccessibilityService) {
     private fun <T> active(read: (Window) -> T): T? {
         if (!power.isInteractive || lock.isKeyguardLocked || lock.isDeviceLocked) return null
         return service.withWindows { windows ->
-            val window = windows.singleOrNull {
+            val candidates = windows.filter {
                 it.displayId == Display.DEFAULT_DISPLAY && (it.isActive || it.isFocused) &&
                     it.type != Window.TYPE_ACCESSIBILITY_OVERLAY && it.type != Window.TYPE_INPUT_METHOD
-            } ?: return null
+            }
+            // Split-screen can leave two windows active; the focused one wins. Without
+            // focus, only an unambiguous single candidate is safe to act on.
+            val window = candidates.firstOrNull { it.isFocused } ?: candidates.singleOrNull() ?: return null
             if (window.type != Window.TYPE_APPLICATION || window.isInPictureInPictureMode) return null
             read(window)
         }

@@ -789,7 +789,7 @@ class ModelSettings : Activity() {
     override fun onDestroy() {
         leavePhonePage()
         cancelLogin()
-        worker.shutdown()
+        worker.shutdownNow()
         super.onDestroy()
     }
 }

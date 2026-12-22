@@ -261,7 +261,13 @@ private class ScreenGuide(ctx: Context) : VoiceInteractionSession(ctx) {
         clear()
         if (!usable) return hide()
         // Android 12 may leave the assistant window open when the screen sleeps.
-        context.registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        val screenOffFilter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (Build.VERSION.SDK_INT >= 33) {
+            context.registerReceiver(screenOff, screenOffFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            context.registerReceiver(screenOff, screenOffFilter)
+        }
         deadline = SystemClock.elapsedRealtime() + Session.LIFETIME_MS
         active = true
         screenContextOff = userDisabledShowContext and SHOW_WITH_ASSIST != 0

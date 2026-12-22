@@ -78,7 +78,13 @@ class ControlService : AccessibilityService() {
         super.onServiceConnected()
         if (connected === this) return
         connection = WeakReference(this)
-        registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(lock, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(lock, filter)
+        }
     }
 
     internal fun layout(width: Int = LayoutParams.WRAP_CONTENT) = LayoutParams(

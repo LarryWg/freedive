@@ -56,7 +56,13 @@ internal fun agentStream(
 }
 
 internal fun JSONObject.usageCounts(input: String, output: String): PlannerUsage {
-    fun tokens(key: String) = (get(key) as Int).also { require(it >= 0) }
+    // org.json may deliver Long/Double/String depending on magnitude and provider.
+    fun tokens(key: String): Int {
+        val raw = get(key)
+        val value = (raw as? Number)?.toInt() ?: (raw as? String)?.toIntOrNull()
+        require(value != null && value >= 0)
+        return value
+    }
     return PlannerUsage(tokens(input), tokens(output))
 }
 
