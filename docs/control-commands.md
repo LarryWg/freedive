@@ -58,6 +58,7 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 - Android reports changes to the current window during a run with screen access. If a menu closes or the keyboard moves a list while the model is choosing, Pip can ask the model to choose again from the updated screen. It rechecks the target before acting.
 - **Quick navigation** is on initially. Opening a named app or a verified Android default, ordinary navigation and submitting your topic in an eligible empty search field can run after a short preview. Public searches can also run this way when you name the destination. Turn Quick navigation off in Settings to review steps individually.
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
+- Swipes, flings, pinches, double taps and hold-and-move gestures always need **Allow once**. An app can treat a double tap as a like or a hold-and-move as reordering, so Pip never runs them after a short preview.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
 - **Done** can quote a visible result, identify a selected tab, confirm a local numerical comparison, point to a target or finish Pip’s own drawing. **Check the result** means another app needs you to verify the outcome. A model can still choose the wrong control or misinterpret a label.
 
@@ -112,6 +113,8 @@ Without a model, or with **Use my model** switched off in the panel, the local c
 | `Is “Timer” selected?` | Check the state of a single-selection group. |
 | `Scroll down until “Downloads”` | Stop after finding the label or after six scrolls. |
 | `Drag “Draft” to “Archive”` | Review a native Android drag on Android 12L+ when both controls support it. |
+| `Pinch in on “Map”` or `Zoom out on “Photo”` | Review a two-finger zoom inside one named area. |
+| `Double tap “Photo”` | Review two quick taps inside one named area. |
 
 ### Chain actions
 
@@ -131,4 +134,4 @@ See [more screen phrases](control-languages.md) and the [destination catalog](la
 
 ## Limits
 
-One goal can contain up to 512 characters. A label can have up to 96 and an entry up to 200. The agent allows 20 decisions over four minutes, three consecutive waits and two retries after a failed step. A review expires after 25 seconds. Some apps block Accessibility or omit controls. When Pip opens a system settings page, you make the change.
+One goal can contain up to 512 characters. A label can have up to 96 and an entry up to 200. The agent allows 20 decisions over four minutes, three consecutive waits and two retries after a failed step. A review expires after 25 seconds. Pinch and double tap work only inside one named area without a keyboard, slider, editor or sensitive control. Hold-and-move needs a long-press row and a visible destination, and lifts in place if a popup or another window appears. An accepted gesture does not prove that the app zoomed or moved the item. Some apps block Accessibility or omit controls. When Pip opens a system settings page, you make the change.

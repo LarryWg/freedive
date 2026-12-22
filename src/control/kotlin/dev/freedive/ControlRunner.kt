@@ -317,6 +317,20 @@ internal class ControlRunner(private val service: ControlService, private val pa
                 observe(screen, plan, step)
             }
             is Open, Back, Home, Recents -> navigate(step)
+            is Pinch, is DoubleTap -> {
+                val target = screen.resolve(step) ?: return fail(R.string.screen_missing)
+                panel.working(position)
+                val job = generation
+                val origin = SelectionSource(screen.windowId, screen.packageName)
+                fun running() = job == generation && plan.valid(elapsedRealtime())
+                fun done(sent: Boolean) {
+                    if (job != generation) return
+                    if (sent) verify(screen, plan, elapsedRealtime()) else fail(R.string.screen_not_accepted, true)
+                }
+                if (step is Pinch) {
+                    service.agentPinch(origin, screen, target, step.zoomIn, { panel.bounds }, ::running, ::done, tree::snapshot)
+                } else service.agentDoubleTap(origin, screen, target, { panel.bounds }, ::running, ::done, tree::snapshot)
+            }
             else -> {
                 val target = screen.resolve(step) ?: return fail(R.string.screen_missing)
                 panel.working(position)

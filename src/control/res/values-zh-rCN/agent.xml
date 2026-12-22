@@ -102,4 +102,8 @@
     <string name="agent_swipe_left">向左滑动</string>
     <string name="agent_swipe_right">向右滑动</string>
     <string name="agent_swipe_area">在“%2$s”内%1$s</string>
+    <string name="agent_fling">快速%1$s</string>
+    <string name="agent_pinch_in">放大“%1$s”</string>
+    <string name="agent_pinch_out">缩小“%1$s”</string>
+    <string name="agent_double_tap">双击“%1$s”</string>
 </resources>

@@ -111,4 +111,8 @@
     <string name="agent_swipe_left">Swipe left</string>
     <string name="agent_swipe_right">Swipe right</string>
     <string name="agent_swipe_area">%1$s inside “%2$s”</string>
+    <string name="agent_fling">%1$s quickly</string>
+    <string name="agent_pinch_in">Zoom in on “%1$s”</string>
+    <string name="agent_pinch_out">Zoom out on “%1$s”</string>
+    <string name="agent_double_tap">Double tap “%1$s”</string>
 </resources>

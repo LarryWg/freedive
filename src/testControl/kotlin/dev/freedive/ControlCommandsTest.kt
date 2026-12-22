@@ -26,6 +26,17 @@ class ControlCommandsTest {
             "Type here Sunset actually cancel", "在这里输入海浪 请停", "Tap Add then type “song”")
     }
 
+    @Test fun zoomAndDoubleTapNameOneArea() {
+        expect("Pinch in on “Harbor map”", Pinch("Harbor map", true))
+        expect("Zoom out on Tide chart", Pinch("Tide chart", false))
+        expect("please zoom in on 'Reef'.", Pinch("Reef", true))
+        expect("Double tap “Tide pool photo”", DoubleTap("Tide pool photo"))
+        expect("Double-tap Reef", DoubleTap("Reef"))
+        refuse("Pinch in", "Pinch on Map", "Zoom sideways on Map", "Pinch in on Map then tap Close",
+            "Zoom in on Map and Chart", "Double tap", "Double tap #2", "Double tap Photo then double tap Map",
+            "Double tap Photo stop", "Zoom in on “Map” → Tap “Close”")
+    }
+
     @Test fun explicitSequenceKeepsTheRequestedOrderAndCase() {
         val steps = arrayOf(Tap("Search"), Type("Song", "Weekend"), Tap("Find"))
         expect("""Tap "Search" then type "Weekend" into "Song" then tap "Find"""", *steps)

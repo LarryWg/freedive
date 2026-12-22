@@ -74,6 +74,8 @@ internal data class ControlScreen(
             }
         }
         is ControlStep.Point -> named(step.label)
+        is ControlStep.Pinch -> named(step.label)
+        is ControlStep.DoubleTap -> named(step.label)
         is ControlStep.Tap -> named(step.label)?.takeIf {
             if (step.hold) it.longClickable else it.clickable
         }

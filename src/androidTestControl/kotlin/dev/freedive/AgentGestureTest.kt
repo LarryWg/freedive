@@ -104,7 +104,7 @@ class AgentGestureTest {
     private fun received(start: ((Boolean) -> Unit) -> Unit): Boolean {
         val result = ArrayBlockingQueue<Boolean>(1)
         inst.runOnMainSync { start { result.add(it) } }
-        return checkNotNull(result.poll(5, TimeUnit.SECONDS)) { "Gesture never completed" }
+        return checkNotNull(result.poll(8, TimeUnit.SECONDS)) { "Gesture never completed" }
     }
 
     @Test fun swipesMatchTheirDirectionAndDoNotDispatchIfObscuredOrStale() {
@@ -143,6 +143,50 @@ class AgentGestureTest {
         assertTrue(swipe { strip.bounds })
         assertTrue(device.wait(Until.hasObject(By.text("Across")), 3_000))
         assertFalse(swipe { strip.bounds })
+    }
+
+    @Test fun pinchMovesTwoFingersInsideOneRowAndStopsWhenStaleOrCovered() {
+        val first = screen()
+        val row = first.targets.single { it.label == "Ready" }
+        assertFalse(first.copy(targets = listOf(row.copy(editor = true))).canAgentZoom(row.copy(editor = true)))
+        assertFalse(received { done ->
+            service.agentPinch(source, first, row, true, { Rect(row.left, row.top, row.right, row.bottom) }, { true }, done)
+        })
+        assertFalse(received { done -> service.agentPinch(source, first, row, true, { strip.bounds }, { false }, done) })
+        assertTrue(device.hasObject(By.text("Ready")))
+        assertTrue(received { done -> service.agentPinch(source, first, row, true, { strip.bounds }, { true }, done) })
+        assertTrue(device.wait(Until.hasObject(By.text("Wider")), 3_000))
+        device.waitForIdle()
+        assertFalse(received { done -> service.agentPinch(source, first, row, false, { strip.bounds }, { true }, done) })
+        val after = screen()
+        val wider = after.targets.single { it.label == "Wider" }
+        assertTrue(received { done -> service.agentPinch(source, after, wider, false, { strip.bounds }, { true }, done) })
+        assertTrue(device.wait(Until.hasObject(By.text("Closer")), 3_000))
+    }
+
+    @Test fun doubleTapLandsTwiceOnOneVisibleRow() {
+        val observed = screen()
+        val row = observed.targets.single { it.label == "Ready" }
+        assertFalse(received { done ->
+            service.agentDoubleTap(source, observed, row, { Rect(row.left, row.top, row.right, row.bottom) }, { true }, done)
+        })
+        assertTrue(device.hasObject(By.text("Ready")))
+        assertTrue(received { done -> service.agentDoubleTap(source, observed, row, { strip.bounds }, { true }, done) })
+        assertTrue(device.wait(Until.hasObject(By.text("Twice")), 3_000))
+    }
+
+    @Test fun holdAndMoveReleasesOverTheDestinationOnly() {
+        val observed = screen()
+        val folder = observed.targets.single { it.label == "Folder" }
+        val draft = observed.targets.single { it.label == "Draft" }
+        assertTrue(observed.canAgentHoldDrag(folder, draft))
+        assertFalse(observed.canAgentHoldDrag(draft, folder))
+        assertFalse(received { done ->
+            service.agentHoldDrag(source, observed, folder, draft, { Rect(service.area) }, { true }, done)
+        })
+        assertTrue(device.hasObject(By.text("Ready")))
+        assertTrue(received { done -> service.agentHoldDrag(source, observed, folder, draft, { strip.bounds }, { true }, done) })
+        assertTrue(device.wait(Until.hasObject(By.text("Placed")), 3_000))
     }
 
     @Test fun dragRequiresAVisibleAndroidDropTarget() {

@@ -47,6 +47,8 @@ private val tap = form(
 )
 private val drag = listOf(form("""drag +(.+?) +(?:to|onto) +(.+)"""), Regex("""把 *(.+?) *拖到 *(.+)"""))
 private val dragSeparator = form("""\b(?:to|onto)\b|拖到""")
+private val pinch = form("""(?:pinch|zoom) +(in|out) +on +(.+)""")
+private val doubleTap = form("""double[ -]?tap +(.+)""")
 private val typeHere = form("""(?:type +here +|在这里输入 *)(.+)""")
 private val typeLiteral = form("""(?:type +|输入 *)(.+)""")
 private val hold = form(
@@ -252,6 +254,10 @@ private class ControlRequest(
             if (source.equals(destination, true)) return null
             return Drag(source, destination)
         }
+        pinch.matchEntire(body)?.let {
+            return Pinch(label(it.groupValues[2]) ?: return null, it.groupValues[1].equals("in", true))
+        }
+        doubleTap.matchEntire(body)?.let { return DoubleTap(label(it.groupValues[1]) ?: return null) }
         tap.matchEntire(body)?.let { return select(it.groupValues[1], point = false) }
         hold.matchEntire(body)?.let { return Tap(label(it.groupValues[1]) ?: return null, hold = true) }
         point.matchEntire(body)?.let { return select(it.groupValues[1], point = true) }
