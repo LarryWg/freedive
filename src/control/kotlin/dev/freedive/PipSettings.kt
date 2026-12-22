@@ -72,6 +72,7 @@ class PipSettings : Activity() {
     private lateinit var vision: CompoundButton
     private lateinit var quick: CompoundButton
     private lateinit var followUp: CompoundButton
+    private lateinit var reachSide: CompoundButton
     private var refreshing = false
     private var displayedModel: ModelSession? = null
 
@@ -106,6 +107,9 @@ class PipSettings : Activity() {
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
             }
+            reachSide = preference(R.id.reach_side) { reachLeft = it }.apply {
+                text = itemText(R.string.reach_side, getString(R.string.reach_side_detail))
+            }
             setContentView(page {
                 header(R.string.pip_settings) { finish() }
                 section(R.string.pip_privacy)
@@ -127,6 +131,7 @@ class PipSettings : Activity() {
                 line(mic)
                 line(followUp)
                 line(quick)
+                line(reachSide)
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,
                     R.drawable.model_next, R.id.pip_tools).apply {
                     setOnClickListener {
@@ -191,6 +196,7 @@ class PipSettings : Activity() {
         vision.isChecked = agentVision
         quick.isChecked = quickNavigation
         followUp.isChecked = followUpVoiceEnabled
+        reachSide.isChecked = reachLeft
         followUp.isEnabled = config != null && !config.isRealtime
         refreshing = false
         agent.isEnabled = config != null

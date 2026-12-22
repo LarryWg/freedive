@@ -77,6 +77,14 @@ Pip can go Home or Back, display All Apps or Recents, open the notification shad
 
 From Settings, you can still ask a question, sketch on Pip’s own page, switch apps or open a system panel. If you approve sharing app names, Pip asks again before locating an app you didn’t name. Pip doesn’t read or change Settings controls. During a GPT-Live call, the model can see the display you separately agreed to share.
 
+## One-handed reach
+
+On a large phone, tap **Reach** in the panel options or say “Bring it down”, “Within reach” or “One-handed” (“单手” in Chinese). A sheet near your thumb lists up to 12 controls from the top of the screen, in reading order. Tap one and Pip’s cursor goes to the original control. Pip reads the app again and taps only if that control is unchanged. If the screen changed, the sheet updates and you pick again.
+
+Reach lists only controls that Quick navigation could tap: navigation, tabs, menus, filters and search. Fields, toggles, duplicate labels and anything that sends, pays, deletes or signs in stay on the screen. Reach works on the phone without a model, and nothing leaves the device.
+
+The sheet closes when you tap Stop or outside it, when the app or window changes, when the keyboard opens, or after 20 seconds without a tap. **Left-handed reach** in Settings moves the sheet to the left and includes controls on the right side of the middle of the screen.
+
 ## Search from any app
 
 Try “Look for jazz piano on YouTube” while another app is open. With **Agent mode** on, your model can ask Pip to stop when the results appear. Pip checks the receiving app and the query again on the phone. If the destination can’t show a matching result or an explicit empty result, Pip can ask the model to try again. With Agent mode off, check the destination yourself.

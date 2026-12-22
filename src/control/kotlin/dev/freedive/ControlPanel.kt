@@ -99,6 +99,10 @@ internal class ControlPanel(
     private val options = ui.column()
     private val guidance = ui.column()
     private val inspect = ui.button(R.string.screen_labels, R.id.screen_inspect)
+    private val reach = ui.button(R.string.reach_open, R.id.screen_reach).apply {
+        contentDescription = service.getString(R.string.reach_title)
+        setOnClickListener { service.openReach() }
+    }
     private val ask = ui.button(R.string.model_ask, R.id.screen_model)
     private var canAsk = false
     private val review = ui.button(R.string.screen_allow, R.id.screen_approve, ui.mint)
@@ -247,7 +251,7 @@ internal class ControlPanel(
             content.line(options, 0)
             options.setPadding(dp(8), dp(6), dp(8), dp(8))
             options.line(app, 0)
-            options.row(inspect, hide, stack = config.fontScale > 1.6f)
+            options.row(inspect, reach, hide, stack = config.fontScale > 1.3f)
             options.line(quick, 0)
             options.line(guidance, 0)
             guidance.line(label(R.string.screen_help, 14), 0)
@@ -610,6 +614,11 @@ internal class ControlPanel(
             service.showHandle()
             return
         }
+        // Reach works on the phone. No words or labels leave it.
+        if (isReachRequest(text)) {
+            if (!service.openReach()) done(service.getString(R.string.screen_unavailable), false)
+            return
+        }
         if (!withModel && model != null && useAgent.isChecked && parseCommand(text) != Command.Stop) {
             val window = runner.windowId
             val stream = endFeed(text)
@@ -650,6 +659,7 @@ internal class ControlPanel(
         } else {
             app.setText(if (canLaunch) R.string.screen_launch_only else R.string.screen_local_only)
             inspect.visibility = View.GONE
+            reach.visibility = View.GONE
             if (!canLaunch) quick.visibility = View.GONE
             guidance.visibility = View.GONE
         }
