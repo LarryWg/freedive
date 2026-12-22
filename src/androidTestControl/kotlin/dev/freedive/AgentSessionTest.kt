@@ -352,6 +352,38 @@ class AgentSessionTest {
         assertTrue(device.hasObject(By.text("Ready")))
     }
 
+    @Test fun aTapThatChangesNothingEndsEarlyButAToggleWaits() {
+        fun id(label: String): Int {
+            val rows = lastRequest.getJSONArray("screen")
+            return (0 until rows.length()).map(rows::getJSONArray).single { it.getString(1) == label }.getInt(0)
+        }
+        fun unchanged() = assertTrue(lastRequest.getString("lastResult").contains("No labels changed"))
+        main { context.agentScreenAccess = true }
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.GestureTargetActivity --ez quiet true")
+        assertTrue(device.wait(Until.hasObject(By.text("Captions")), 5_000))
+        val goal = "Open Details then turn on Captions"
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        var sent = 0L
+        request(goal, false).use {
+            sent = SystemClock.elapsedRealtime()
+            it.reply("""{"tap":${id("Details")}}""")
+        }
+        request(goal, false).use { next ->
+            val waited = SystemClock.elapsedRealtime() - sent
+            assertTrue("A tap that changed nothing waited $waited ms", waited < 4_500)
+            unchanged()
+            next.reply("""{"tap":${id("Captions")}}""")
+        }
+        ready(R.string.agent_allow).click()
+        val approved = SystemClock.elapsedRealtime()
+        request(goal, false).use { next ->
+            val waited = SystemClock.elapsedRealtime() - approved
+            assertTrue("A toggle ended after $waited ms", waited >= 4_500)
+            unchanged()
+            next.reply("""{"done":"Ready"}""")
+        }
+    }
+
     @Test fun screenObservationStopsOnPauseAndOnAnswer() {
         val question = "Explain this screen"
         assertWatching(false)

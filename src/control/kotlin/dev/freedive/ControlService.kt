@@ -56,6 +56,8 @@ class ControlService : AccessibilityService() {
     private var livePointWindow: Int? = null
     internal var area = Rect()
         private set
+    internal var watchingContent = false
+        private set
 
     private fun safeArea() = manager.currentWindowMetrics.let { metrics ->
         val bars = metrics.windowInsets.getInsetsIgnoringVisibility(
@@ -382,6 +384,7 @@ class ControlService : AccessibilityService() {
     // Receive in-app changes only while a user-initiated run has screen access.
     internal fun watchContent(enabled: Boolean) {
         val info = serviceInfo ?: return
+        watchingContent = enabled
         val content = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or AccessibilityEvent.TYPE_VIEW_SCROLLED or
             AccessibilityEvent.TYPE_VIEW_SELECTED or AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
         val types = if (enabled) info.eventTypes or content else info.eventTypes and content.inv()

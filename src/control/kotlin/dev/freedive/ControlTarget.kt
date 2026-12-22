@@ -49,6 +49,10 @@ internal data class ControlScreen(
     val searchField: SearchField? = null,
     val tabRows: List<List<ControlNode>> = emptyList()
 ) {
+    // Outside equality, so a spinner alone does not invalidate a review. A copy keeps the full wait.
+    var idle = false
+        internal set
+
     val numberedTargets get() = targets.filter { it.visibleName }
 
     private fun named(label: String, fieldsOnly: Boolean = false): ControlTarget? {

@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock.elapsedRealtime
+import android.os.SystemClock.uptimeMillis
 import android.view.MotionEvent
 import android.view.WindowManager
 
@@ -12,6 +13,7 @@ private const val SETTLE_MS = 4_500L
 private const val LAUNCH_MS = 12_000L
 private const val SEARCH_LOAD_MS = 2_400L
 private const val APPROVAL_MS = 25_000L
+private const val WAKE_MS = 32L
 
 // One user goal per instance. No callback survives Stop or a new run.
 internal class AgentRun(
@@ -67,6 +69,8 @@ internal class AgentRun(
     private var changedDestination = false
     private var pendingClick = false
     private var changeWait: Runnable? = null
+    private var wakeAt = 0L
+    private var lastChange = 0L
     private var refreshing = false
     private var changedAgain = false
     @Volatile private var generation = 0L
@@ -189,7 +193,12 @@ internal class AgentRun(
     }
 
     // An event wakes one pending check. Slow or silent apps still get a bounded fallback.
-    private fun afterChange(timeout: Long, work: () -> Unit) {
+    private fun afterChange(timeout: Long, work: () -> Unit) = wake(timeout, 0, work)
+
+    // A busy app cannot turn every event into a read.
+    private fun settle(interval: Long, work: () -> Unit) = wake(interval, WAKE_MS, work)
+
+    private fun wake(timeout: Long, floor: Long, work: () -> Unit) {
         val token = generation
         changeWait?.let(main::removeCallbacks)
         val next = Runnable {
@@ -197,6 +206,7 @@ internal class AgentRun(
             if (active && token == generation) work()
         }
         changeWait = next
+        wakeAt = uptimeMillis() + minOf(floor, timeout)
         main.postDelayed(next, timeout)
     }
 
@@ -210,12 +220,13 @@ internal class AgentRun(
         }
         if (source == null) return
         if (windowId != source?.windowId && !(window && phase == Phase.CHECKING)) return
+        lastChange = elapsedRealtime()
         if (edited && phase != Phase.CHECKING) return fail(R.string.agent_focus)
         feed?.changed(windowId)
         changeWait?.let {
             main.removeCallbacks(it)
             changeWait = null
-            main.post(it)
+            main.postAtTime(it, maxOf(uptimeMillis(), wakeAt))
             return
         }
         if (phase != Phase.PLANNING && phase != Phase.PREVIEW && phase != Phase.REVIEW) return
@@ -787,6 +798,8 @@ internal class AgentRun(
             else -> null
         }
         var firstWindowAt: Long? = null
+        val window = Steady()
+        val content = Steady()
         private var hiddenWindow: Int? = null
         private var hiddenSince = 0L
 
@@ -817,11 +830,10 @@ internal class AgentRun(
             if (current.packageName != pending.launch.packageName) return@read fail(R.string.agent_handoff)
             if (pending.firstWindowAt == null) pending.firstWindowAt = elapsedRealtime()
             val handoff = !sharing || pending.action.launchOnly
-            if (current != candidate) {
-                // A launch-only request checks the window across the transition without reading its contents.
-                val delay = if (handoff) service.resources.getInteger(android.R.integer.config_mediumAnimTime).toLong() else 65L
-                return@read later(delay) { awaitLaunch(pending, current) }
-            }
+            // A launch-only request checks the window across the transition without reading its contents.
+            val delay = if (handoff) service.resources.getInteger(android.R.integer.config_mediumAnimTime).toLong() else 65L
+            val wait = pending.window.wait(current != candidate, delay, elapsedRealtime())
+            if (wait > 0) return@read settle(wait) { awaitLaunch(pending, current) }
             if (handoff) {
                 source = current
                 if (sharing) finish(text(R.string.agent_evidence, pending.launch.label), PipMood.DONE)
@@ -866,8 +878,9 @@ internal class AgentRun(
                 if (search.resultsOnly) return@read acceptLaunch(pending, current, fresh)
             }
             val budget = if (search == null) SETTLE_MS else SEARCH_LOAD_MS
-            if (elapsed < budget && fresh.source != previous) {
-                return@read later(if (search == null) 85 else 140) { awaitLaunch(pending, current, fresh.source) }
+            if (elapsed < budget) {
+                val wait = pending.content.wait(fresh.source != previous, if (search == null) 85 else 140, elapsedRealtime())
+                if (wait > 0) return@read settle(wait) { awaitLaunch(pending, current, fresh.source) }
             }
             if (search == null && elapsed < 750 && fresh.hasLoadingTabs(opening?.target)) {
                 return@read afterChange(120) { awaitLaunch(pending, current, fresh.source) }
@@ -1065,14 +1078,16 @@ internal class AgentRun(
                 // An app may block its accessibility read while finishing.
                 val timeout = Runnable { fail(R.string.agent_unverified) }
                 main.postDelayed(timeout, SETTLE_MS)
+                val window = Steady()
                 fun check(candidate: SelectionSource? = null): Unit = read(tree::sessionSource) settled@{ now ->
                     if (!valid() || !strip.visible) return@settled fail(R.string.agent_focus)
                     val home = key == SystemNavigation.HOME
                     val changed = now != origin || ime && !service.keyboardVisible()
                     if (hide && now != null && now != origin) return@settled fail(R.string.agent_focus)
-                    if (now == null || candidate != now || home && now.packageName != launcher)
-                        return@settled later(80) { check(now) }
-                    if (tree.activeWindowId() != now.windowId) return@settled later(80) { check() }
+                    val wait = window.wait(now == null || candidate != now, 80, elapsedRealtime())
+                    if (now == null || wait > 0 || home && now.packageName != launcher)
+                        return@settled settle(wait.takeIf { it > 0 } ?: 80) { check(now) }
+                    if (tree.activeWindowId() != now.windowId) return@settled settle(80) { check() }
                     fun arrived() {
                         main.removeCallbacks(timeout)
                         source = now
@@ -1095,7 +1110,7 @@ internal class AgentRun(
                         observe()
                     }
                     if (home || changed) return@settled arrived()
-                    if (hide) return@settled later(80) { check(now) }
+                    if (hide) return@settled settle(80) { check(now) }
                     // Back can replace an app fragment without replacing its Android window.
                     read({ tree.agentSnapshot(now, ::valid) }) verified@{ after ->
                         if (!valid() || !strip.visible) return@verified fail(R.string.agent_focus)
@@ -1105,7 +1120,7 @@ internal class AgentRun(
                             baseline.forAgent("").fingerprint() != after.forAgent("").fingerprint()) {
                             return@verified arrived()
                         }
-                        later(95) { check(now) }
+                        settle(95) { check(now) }
                     }
                 }
                 afterChange(90) { check() }
@@ -1252,7 +1267,8 @@ internal class AgentRun(
                             val finalTab = action is AgentAction.Tap && action.finishOnSelection &&
                                 decision == Decision.DIRECT
                             outcome(view, label, entry, tapped = step is ControlStep.Tap,
-                                selection = target.takeIf { finalTab }, submit = action is AgentAction.Type && action.submit)
+                                selection = target.takeIf { finalTab }, submit = action is AgentAction.Type && action.submit,
+                                plain = target.takeIf { step is ControlStep.Tap && !step.hold && !finalTab })
                         }
                     }
                 }
@@ -1293,7 +1309,7 @@ internal class AgentRun(
 
     private fun outcome(
         before: AgentScreen, summary: String, entry: VerifiedEntry? = null,
-        tapped: Boolean = false, selection: ControlTarget? = null, submit: Boolean = false
+        tapped: Boolean = false, selection: ControlTarget? = null, submit: Boolean = false, plain: ControlTarget? = null
     ) {
         val since = elapsedRealtime()
         val old = before.items.map { it.label to it.flags() }.toSet()
@@ -1313,7 +1329,10 @@ internal class AgentRun(
                 if (after?.source?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
                 val focusChanged = after != null && wasEditing != after.source.targets.any { it.editorFocused }
                 if (after == null || !focusChanged && entry == null && after.fingerprint() == before.fingerprint()) {
-                    if (remaining) return@read afterChange(120, ::check)
+                    val time = elapsedRealtime()
+                    val early = after != null && plain != null && service.watchingContent &&
+                        canEndEarly(plain, after.source, time - since, time - lastChange)
+                    if (remaining && !early) return@read afterChange(120, ::check)
                     if (entry != null || after == null) return@read fail(R.string.agent_unverified)
                     journal.accepted(summary)
                     return@read retry("Android accepted $summary. No labels changed. Filled fields are hidden. Do not repeat it.")

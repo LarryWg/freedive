@@ -113,3 +113,11 @@ adb logcat -d -s PipTiming:I | tail -12
 ```
 
 The test driver accepts other goals as `words_with_underscores=expected_visible_text`. Omit `agentTabPackage` for tasks that do not end on a selected tab. Remove the port mapping after the run.
+
+## Settle waits
+
+Unmeasured. Launch, Back and Home checks now read the screen again as soon as Android reports a change, at most once every 32 ms. The earlier 65 to 140 ms poll remains the fallback. A settled screen still needs two equal reads a full interval apart, so an early read can only find a change sooner. Apps that update constantly, such as a running stopwatch, never compare equal and keep the full budget.
+
+A plain tap that changes no label can end after about 900 ms, once the screen has been quiet for 600 ms, instead of waiting 4.5 seconds. Checkboxes, switches, selected or tab controls, holds, swipes and any screen with a progress bar or web view keep the full wait. The result still goes to the history as accepted with no visible change, so the model cannot repeat the same tap on the same screen.
+
+To measure it, compare `settle` and `accepted` in the `PipTiming` phase log from the `perf/phase-timing` branch with and without this change.
