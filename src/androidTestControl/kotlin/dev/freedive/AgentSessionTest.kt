@@ -673,6 +673,49 @@ class AgentSessionTest {
             device.hasObject(By.selected(true).hasDescendant(By.text("Timer"))))
     }
 
+    private fun assertNoRequest(timeout: Int) {
+        server.soTimeout = timeout
+        try {
+            server.accept().close()
+            throw AssertionError("Unexpected model request")
+        } catch (_: SocketTimeoutException) {
+        }
+    }
+
+    @Test fun aFollowUpNamedInTheGoalNeedsNoSecondModelTurn() {
+        val clock = checkNotNull(resolveApp("Clock", AppDirectory(context).entries()))
+        val goal = "Open Clock and show me the stopwatch"
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"open":"Clock","then":[{"tap":"Stopwatch"}]}""") }
+        val done = view("screen_progress").text(context.getString(R.string.agent_evidence, "Stopwatch"))
+        val finished = device.wait(Until.hasObject(done), 6_000)
+        assertEquals(clock.packageName, device.currentPackageName)
+        // A Clock without a verifiable tab group, or already on Stopwatch, returns to the model.
+        if (!finished) {
+            request(goal, start = false).use {
+                assertEquals("Clock", lastRequest.getString("app"))
+                it.reply("""{"blocked":true}""")
+            }
+            return
+        }
+        assertNoRequest(1_500)
+        val selected = By.pkg(clock.packageName).selected(true)
+        assertTrue(device.hasObject(selected.desc("Stopwatch")) ||
+            device.hasObject(By.selected(true).text("Stopwatch")) ||
+            device.hasObject(By.selected(true).hasDescendant(By.text("Stopwatch"))))
+    }
+
+    @Test fun aFollowUpTheUserNeverNamedNeedsAnotherModelTurn() {
+        val goal = "Open Clock"
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"open":"Clock","then":[{"tap":"Stopwatch"}]}""") }
+        request(goal, start = false).use {
+            assertEquals("Clock", lastRequest.getString("app"))
+            assertFalse(lastRequest.getJSONArray("history").toString().contains("Stopwatch"))
+            it.reply("""{"blocked":true}""")
+        }
+    }
+
     @Test fun aTargetFromTheWrongRequestIsNotTapped() {
         val goal = "Where is the calendar in my gallery?"
         val home = device.currentPackageName

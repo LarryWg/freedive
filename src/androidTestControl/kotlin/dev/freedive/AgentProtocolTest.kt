@@ -85,6 +85,22 @@ class AgentProtocolTest {
         assertEquals(AgentAction.Blocked, reply("""{"blocked":true}""").action)
     }
 
+    @Test fun followUpsNameLabelsAndOnlyExtendATapOrLaunch() {
+        val stopwatch = FollowUp("Stopwatch")
+        assertEquals(AgentAction.Tap(4, then = listOf(stopwatch, FollowUp("Start", point = true))),
+            reply("""{"tap":4,"then":[{"tap":"Stopwatch"},{"point":"Start"}]}""").action)
+        assertEquals(AgentAction.Open("Clock", then = listOf(stopwatch)),
+            reply("""{"then":[{"tap":"Stopwatch"}],"open":"Clock"}""").action)
+        for (invalid in listOf(
+            """{"select":2,"then":[{"tap":"Lap"}]}""", """{"point":2,"then":[{"tap":"Lap"}]}""",
+            """{"open":"Clock","target":"Timer","then":[{"tap":"Lap"}]}""", """{"done":"Lap","then":[{"tap":"Lap"}]}""",
+            """{"tap":1,"then":[]}""", """{"tap":1,"then":"Lap"}""", """{"tap":1,"then":[{"tap":3}]}""",
+            """{"tap":1,"then":[{"type":"Lap"}]}""", """{"tap":1,"then":[{"tap":"Lap","text":"x"}]}""",
+            """{"tap":1,"then":[{"point":"Lap"},{"tap":"Reset"}]}""", """{"tap":1,"then":[{"tap":" Lap"}]}""",
+            """{"then":[{"tap":"Lap"}]}""", """{"tap":1,"then":[{"tap":"Lap"}],"then":[{"tap":"Lap"}]}"""
+        )) assertNull(invalid, reply(invalid).action)
+    }
+
     @Test fun draftsArePlainTextWithNoRecipientsOrActions() {
         val draft = AgentAction.Draft("New time", "Hi Jo,\n\nCan we meet on Friday?")
         val response = JSONObject().put("body", draft.body).put("subject", draft.subject)
@@ -187,7 +203,8 @@ class AgentProtocolTest {
             for (key in listOf("answer", "inspect", "search", "open", "subject", "draw", "blocked")) {
                 assertTrue(key, rules.contains("\"$key\""))
             }
-            for (key in listOf("point", "tap", "done", "type")) assertFalse(rules.contains("\"$key\""))
+            for (key in listOf("point", "done", "type")) assertFalse(rules.contains("\"$key\""))
+            assertFalse(Regex(""""tap":\d""").containsMatchIn(rules))
             for (goal in goals) {
                 val turn = first.copy(goal = goal, applications = listOf("Clock"))
                 val messages = turn.messages(provider)

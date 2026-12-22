@@ -12,6 +12,7 @@ private const val SETTLE_MS = 4_500L
 private const val LAUNCH_MS = 12_000L
 private const val SEARCH_LOAD_MS = 2_400L
 private const val APPROVAL_MS = 25_000L
+private const val CHUNK_SETTLE_MS = 1_200L
 
 // One user goal per instance. No callback survives Stop or a new run.
 internal class AgentRun(
@@ -62,6 +63,7 @@ internal class AgentRun(
     private val checkedScreen get() = screen?.source ?: launchReview
     private var plannedWithImage = false
     private var output: ControlTarget? = null
+    private var chunk: AgentChunk? = null
     private var phase = Phase.STARTING
     private var reviewingLaunch = false
     private var changedDestination = false
@@ -311,6 +313,7 @@ internal class AgentRun(
     private fun plan(image: String?) {
         if (!guard()) return
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
+        chunk = null
         phase = Phase.PLANNING
         plannedWithImage = image != null
         // A goal-only turn must also leave the Realtime side channel paused.
@@ -446,6 +449,11 @@ internal class AgentRun(
             return retry(issue, R.string.agent_unverified)
         }
         val current = screen
+        chunk = when (action) {
+            is AgentAction.Tap -> action.then
+            is AgentAction.Open -> action.then
+            else -> emptyList()
+        }.takeIf { it.isNotEmpty() }?.let(::AgentChunk)
         if (source?.let(tree::isSettings) == true && !action.availableFromSettings()) {
             return fail(R.string.agent_settings_private)
         }
@@ -902,9 +910,10 @@ internal class AgentRun(
                 if (step is AgentAction.Tap && fresh.item(step.id)?.target?.selected == true) {
                     return finishWithEvidence(action.target, selectedIn = fresh)
                 }
-                return target(step, fresh, fromLaunch = true)
+                return target(step, fresh, byLabel = true)
             }
         }
+        if (chunk != null) return followUp(launch.packageName, fresh)
         ready(current, fresh)
     }
 
@@ -921,6 +930,29 @@ internal class AgentRun(
             } else retry("The search changed. Verify the current results.", R.string.agent_unverified)
         }
         return true
+    }
+
+    // A follow-up waits for a settled screen. Any doubt returns to the model.
+    private fun followUp(packageName: String, previous: AgentScreen, since: Long = elapsedRealtime()) {
+        val origin = source ?: return fail(R.string.agent_focus)
+        read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
+            if (!guard()) return@read
+            if (fresh?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
+            if (fresh != null && fresh != previous.source && elapsedRealtime() - since < CHUNK_SETTLE_MS) {
+                return@read later(85) { followUp(packageName, fresh.forAgent(previous.app), since) }
+            }
+            val view = if (fresh == previous.source) previous else null
+            val step = view?.let { chunk?.next(it, goal, packageName, quick, service.keyboardVisible()) }
+            if (view == null || step == null) {
+                chunk = null
+                return@read observe()
+            }
+            if (chunk?.remaining == 0) chunk = null
+            if (!journal.nextTurn()) return@read fail(R.string.agent_limit)
+            screen = view
+            feed?.follow(origin.windowId)
+            target(step, view, byLabel = true)
+        }
     }
 
     private fun locateApp(action: AgentAction.LocateApp) {
@@ -1151,7 +1183,7 @@ internal class AgentRun(
         }
     }
 
-    private fun target(action: AgentAction, current: AgentScreen, fromLaunch: Boolean = false) {
+    private fun target(action: AgentAction, current: AgentScreen, byLabel: Boolean = false) {
         val item = when (action) {
             is AgentAction.Tap -> current.item(action.id)
             is AgentAction.Hold -> current.item(action.id)
@@ -1200,13 +1232,13 @@ internal class AgentRun(
             read({ tree.agentSnapshot(origin, ::valid) }) { fresh ->
                 if (!guard()) return@read
                 val directTap = quick && decision == Decision.DIRECT && action is AgentAction.Tap
-                // A named launch targets a label before any image of this app is used.
-                val byLabel = !plannedWithImage || fromLaunch
-                val directPoint = quick && byLabel && action is AgentAction.Point
+                // A named launch or follow-up targets a label before any image of this app is used.
+                val named = !plannedWithImage || byLabel
+                val directPoint = quick && named && action is AgentAction.Point
                 val verified = when {
                     current.source.stillMatches(fresh) -> current
                     directPoint -> current.beforePoint(fresh, item)
-                    directTap && byLabel -> current.afterLayout(fresh, item)
+                    directTap && named -> current.afterLayout(fresh, item)
                     else -> null
                 }
                 fun changed(before: AgentScreen, after: ControlScreen?, target: ControlTarget) {
@@ -1215,7 +1247,7 @@ internal class AgentRun(
                         refreshPlan()
                     } else fail(R.string.agent_focus)
                 }
-                val followTab = directTap && byLabel && item.target.node.navigationRole()
+                val followTab = directTap && named && item.target.node.navigationRole()
                 fun flyTo(view: AgentScreen, row: AgentItem, follow: Boolean) {
                     val target = row.target
                     // Android reports Changed before dispatch. Only follow a bounds-only move once.
@@ -1367,6 +1399,7 @@ internal class AgentRun(
                     return@read finishWithEvidence(selection.label, keepCursor = true)
                 }
                 if (finishSearch(after)) return@read
+                if (chunk != null) return@read followUp(before.source.packageName, after)
                 // The post-action snapshot is already fresh. Plan while the animation settles.
                 if (vision || after.items.isEmpty()) observe()
                 else {

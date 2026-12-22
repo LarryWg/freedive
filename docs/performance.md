@@ -76,6 +76,8 @@ Timings cover successful trials, including the first of each batch. The 95th per
 
 Pip reuses a model connection. The model can propose an app and a final tab together. Android verifies the app and matches the tab against the live screen. A tab alone cannot prove that an activity started.
 
+A reply can also name up to three later taps by label, such as Open Clock then tap Stopwatch. When each label comes from your goal and matches one safe control on the settled screen, Android takes the step without another model request. We have not measured its effect on time or request counts. Anything uncertain still waits for the model. See [Implementation](custom-models.md#implementation).
+
 ## What we measured
 
 Each of the four batches had 12 requests starting at Home. Within each batch the driver alternated *“Open Clock then show me the stopwatch”* and *“Open Clock then show me the timer”* six times. The app chose each action with a live model. It did not receive the expected answer or the package name used by the test.

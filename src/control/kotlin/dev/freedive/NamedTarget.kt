@@ -18,6 +18,35 @@ internal fun AgentScreen.namedTarget(goal: String, expected: String, point: Bool
     return AgentAction.Tap(row.id, finishOnSelection = true)
 }
 
+internal const val AGENT_CHUNK_LIMIT = 3
+
+// Model follow-ups run without another turn only while each label is the user's and still unambiguous.
+internal class AgentChunk(steps: List<FollowUp>) {
+    private val steps = ArrayDeque(steps.take(AGENT_CHUNK_LIMIT))
+    val remaining get() = steps.size
+
+    fun next(screen: AgentScreen, goal: String, packageName: String, quick: Boolean, keyboard: Boolean): AgentAction? {
+        val step = steps.removeFirstOrNull() ?: return null
+        return screen.followUp(goal, step, packageName, quick, keyboard, last = steps.isEmpty())
+            .also { if (it == null) steps.clear() }
+    }
+}
+
+internal fun AgentScreen.followUp(
+    goal: String, step: FollowUp, packageName: String, quick: Boolean, keyboard: Boolean, last: Boolean
+): AgentAction? {
+    if (!quick || keyboard || source.packageName != packageName || source.requiresPerson()) return null
+    if (source.searchField != null || source.editorSizes.any { it > 0 } || source.targets.any { it.editorFocused }) return null
+    // Screen text can name a control the model never saw. Only the user's words can.
+    if (requestedLabel(step.label) == null || !goal.mentions(step.label) || step.label.riskyControl()) return null
+    val target = source.targets.singleOrNull { it.matchesControl(step.label) } ?: return null
+    if (!target.available || target.editor || target.right <= target.left || target.bottom <= target.top) return null
+    val row = items.singleOrNull { it.target == target && it.label == target.label } ?: return null
+    if (step.point) return AgentAction.Point(row.id)
+    if (!target.clickable || row.tapDecision(goal, screen = source) != Decision.DIRECT) return null
+    return AgentAction.Tap(row.id, finishOnSelection = last && source.tabGroupContains(target))
+}
+
 internal fun AgentScreen.hasLoadingTabs(expected: String? = null): Boolean {
     val tabs = source.targets.filter { it.node.navigationRole() }
     return (expected == null || tabs.any { it.label.equals(expected, true) }) && tabs.any { !it.available }
