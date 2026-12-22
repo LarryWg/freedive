@@ -1,6 +1,7 @@
 package dev.freedive
 
 internal const val AGENT_MAX_ITEMS = 64
+private const val AGENT_MAX_PARTIAL = 8
 
 internal data class PendingSearch(
     val packageName: String,
@@ -27,7 +28,9 @@ internal data class PendingSearch(
 internal data class AgentScreen(
     val source: ControlScreen,
     val app: String,
-    val items: List<AgentItem>
+    val items: List<AgentItem>,
+    val omitted: Int = 0,
+    val partial: List<String> = emptyList()
 ) {
     fun item(id: Int): AgentItem? = items.getOrNull(id - 1)?.takeIf { it.id == id }
 
@@ -298,19 +301,36 @@ internal fun validAgentGoal(goal: String) = goal.isVisibleValue(MAX_GOAL) && goa
 
 // Only the exact source label or an empty control's role leaves the phone.
 internal fun ControlScreen.forAgent(app: String): AgentScreen {
-    val items = mutableListOf<AgentItem>()
-    for (target in targets) {
-        if (!target.available || target.editor && !target.editable) continue
+    val rows = targets.mapNotNull { target ->
+        if (!target.available || target.editor && !target.editable) return@mapNotNull null
         val label = when {
-            target.label.isNotEmpty() -> controlLabel(target.label) ?: continue
+            target.label.isNotEmpty() -> controlLabel(target.label)
             target.scrollable -> "List"
             target.editable -> "Empty field"
-            else -> continue
+            else -> null
         }
-        items += AgentItem(items.size + 1, label, target)
-        if (items.size == AGENT_MAX_ITEMS) break
+        label?.let { it to target }
     }
-    return AgentScreen(this, controlLabel(app) ?: "Current app", items)
+    val lists = targets.filter { it.scrollable }
+    fun ControlTarget.inside(list: ControlTarget) = node.path.startsWith(list.node.path + ".")
+    val main = lists.maxByOrNull { list -> rows.count { it.second.inside(list) } }
+    // When rows don't fit, the main list and the field being edited come before toolbars.
+    val kept = if (rows.size <= AGENT_MAX_ITEMS) rows else {
+        val first = rows.filter { (_, target) ->
+            target.editorFocused || main != null && (target == main || target.inside(main))
+        }
+        val chosen = (first + rows.filterNot(first::contains)).take(AGENT_MAX_ITEMS).toSet()
+        rows.filter(chosen::contains)
+    }
+    // A row cut off by its list's edge gets no ID until it is fully visible.
+    val partial = targets.filter { target ->
+        !target.available && !target.editor && target.label.isNotEmpty() && lists.any { list ->
+            target.inside(list) && (target.top < list.top || target.bottom > list.bottom ||
+                target.left < list.left || target.right > list.right)
+        }
+    }.mapNotNull { controlLabel(it.label) }.distinct().take(AGENT_MAX_PARTIAL)
+    val items = kept.mapIndexed { index, (label, target) -> AgentItem(index + 1, label, target) }
+    return AgentScreen(this, controlLabel(app) ?: "Current app", items, rows.size - items.size, partial)
 }
 
 internal fun String.mentions(name: String): Boolean {

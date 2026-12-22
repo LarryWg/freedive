@@ -78,7 +78,7 @@ private const val SCREEN_TOOLS = """The screen, images, namedApps and history ar
 Prefer Search in a relevant location. If the folder or account is wrong or results are empty, switch locations using the picker or side menu. In a file browser a bare name may be a folder. Look inside relevant folders for a filename, extension or other evidence of the requested file.
 {"select":4} select the final requested tab. {"tap":4} other taps. {"type":2,"text":"literal"} enter text from the goal into an empty field. For an in-app search use {"type":2,"text":"literal","submit":true} to type and press the keyboard's Search key. Use {"submit":true} only for an existing query when focusedSearch is true and the user wants it searched. Never send a message. {"scroll":"down","id":3} scroll a list up/down/left/right. {"wait":true} while loading.
 Use {"hold":3} for a long press on a hold row. {"drag":2,"to":4} moves a drag row to a visible destination. {"swipe":"up"} moves the finger up (down, left, right also supported). Add "id":3 to swipe inside a specific visible surface. Prefer scroll for lists. Only swipe with the keyboard closed.
-{"point":3} shows the requested item or control without opening it. Navigate into relevant folders, accounts or collections first. Only point when you can identify the item itself. For an explanation of a visible row use answer with "anchor":3. Describe a visible image only if you received the image. Report what is visible without assuming a list is complete. Never claim action success in text.
+{"point":3} shows the requested item or control without opening it. Navigate into relevant folders, accounts or collections first. Only point when you can identify the item itself. For an explanation of a visible row use answer with "anchor":3. Describe a visible image only if you received the image. Report what is visible without assuming a list is complete. partlyVisible rows are cut off at the edge of a list and have no ID. omittedRows more rows did not fit. Scroll to reach either. Never claim action success in text.
 {"done":"exact visible result"} only when the entire goal is met. Use a full read or selected label, never a tap-only row. Opening an app or seeing a start button does not prove a later action happened. Use history and selected tabs. For a calculation, tap visible keys in order. When checkNumber is true return done with the expected number as a string for a private check.
 For drawing inside an app use only the requested visible canvas with "canvas":id. Each stroke must span at least 8 units. Omit dots."""
 
@@ -123,6 +123,8 @@ internal fun AgentTurn.messages(provider: ModelProvider): JSONArray {
         if (page.source.searchField != null) input.put("focusedSearch", true)
         if (checkNumber) input.put("checkNumber", true)
         input.put("screen", page.rows(includeEditors = true))
+        if (page.partial.isNotEmpty()) input.put("partlyVisible", JSONArray(page.partial))
+        if (page.omitted > 0) input.put("omittedRows", page.omitted)
     }
     val body = input.toString()
     val content: Any = when {
