@@ -769,6 +769,19 @@ class AgentSessionTest {
         })
     }
 
+    @Test fun touchingTheScreenStopsAndExplainsWhy() {
+        val before = device.currentPackageName
+        request("Open Clock").use { request ->
+            val strip = visible("agent_panel").visibleBounds
+            device.click(device.displayWidth / 2, (strip.bottom + device.displayHeight) / 2)
+            assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.agent_taken_over))), 6_000))
+            request.lateReply()
+        }
+        SystemClock.sleep(1_300)
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertEquals(before, device.currentPackageName)
+    }
+
     @Test fun pauseCancelsTheFirstTurnAndResumeMakesANewRequest() {
         val goal = "Open Clock"
         request(goal).use { stale ->

@@ -76,6 +76,7 @@
     <string name="agent_done">Done</string>
     <string name="agent_handed_off">Check the result</string>
     <string name="agent_stopped">Pip stopped</string>
+    <string name="agent_taken_over">You touched the screen, so Pip let go. Ask again to continue.</string>
     <string name="agent_challenge">The app needs your consent or verification. Continue there.</string>
     <string name="agent_save">Save</string>
     <string name="agent_saving">Saving drawing…</string>

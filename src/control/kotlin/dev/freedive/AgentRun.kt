@@ -104,7 +104,9 @@ internal class AgentRun(
     private fun outside(event: MotionEvent) {
         // Accessibility gestures can arrive from Android's virtual device (-1) or device 0.
         val own = pendingClick && event.deviceId in -1..0 && event.getToolType(0) == MotionEvent.TOOL_TYPE_UNKNOWN
-        if (!own && !ink.touching) service.showHandle()
+        if (own || ink.touching) return
+        if (active) finish(text(R.string.agent_taken_over), PipMood.PAUSED, state = R.string.agent_stopped)
+        else service.showHandle()
     }
 
     fun start() {
@@ -1442,18 +1444,18 @@ internal class AgentRun(
     private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
 
     private fun finish(
-        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
+        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false,
+        state: Int = when (mood) {
+            PipMood.DONE -> R.string.agent_done
+            PipMood.PAUSED -> R.string.agent_handed_off
+            else -> R.string.agent_stopped
+        }
     ) {
         if (!active) return
         stop()
         if (!keepCursor) service.clearCursor()
         ink.clear()
         if (call != null) return call.finished(message, mood, if (keepCursor) source?.windowId else null)
-        val state = when (mood) {
-            PipMood.DONE -> R.string.agent_done
-            PipMood.PAUSED -> R.string.agent_handed_off
-            else -> R.string.agent_stopped
-        }
         val resuming = (mood == PipMood.DONE || verifiedLaunch) &&
             source?.let { service.queueVoiceFollowUp(this, it) } == true
         if (!resuming) service.endVoiceFollowUp()

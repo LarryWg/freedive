@@ -68,6 +68,7 @@
     <string name="agent_done">已完成</string>
     <string name="agent_handed_off">请查看结果</string>
     <string name="agent_stopped">Pip 已停止</string>
+    <string name="agent_taken_over">你触摸了屏幕，Pip 已停止操作。如需继续，请重新提问。</string>
     <string name="agent_challenge">应用需要你同意条款或完成验证。请在应用中继续。</string>
     <string name="agent_save">保存</string>
     <string name="agent_saving">正在保存图画…</string>
