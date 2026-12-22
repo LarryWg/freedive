@@ -7,7 +7,7 @@
     <string name="sign_in_openrouter">Continue with OpenRouter</string>
     <string name="sign_in_waiting">Waiting for browser sign-in…</string>
     <string name="sign_in_return">Return to Freedive to finish signing in. You can close this tab.</string>
-    <string name="sign_in_ready">Signed in. Pick a model to use for this session.</string>
+    <string name="sign_in_ready">Signed in. Pick a model.</string>
     <string name="sign_in_again">Access expired or was denied. Sign in again or choose another model.</string>
     <string name="sign_in_limit">Usage limit reached. Wait before retrying or check your provider’s credits and limits.</string>
     <string name="sign_in_failed">Could not complete sign-in. Check your browser and connection, then try again.</string>

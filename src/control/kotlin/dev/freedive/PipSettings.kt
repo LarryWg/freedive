@@ -78,6 +78,7 @@ class PipSettings : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         preparePipWindow()
+        restoreModel()
         with(ui) {
             model = option(R.string.pip_model, R.string.control_model_setup, R.drawable.pip_model,
                 R.drawable.model_next, R.id.control_model).apply {
@@ -171,7 +172,9 @@ class PipSettings : Activity() {
     private fun refresh() = with(ui) {
         displayedModel = ModelSession.current
         val config = displayedModel?.config
+        val saved = if (config == null) modelMemory.savedModel()?.takeIf { it.resume != ModelResume.RESTORE } else null
         model.text = itemText(R.string.pip_model, when {
+            saved != null -> getString(saved.provider.title) + " · " + saved.resumeText(this@PipSettings)
             config == null -> getString(R.string.control_model_setup)
             config.phone -> getString(R.string.provider_phone)
             else -> getString(config.provider.title) + " · " + config.model

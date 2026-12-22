@@ -11,7 +11,16 @@
     <string name="model_live_ready">实时模式默认关闭。保存后，可前往“设置”开启“智能体模式”和“实时模式”。</string>
     <string name="model_key">API 密钥（可选）</string>
     <string name="model_key_hint">粘贴 API 密钥</string>
-    <string name="model_memory">密钥仅保存在本次会话的内存中，只会发送到此服务器。</string>
+    <string name="model_memory">密钥只会发送到此服务器。记住的密钥会在本机加密保存，不会进入备份。</string>
+    <string name="model_key_remember">在本机记住密钥</string>
+    <string name="model_key_forgotten">已从本机删除保存的密钥。</string>
+    <string name="model_key_lost">无法读取已保存的密钥，Freedive 已将其删除。请重新输入。</string>
+    <string name="model_key_not_saved">无法在本机保存密钥。下次请重新输入。</string>
+    <string name="model_key_again">请输入密钥以继续。</string>
+    <string name="model_saved_key">%1$s：输入密钥</string>
+    <string name="model_saved_sign_in">%1$s：重新登录</string>
+    <string name="model_sign_in_continue">请重新登录以继续。</string>
+    <string name="model_sign_in_again">重新登录以使用 %1$s。Freedive 会记住模型，但不保存登录凭据。</string>
     <string name="model_rates">费用估算（可选）</string>
     <string name="model_rate_hint">每百万词元的美元价格。请填写两项价格或全部留空。</string>
     <string name="model_in">输入</string>
@@ -23,7 +32,7 @@
     <string name="model_no_usage">未返回词元用量。请向服务商查询费用。</string>
     <string name="model_bad_rates">请填写两项非负价格，最多六位小数，或全部留空。</string>
     <string name="model_bad_config">请检查密钥和服务器地址。自定义地址须以 /v1 结尾。HTTP 仅限 127.0.0.1 且不可带密钥。</string>
-    <string name="model_use">在本次运行中使用</string>
+    <string name="model_use">使用此模型</string>
     <string name="model_forget">清除模型</string>
     <string name="model_ask">询问模型</string>
     <string name="model_open">打开 %1$s</string>

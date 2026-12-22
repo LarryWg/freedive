@@ -51,6 +51,7 @@ class ControlActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         preparePipWindow()
+        restoreModel()
         with(ControlViews(this)) {
             val header = LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -273,7 +274,9 @@ class ControlActivity : Activity() {
             else -> R.string.control_show
         })
         val session = ModelSession.current
+        val saved = if (session == null) modelMemory.savedModel()?.takeIf { it.resume != ModelResume.RESTORE } else null
         setup.text = when {
+            saved != null -> saved.model
             session == null && (narrowLandscape || resources.configuration.fontScale > 1.25f) -> getText(R.string.pip_model)
             session == null -> getText(R.string.control_model_setup)
             session.config.phone -> getText(R.string.provider_phone)
@@ -282,6 +285,8 @@ class ControlActivity : Activity() {
         val sharing = when {
             service == null && session == null -> R.string.pip_setup_hint
             service == null -> R.string.pip_no_access
+            saved?.resume == ModelResume.SIGN_IN -> R.string.model_sign_in_continue
+            saved != null -> R.string.model_key_again
             session == null -> R.string.pip_manual
             agentVision -> R.string.pip_vision_mode
             agentScreenAccess -> R.string.pip_text_mode

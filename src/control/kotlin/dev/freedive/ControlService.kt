@@ -77,6 +77,7 @@ class ControlService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         if (connected === this) return
+        restoreModel()
         connection = WeakReference(this)
         registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF))
     }

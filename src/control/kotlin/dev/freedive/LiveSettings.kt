@@ -48,6 +48,7 @@ class LiveSettings : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         preparePipWindow()
+        restoreModel()
         with(ui) {
             notice = label(size = 15, color = primaryText).apply { id = R.id.live_notice }
             problem = label(size = 15, color = rose).apply {
