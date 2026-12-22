@@ -54,6 +54,8 @@ class ControlService : AccessibilityService() {
     private var lastTip: PointF? = null
     private val pointer by lazy { PipCursor(this) }
     private var livePointWindow: Int? = null
+    internal val haptics by lazy { PipHaptics(this) }
+    internal val flip by lazy { FlipWatch(Accelerometer(this), ::flipped) }
     internal var area = Rect()
         private set
 
@@ -389,6 +391,19 @@ class ControlService : AccessibilityService() {
         info.eventTypes = types
         info.notificationTimeout = if (enabled) 24L else 60L
         serviceInfo = info
+    }
+
+    internal fun feel(cue: PipCue) {
+        haptics.play(cue)
+        syncFlip()
+    }
+
+    // Read motion only while a run acts.
+    internal fun syncFlip() = flip.arm(connected === this && flipToStop && agent?.running == true)
+
+    private fun flipped() {
+        if (!flip.armed) return
+        agent?.takeIf { it.running }?.stopFor(R.string.pip_flip_stopped) ?: showHandle()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

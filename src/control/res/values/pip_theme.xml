@@ -22,5 +22,7 @@
     <item type="id" name="pip_tools" />
     <item type="id" name="agent_screen_access" />
     <item type="id" name="agent_vision" />
+    <item type="id" name="pip_haptics" />
+    <item type="id" name="pip_flip_stop" />
     <item type="id" name="model_options" />
 </resources>

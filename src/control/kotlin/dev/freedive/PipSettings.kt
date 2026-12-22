@@ -71,6 +71,8 @@ class PipSettings : Activity() {
     private lateinit var early: CompoundButton
     private lateinit var vision: CompoundButton
     private lateinit var quick: CompoundButton
+    private lateinit var haptics: CompoundButton
+    private lateinit var flip: CompoundButton
     private lateinit var followUp: CompoundButton
     private var refreshing = false
     private var displayedModel: ModelSession? = null
@@ -106,6 +108,13 @@ class PipSettings : Activity() {
             quick = preference(R.id.screen_quick) { quickNavigation = it }.apply {
                 text = itemText(R.string.screen_quick, getString(R.string.pip_quick_detail))
             }
+            haptics = preference(R.id.pip_haptics) { pipHaptics = it }
+            flip = preference(R.id.pip_flip_stop) {
+                flipToStop = it
+                ControlService.connected?.syncFlip()
+            }.apply {
+                text = itemText(R.string.pip_flip_stop, getString(R.string.pip_flip_detail))
+            }
             setContentView(page {
                 header(R.string.pip_settings) { finish() }
                 section(R.string.pip_privacy)
@@ -127,6 +136,8 @@ class PipSettings : Activity() {
                 line(mic)
                 line(followUp)
                 line(quick)
+                line(haptics)
+                line(flip)
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,
                     R.drawable.model_next, R.id.pip_tools).apply {
                     setOnClickListener {
@@ -192,6 +203,12 @@ class PipSettings : Activity() {
         quick.isChecked = quickNavigation
         followUp.isChecked = followUpVoiceEnabled
         followUp.isEnabled = config != null && !config.isRealtime
+        haptics.isChecked = pipHaptics && systemHaptics
+        haptics.isEnabled = systemHaptics
+        haptics.text = itemText(R.string.pip_haptics, getString(
+            if (systemHaptics) R.string.pip_haptics_detail else R.string.pip_haptics_off
+        ))
+        flip.isChecked = flipToStop
         refreshing = false
         agent.isEnabled = config != null
         agent.text = itemText(R.string.pip_agent, getString(

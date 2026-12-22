@@ -1,0 +1,8 @@
+<resources>
+    <string name="pip_haptics">每一步振动提示</string>
+    <string name="pip_haptics_detail">Pip 显示步骤时轻振一下，需要你允许时较强振动，完成时轻振两下，停止时长振动。</string>
+    <string name="pip_haptics_off">请先在 Android 设置中开启触摸反馈。</string>
+    <string name="pip_flip_stop">翻转朝下即停止</string>
+    <string name="pip_flip_detail">Pip 执行操作时，将手机屏幕朝下放在桌上即可停止，效果与点按红色方块相同。Pip 仅在执行任务时读取运动传感器。</string>
+    <string name="pip_flip_stopped">手机已翻转朝下。</string>
+</resources>

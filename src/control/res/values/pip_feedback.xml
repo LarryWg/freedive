@@ -1,0 +1,8 @@
+<resources>
+    <string name="pip_haptics">Vibrate on each step</string>
+    <string name="pip_haptics_detail">A tap when Pip shows a step, a firm pulse when it needs your OK, two taps when done and a long buzz when it stops.</string>
+    <string name="pip_haptics_off">Turn on touch feedback in Android settings to use this.</string>
+    <string name="pip_flip_stop">Turn face down to stop</string>
+    <string name="pip_flip_detail">While Pip acts, put the phone face down on a table to stop, like tapping the red square. Pip reads the motion sensor only during a run.</string>
+    <string name="pip_flip_stopped">The phone was turned face down.</string>
+</resources>

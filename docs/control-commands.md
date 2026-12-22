@@ -60,6 +60,7 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
 - **Done** can quote a visible result, identify a selected tab, confirm a local numerical comparison, point to a target or finish Pip’s own drawing. **Check the result** means another app needs you to verify the outcome. A model can still choose the wrong control or misinterpret a label.
+- **Vibrate on each step** gives a tap for a preview, a firm pulse when Pip needs your OK, two taps when done and a long buzz when it stops. It starts on if Android touch feedback is on. **Turn face down to stop** is off initially. With it on, placing the phone face down and still for about half a second stops the run like the red square. Pip reads the motion sensor only during a run.
 
 ## Across apps
 
