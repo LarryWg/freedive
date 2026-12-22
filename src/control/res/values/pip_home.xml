@@ -53,4 +53,10 @@
     <string name="pip_follow_up_detail">With a standard model, tap the mic once. After a successful task, Pip listens again using speech recognition on this phone. Tap Stop at any time. Silence, a failed task, or two minutes ends the session.</string>
     <string name="pip_follow_up_listening">Hands-free · Listening</string>
     <string name="pip_follow_up_soon">Mic restarts shortly</string>
+    <string name="pip_cursor_speed">Cursor speed</string>
+    <string name="pip_cursor_calm">Slow</string>
+    <string name="pip_cursor_normal">Normal</string>
+    <string name="pip_cursor_quick">Fast</string>
+    <string name="pip_cursor_calm_detail">Slow, with a short pause before each action</string>
+    <string name="pip_cursor_quick_detail">Fast, with shorter cursor moves</string>
 </resources>

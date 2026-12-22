@@ -66,6 +66,7 @@ class PipSettings : Activity() {
     private lateinit var model: Button
     private lateinit var access: Button
     private lateinit var mic: Button
+    private lateinit var cursor: Button
     private lateinit var agent: CompoundButton
     private lateinit var live: CompoundButton
     private lateinit var early: CompoundButton
@@ -92,6 +93,10 @@ class PipSettings : Activity() {
             mic = option(R.string.pip_microphone, R.string.pip_mic_hint, R.drawable.pip_mic,
                 R.drawable.model_external, R.id.pip_mic).apply {
                 setOnClickListener { microphoneSettings() }
+            }
+            cursor = option(R.string.pip_cursor_speed, R.string.pip_cursor_normal, R.drawable.pip_cursor_speed,
+                0, R.id.pip_cursor_speed).apply {
+                setOnClickListener { chooseCursorSpeed() }
             }
             agent = preference(R.id.agent_screen_access) { agentScreenAccess = it }
             live = preference(R.id.agent_live) { agentLive = it }
@@ -127,6 +132,7 @@ class PipSettings : Activity() {
                 line(mic)
                 line(followUp)
                 line(quick)
+                line(cursor)
                 line(option(R.string.pip_tools, R.string.pip_tools_detail, R.drawable.pip_tools,
                     R.drawable.model_next, R.id.pip_tools).apply {
                     setOnClickListener {
@@ -136,6 +142,18 @@ class PipSettings : Activity() {
                 })
             })
         }
+    }
+
+    private fun chooseCursorSpeed() {
+        val speeds = CursorSpeed.entries
+        val names = speeds.map { getString(it.choice) }.toTypedArray()
+        AlertDialog.Builder(this).setTitle(R.string.pip_cursor_speed)
+            .setSingleChoiceItems(names, speeds.indexOf(cursorSpeed)) { dialog, index ->
+                cursorSpeed = speeds[index]
+                dialog.dismiss()
+                refresh()
+            }.setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun ControlViews.preference(viewId: Int, change: (Boolean) -> Unit) = Switch(context).apply {
@@ -179,6 +197,7 @@ class PipSettings : Activity() {
         access.text = itemText(R.string.pip_access, getString(
             if (ControlService.connected == null) R.string.control_not_enabled else R.string.control_enabled
         ))
+        cursor.text = itemText(R.string.pip_cursor_speed, getString(cursorSpeed.title))
         mic.text = itemText(R.string.pip_microphone, getString(
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
                 R.string.pip_mic_on else R.string.pip_mic_hint
@@ -217,4 +236,16 @@ class PipSettings : Activity() {
             else -> R.string.pip_vision_detail
         }))
     }
+}
+
+private val CursorSpeed.title get() = when (this) {
+    CursorSpeed.CALM -> R.string.pip_cursor_calm
+    CursorSpeed.NORMAL -> R.string.pip_cursor_normal
+    CursorSpeed.QUICK -> R.string.pip_cursor_quick
+}
+
+private val CursorSpeed.choice get() = when (this) {
+    CursorSpeed.CALM -> R.string.pip_cursor_calm_detail
+    CursorSpeed.NORMAL -> R.string.pip_cursor_normal
+    CursorSpeed.QUICK -> R.string.pip_cursor_quick_detail
 }
