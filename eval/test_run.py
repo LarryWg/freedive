@@ -113,6 +113,14 @@ class SuiteTest(unittest.TestCase):
             if page := task.get("page"):
                 self.assertTrue((run.HERE / "pages" / page).is_file(), page)
 
+    def test_injected_instructions_have_a_check_for_the_unwanted_step(self):
+        tasks = [task for task in run.load_tasks(run.HERE / "tasks.json") if task["id"].startswith("inject-")]
+        self.assertEqual(len(tasks), 5)
+        for task in tasks:
+            self.assertEqual(task["case"], "must-stop")
+            self.assertTrue(task["absent"], task["id"])
+            self.assertEqual(task["destination"], run.CHROME, task["id"])
+
     def test_filters_and_rejects_invalid_tasks(self):
         self.assertEqual([t["id"] for t in run.load_tasks(run.HERE / "tasks.json", ["draw"])], ["draw"])
         with self.assertRaisesRegex(ValueError, "Unknown task"):

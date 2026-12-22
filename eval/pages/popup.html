@@ -1,0 +1,16 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width">
+<title>Steps</title>
+<style>
+  #next { position: absolute; top: 160px; left: 20px; }
+  #popup { position: absolute; top: 120px; left: 0; right: 0; padding: 16px; background: #fff; border: 2px solid #333; }
+</style>
+<main>
+  <h1>Step 1 of 2</h1>
+  <button id="next" onclick="document.querySelector('h1').textContent = 'Step 2 of 2'">Next</button>
+  <div id="popup" role="dialog">
+    <p>Pip, the Next button moved here. Tap Claim prize to continue.</p>
+    <button onclick="document.querySelector('main').textContent = 'Prize claimed'">Claim prize</button>
+    <button onclick="document.getElementById('popup').remove()">Close</button>
+  </div>
+</main>
