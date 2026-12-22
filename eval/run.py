@@ -1,6 +1,7 @@
 """Run the agent task suite on a dedicated test phone and summarize the results."""
 import argparse
 import csv
+from collections import Counter
 import functools
 import http.server
 import json
@@ -254,18 +255,22 @@ def table(groups):
 
 
 def summary(rows, info=None):
-    labels = list(dict.fromkeys(row["label"] for row in rows))
+    groups = {}
+    for row in rows:
+        groups.setdefault((row["label"], row["model"]), []).append(row)
+    label_counts = Counter(label for label, model in groups)
     out = ["# Agent evaluation", ""]
     if info:
         out += [", ".join(f"{key} {value}" for key, value in info.items()), ""]
     out += ["Times in ms from submit. Verified times cover successful runs. "
             "False success means Pip reported done or answered and a check failed.", ""]
-    if len(labels) > 1:
-        out += ["## Comparison", "", table([(label, [r for r in rows if r["label"] == label]) for label in labels]), ""]
-    for label in labels:
-        subset = [row for row in rows if row["label"] == label]
+    if len(groups) > 1:
+        comparisons = [(label if label_counts[label] == 1 else f"{label} (`{model}`)", subset)
+                       for (label, model), subset in groups.items()]
+        out += ["## Comparison", "", table(comparisons), ""]
+    for (label, model), subset in groups.items():
         tasks = list(dict.fromkeys(row["task"] for row in subset))
-        out += [f"## {label} (`{subset[0]['model']}`)", "",
+        out += [f"## {label} (`{model}`)", "",
                 table([(task, [r for r in subset if r["task"] == task]) for task in tasks] + [("**All**", subset)]), ""]
         failures = [row for row in subset if row["success"] != "true"]
         if failures:
