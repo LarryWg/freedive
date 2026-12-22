@@ -39,10 +39,12 @@ internal class AgentRun(
     private val began = elapsedRealtime()
     private val draft = wantsEmailDraft(goal)
     private val consent = service.agentScreenAccess
-    private val sharing = consent && !draft
+    private val agentMode = consent && !draft
+    private val grant = ScreenGrant(consent, draft, call != null)
+    private val sharing get() = agentMode || grant.shares(ModelSession.current === model, service.agentScreenAccess)
     private var observing = false
-    private val vision = sharing && service.agentVision
-    private val live = sharing && service.agentLive
+    private val vision = agentMode && service.agentVision
+    private val live = agentMode && service.agentLive
     private var channel = listening?.channel
     private var prepared = listening?.prepared
     private var feed: LiveFeed? = null
@@ -72,11 +74,12 @@ internal class AgentRun(
     @Volatile private var generation = 0L
     @Volatile private var active = true
 
-    private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, PAUSED, ACTING, CHECKING, FINISHED }
+    private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, CONSENT, PAUSED, ACTING, CHECKING, FINISHED }
 
     private fun text(id: Int, vararg args: Any) = service.getString(id, *args)
     private val heading get() = if (call != null) text(R.string.call_title)
         else if (live) text(R.string.agent_live_active, model.config.model.removePrefix("realtime/"))
+        else if (grant.allowed) text(R.string.agent_screen_once, model.config.model)
         else model.config.model
     private val pauseButton get() = if (call == null) R.string.pause else R.string.stop
     private fun valid() = active && ModelSession.current === model && service.agentScreenAccess == consent &&
@@ -456,18 +459,18 @@ internal class AgentRun(
                 present { answer.show(action) }
             }
             AgentAction.Inspect -> {
-                if (!sharing) return fail(R.string.agent_needs_screen)
+                if (!sharing) return askForScreen()
                 if (observing) return retry("The current screen is already provided. Use the visible rows.")
                 observing = true
                 service.watchContent(true)
                 withDirectory { observe() }
             }
             AgentAction.Apps -> {
-                if (!sharing) return fail(R.string.agent_needs_screen)
+                if (!sharing) return askForScreen()
                 withDirectory { shareApps() }
             }
             is AgentAction.LocateApp -> {
-                if (!sharing) return fail(R.string.agent_needs_screen)
+                if (!sharing) return askForScreen()
                 if (!goal.supplies(action.app) && availableApps.none { it.equals(action.app, true) }) {
                     return retry("Use an app named by the user or request available apps.", R.string.agent_missing)
                 }
@@ -481,7 +484,7 @@ internal class AgentRun(
             is AgentAction.Draw -> draw(action)
             is AgentAction.Navigate -> navigate(action)
             else -> {
-                if (current == null) return fail(if (sharing) R.string.agent_manual else R.string.agent_needs_screen)
+                if (current == null) return if (sharing) fail(R.string.agent_manual) else askForScreen()
                 when (action) {
                     is AgentAction.Done -> finishWithEvidence(action.evidence)
                     AgentAction.Submit -> submitFocusedSearch(current)
@@ -495,6 +498,27 @@ internal class AgentRun(
                 }
             }
         }
+    }
+
+    // The model's request stays private. After approval Pip reads a fresh screen and asks again.
+    private fun askForScreen() {
+        if (!grant.canAsk(ModelSession.current === model, service.agentScreenAccess)) return fail(R.string.agent_needs_screen)
+        if (!guard()) return
+        phase = Phase.CONSENT
+        strip.reveal()
+        strip.update(PipMood.PAUSED, text(R.string.agent_review), text(R.string.agent_screen_ask), R.string.agent_screen_allow,
+            approve = true, truncated = { fail(R.string.agent_too_long) }, refuse = R.string.agent_screen_not_now,
+            refused = { if (phase == Phase.CONSENT) fail(R.string.agent_needs_screen) }) {
+            if (phase != Phase.CONSENT || !guard()) return@update
+            if (!grant.allow(ModelSession.current === model, service.agentScreenAccess)) return@update fail(R.string.agent_focus)
+            phase = Phase.OBSERVING
+            apps = emptyList()
+            observing = true
+            service.watchContent(true)
+            strip.update(PipMood.THINKING, heading, text(R.string.agent_seeing))
+            withDirectory { observe() }
+        }
+        later(APPROVAL_MS) { if (phase == Phase.CONSENT) fail(R.string.preview_expired) }
     }
 
     private fun waitForUpdate(current: AgentScreen, until: Long) {
@@ -1022,7 +1046,7 @@ internal class AgentRun(
     }
 
     private fun navigate(action: AgentAction.Navigate) {
-        if (!sharing) return fail(R.string.agent_needs_screen)
+        if (!sharing) return askForScreen()
         val origin = source ?: return fail(R.string.agent_focus)
         if (action.key == SystemNavigation.BACK && screen == null && !tree.isSettings(origin)) {
             // Check for unsaved text locally before previewing Back.
@@ -1379,7 +1403,7 @@ internal class AgentRun(
     }
 
     private fun draw(action: AgentAction.Draw) {
-        if (action.canvas != null && !observing) return fail(R.string.agent_needs_screen)
+        if (action.canvas != null && !observing) return if (sharing) fail(R.string.agent_needs_screen) else askForScreen()
         val canvas = action.canvas?.let { screen?.item(it)?.takeIf(AgentItem::canvas) }
         if (action.canvas != null && canvas == null) return fail(R.string.agent_canvas_missing)
         val count = action.drawing.strokeCount

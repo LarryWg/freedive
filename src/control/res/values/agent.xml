@@ -3,6 +3,7 @@
     <item type="id" name="agent_panel" />
     <item type="id" name="agent_state" />
     <item type="id" name="agent_action" />
+    <item type="id" name="agent_decline" />
     <item type="id" name="agent_live" />
     <string name="agent_live_listening">Live · Listening</string>
     <string name="agent_live_active">Live · %1$s</string>
@@ -23,7 +24,11 @@
     <string name="agent_retry">Trying another way…</string>
     <string name="agent_declined">Pip couldn’t help with that request.</string>
     <string name="agent_manual">This part needs you. Take over in the app.</string>
-    <string name="agent_needs_screen">This needs screen access. You can enable it in Settings.</string>
+    <string name="agent_needs_screen">This needs screen access. Turn on Agent mode in Settings.</string>
+    <string name="agent_screen_ask">Pip needs to see this screen to continue. Share screen text for this task?</string>
+    <string name="agent_screen_allow">Allow for this task</string>
+    <string name="agent_screen_not_now">Not now</string>
+    <string name="agent_screen_once">%1$s, sharing screen text for this task</string>
     <string name="agent_wait">Waiting for the app…</string>
     <string name="agent_unverified">Pip could not verify the result. Check the app.</string>
     <string name="agent_evidence">On screen · %1$s</string>
