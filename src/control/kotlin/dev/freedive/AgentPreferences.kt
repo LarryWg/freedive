@@ -10,6 +10,18 @@ internal var Context.followUpVoiceEnabled: Boolean
         putBoolean("follow_up_voice", value)
     }
 
+internal var Context.speakAnswers: Boolean
+    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("speak_answers", false)
+    set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {
+        putBoolean("speak_answers", value)
+    }
+
+internal var Context.offlineVoiceMissing: Boolean
+    get() = getSharedPreferences("control_options", Context.MODE_PRIVATE).getBoolean("offline_voice_missing", false)
+    set(value) = getSharedPreferences("control_options", Context.MODE_PRIVATE).edit {
+        putBoolean("offline_voice_missing", value)
+    }
+
 internal val PlannerConfig.supportsVision: Boolean
     get() = Build.VERSION.SDK_INT >= 34 && !phone && provider != ModelProvider.DEEPSEEK
 

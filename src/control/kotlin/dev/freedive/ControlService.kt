@@ -39,6 +39,7 @@ class ControlService : AccessibilityService() {
     internal val reads = Executors.newSingleThreadExecutor()
     internal val requests = Executors.newSingleThreadExecutor()
     internal val tree by lazy { ControlTree(this) }
+    internal val speaker = PipSpeaker(this)
     private var handle: PipButton? = null
     private var panel: ControlPanel? = null
     private var agent: AgentRun? = null
@@ -244,16 +245,24 @@ class ControlService : AccessibilityService() {
     internal fun queueVoiceFollowUp(run: AgentRun, source: SelectionSource, keepAnswer: Boolean = false): Boolean {
         val sequence = voiceSequence ?: return false
         if (agent !== run || !validVoiceSequence(sequence) || !sequence.flow.complete()) return false
-        val resume = Runnable {
-            voiceResume = null
-            if (voiceSequence !== sequence || agent !== run) return@Runnable
-            if (!validVoiceSequence(sequence) || !voiceWindowMatches(source) || !sequence.flow.resume()) {
-                showHandle()
-                return@Runnable
+        val resume = object : Runnable {
+            override fun run() {
+                voiceResume = null
+                if (voiceSequence !== sequence || agent !== run) return
+                // The mic must not hear Pip.
+                if (speaker.speaking) {
+                    voiceResume = this
+                    main.postDelayed(this, 200L)
+                    return
+                }
+                if (!validVoiceSequence(sequence) || !voiceWindowMatches(source) || !sequence.flow.resume()) {
+                    showHandle()
+                    return
+                }
+                // Keep a displayed answer readable while the next listening pill is open.
+                if (!keepAnswer) collapse()
+                openPanel(sequence.voice, null, listen = false, resumeAt = source)
             }
-            // Keep a displayed answer readable while the next listening pill is open.
-            if (!keepAnswer) collapse()
-            openPanel(sequence.voice, null, listen = false, resumeAt = source)
         }
         voiceResume = resume
         main.postDelayed(resume, if (keepAnswer) 500L else 1_500L)
@@ -357,6 +366,7 @@ class ControlService : AccessibilityService() {
     }
 
     internal fun collapse(pointWindow: Int? = null) {
+        speaker.stop()
         val run = agent
         agent = null
         run?.close()
@@ -446,6 +456,7 @@ class ControlService : AccessibilityService() {
 
     override fun onDestroy() {
         disconnect()
+        speaker.close()
         reads.shutdownNow()
         requests.shutdownNow()
         super.onDestroy()

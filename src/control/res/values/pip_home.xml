@@ -53,4 +53,8 @@
     <string name="pip_follow_up_detail">With a standard model, tap the mic once. After a successful task, Pip listens again using speech recognition on this phone. Tap Stop at any time. Silence, a failed task, or two minutes ends the session.</string>
     <string name="pip_follow_up_listening">Hands-free · Listening</string>
     <string name="pip_follow_up_soon">Mic restarts shortly</string>
+    <string name="pip_speak">Speak answers</string>
+    <string name="pip_speak_detail">Pip reads answers and how a task ended aloud with an offline voice on this phone, and says when a step needs your approval. It doesn’t read labels or fields from the screen. TalkBack reads Pip instead when it’s on.</string>
+    <string name="pip_speak_missing">No offline voice for this language. Download one in Android’s text-to-speech settings. Pip stays silent until then.</string>
+    <string name="pip_speak_stopped">%1$s. %2$s</string>
 </resources>

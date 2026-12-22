@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.annotation.SuppressLint
 import android.animation.ValueAnimator
 import android.content.ClipboardManager
 import android.graphics.Rect
@@ -18,6 +19,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -365,6 +367,7 @@ internal class AnswerOverlay(
             }
         }
 
+        @SuppressLint("AccessibilityFocus")
         fun attach() {
             root.setOnApplyWindowInsetsListener { view, insets ->
                 view.removeCallbacks(refresh)
@@ -378,6 +381,8 @@ internal class AnswerOverlay(
                 root.animate().alpha(1f).translationY(0f).setDuration(155).start()
             }
             root.postDelayed(dismiss, timeout)
+            // Only moves TalkBack's focus. Other users keep the app beneath in control.
+            body.post { if (card === this) body.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
         }
 
         fun detach() {
