@@ -3,8 +3,11 @@ package dev.freedive
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.InputFilter
@@ -31,6 +34,7 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
+import java.io.IOException
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -59,6 +63,71 @@ internal class CommandDialogs(
     private val stopTimer: () -> Unit
 ) {
     private var current: AlertDialog? = null
+
+    // Set by a dialog that launched a system picker, and cleared when the
+    // result arrives or the dialog goes away, so a late result is dropped
+    // instead of landing in a dialog the user has already left.
+    private var resultHandler: ((Int, Int, Intent?) -> Boolean)? = null
+
+    internal fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean =
+        resultHandler?.invoke(requestCode, resultCode, data) == true
+
+    private fun exportPhrases(uri: Uri, saved: PersonalPhrases, help: TextView) {
+        val count = saved.entries.count { it.second != null }
+        val written = try {
+            val stream = activity.contentResolver.openOutputStream(uri)
+            if (stream == null) false else stream.use {
+                it.write(saved.exportText().toByteArray(Charsets.UTF_8))
+                true
+            }
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+        if (written) help.text = activity.getString(R.string.phrase_export_done, count)
+        else help.setText(R.string.phrase_export_failed)
+    }
+
+    private fun importPhrases(uri: Uri, saved: PersonalPhrases, help: TextView, refresh: () -> Unit) {
+        val text = try {
+            activity.contentResolver.openInputStream(uri)?.use { stream ->
+                val reader = stream.bufferedReader(Charsets.UTF_8)
+                val out = StringBuilder()
+                val buffer = CharArray(8192)
+                while (true) {
+                    val read = reader.read(buffer)
+                    if (read < 0) break
+                    out.append(buffer, 0, read)
+                    if (out.length > MAX_PHRASE_FILE_LENGTH) break
+                }
+                out.toString()
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+        if (text == null) {
+            help.setText(R.string.phrase_import_failed)
+            return
+        }
+        val result = saved.importText(text)
+        if (result == null) {
+            help.setText(R.string.phrase_import_unreadable)
+            return
+        }
+        refresh()
+        help.text = activity.getString(
+            R.string.phrase_import_result, result.imported, result.duplicates + result.rejected
+        )
+    }
+
+    private companion object {
+        const val REQUEST_PHRASE_EXPORT = 7
+        const val REQUEST_PHRASE_IMPORT = 8
+    }
+
     private val zh get() = activity.chinese
     private fun dp(value: Int) = (activity.resources.displayMetrics.density * value).roundToInt()
 
@@ -269,9 +338,20 @@ internal class CommandDialogs(
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val transfer = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        fun transferButton(label: Int) = Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
+            setText(label)
+            isAllCaps = false
+            setTextColor(activity.getColor(R.color.pip_night_accent))
+        }
+        val exportButton = transferButton(R.string.phrase_export)
+        val importButton = transferButton(R.string.phrase_import)
+        transfer.addView(exportButton)
+        transfer.addView(importButton)
         content.addView(input)
         content.addView(destination)
         content.addView(help)
+        content.addView(transfer)
         content.addView(rows)
         val pane = ScrollView(activity).apply { addView(content) }
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.phrases).setView(pane)
@@ -305,8 +385,44 @@ internal class CommandDialogs(
                 rows.addView(row)
             }
         }
+        fun pick(requestCode: Int, intent: Intent) {
+            resultHandler = { code, result, data ->
+                if (code != requestCode) {
+                    false
+                } else {
+                    resultHandler = null
+                    val uri = data?.data
+                    if (current === dialog && dialog.isShowing && result == Activity.RESULT_OK && uri != null) {
+                        if (requestCode == REQUEST_PHRASE_EXPORT) exportPhrases(uri, saved, help)
+                        else importPhrases(uri, saved, help) { refresh() }
+                    }
+                    true
+                }
+            }
+            try {
+                activity.startActivityForResult(intent, requestCode)
+            } catch (_: ActivityNotFoundException) {
+                resultHandler = null
+                help.setText(R.string.phrase_transfer_unavailable)
+            }
+        }
+        exportButton.setOnClickListener {
+            if (current !== dialog || !dialog.isShowing) return@setOnClickListener
+            pick(REQUEST_PHRASE_EXPORT, Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, "freedive-phrases.json")
+            })
+        }
+        importButton.setOnClickListener {
+            if (current !== dialog || !dialog.isShowing) return@setOnClickListener
+            pick(REQUEST_PHRASE_IMPORT, Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+            })
+        }
         refresh()
-        show(dialog)
+        show(dialog) { resultHandler = null }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             if (current !== dialog || !dialog.isShowing) return@setOnClickListener
             val target = Destination.entries.getOrNull(destination.selectedItemPosition - 1)
