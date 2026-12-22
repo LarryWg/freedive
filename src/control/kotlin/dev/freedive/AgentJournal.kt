@@ -37,6 +37,7 @@ internal class AgentJournal {
         if (action == AgentAction.Wait) return ++waits <= 3
         val step = when (action) {
             is AgentAction.Tap -> AgentAction.Tap(action.id)
+            is AgentAction.Point -> AgentAction.Point(action.id)
             is AgentAction.Open -> AgentAction.Open(action.app)
             is AgentAction.DefaultApp -> AgentAction.DefaultApp(action.handler)
             else -> action
