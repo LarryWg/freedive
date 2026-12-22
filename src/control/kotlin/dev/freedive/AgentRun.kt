@@ -29,6 +29,8 @@ internal class AgentRun(
     private val main = Handler(Looper.getMainLooper())
     private val tree get() = service.tree
     private val journal = AgentJournal()
+    private val checklist = GoalChecklist(goal)
+    private var reminded = false
     private var lastIssue = R.string.agent_stuck
     private val ink = PipInkOverlay(service) { fail(R.string.agent_paper_lost) }
     private val answer = AnswerOverlay(service, manager)
@@ -75,9 +77,14 @@ internal class AgentRun(
     private enum class Phase { STARTING, OBSERVING, PLANNING, PREVIEW, REVIEW, PAUSED, ACTING, CHECKING, FINISHED }
 
     private fun text(id: Int, vararg args: Any) = service.getString(id, *args)
-    private val heading get() = if (call != null) text(R.string.call_title)
+    private val plainHeading get() = if (call != null) text(R.string.call_title)
         else if (live) text(R.string.agent_live_active, model.config.model.removePrefix("realtime/"))
         else model.config.model
+    private val heading: String get() {
+        if (!checklist.active) return plainHeading
+        val step = text(R.string.agent_step, checklist.step, checklist.parts.size)
+        return if (call == null && !live) step else "$step, $plainHeading"
+    }
     private val pauseButton get() = if (call == null) R.string.pause else R.string.stop
     private fun valid() = active && ModelSession.current === model && service.agentScreenAccess == consent &&
         (!vision || service.agentVision) && (!live || service.agentLive) && elapsedRealtime() - began < MAX_RUN_MS
@@ -310,6 +317,9 @@ internal class AgentRun(
 
     private fun plan(image: String?) {
         if (!guard()) return
+        if (checklist.complete) {
+            return finish(text(R.string.agent_evidence, checklist.lastQuote), PipMood.DONE)
+        }
         if (!journal.nextTurn()) return fail(R.string.agent_limit)
         phase = Phase.PLANNING
         plannedWithImage = image != null
@@ -319,7 +329,8 @@ internal class AgentRun(
         val checkNumber = output?.let { screen?.source?.targets?.contains(it) } == true
         val turn = AgentTurn(goal, screen, journal.history, namedApps, journal.feedback, image,
             checkNumber, journal.progressed, previous = previous, availableApps = availableApps,
-            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null)
+            keyboard = screen != null && service.keyboardVisible(onFailure = false), delegated = call != null,
+            parts = if (checklist.active) checklist.parts else emptyList())
         val early = prepared
         val status = if (image != null) R.string.agent_seeing else R.string.agent_thinking
         strip.update(PipMood.THINKING, heading, text(status), pauseButton, clicked = ::pause)
@@ -401,12 +412,32 @@ internal class AgentRun(
 
     private fun retry(issue: String, failure: Int = R.string.agent_stuck) {
         lastIssue = failure
-        if (!journal.retry(issue)) return fail(failure)
+        if (!journal.retry(issue)) return stopFor(failure)
         if (!observing) service.watchContent(false)
         ink.clear()
         phase = Phase.OBSERVING
         strip.update(PipMood.THINKING, heading, text(R.string.agent_retry))
         afterChange(100) { observe() }
+    }
+
+    private fun stopFor(failure: Int) {
+        val part = checklist.open.firstOrNull()
+        if (part == null || failure != R.string.agent_unverified) fail(failure) else handOff(part)
+    }
+
+    private fun handOff(part: GoalPart) = finish(when {
+        part.open -> text(R.string.agent_part_open, part.text)
+        part.text.isEmpty() -> text(R.string.agent_part_extra)
+        else -> text(R.string.agent_part_yours, part.text)
+    }, PipMood.PAUSED)
+
+    private fun remindOfParts() {
+        val open = checklist.open
+        if (reminded) return handOff(open.first())
+        reminded = true
+        val names = open.joinToString { "${checklist.parts.indexOf(it) + 1} ${it.text}" }
+        retry("Not finished. Unverified parts: $names. Do each one, then return done with its part number. " +
+            "If one is impossible use blocked.", R.string.agent_unverified)
     }
 
     // Pip can use its own overlay and Android shortcuts without inspecting Settings.
@@ -423,13 +454,19 @@ internal class AgentRun(
     }
 
     private fun consider(action: AgentAction) {
+        if (action is AgentAction.Plan) {
+            // Parts add no permission. Every check below still reads the user's goal.
+            if (!draft && !journal.progressed) checklist.adopt(action.parts)
+            if (checklist.active) strip.announceSteps()
+            return consider((action.next as? AgentAction.Done)?.copy(part = null) ?: action.next)
+        }
         // A private draft never authorizes screen access or another app.
         if (draft && action !is AgentAction.Draft && action !is AgentAction.Answer && action != AgentAction.Blocked) {
             return fail(R.string.agent_manual)
         }
         if (action == AgentAction.Blocked) {
             return fail(when {
-                journal.feedback != null -> lastIssue
+                journal.feedback != null -> return stopFor(lastIssue)
                 observing -> R.string.agent_manual
                 else -> R.string.agent_declined
             })
@@ -445,6 +482,9 @@ internal class AgentRun(
             }
             return retry(issue, R.string.agent_unverified)
         }
+        val next = checklist.continuing(action)
+        if (next != action) return consider(next)
+        if (checklist.leavesParts(action)) return remindOfParts()
         val current = screen
         if (source?.let(tree::isSettings) == true && !action.availableFromSettings()) {
             return fail(R.string.agent_settings_private)
@@ -483,7 +523,7 @@ internal class AgentRun(
             else -> {
                 if (current == null) return fail(if (sharing) R.string.agent_manual else R.string.agent_needs_screen)
                 when (action) {
-                    is AgentAction.Done -> finishWithEvidence(action.evidence)
+                    is AgentAction.Done -> finishWithEvidence(action.evidence, part = checklist.claimed(action.part))
                     AgentAction.Submit -> submitFocusedSearch(current)
                     is AgentAction.Swipe, is AgentAction.Drag -> gesture(action, current)
                     AgentAction.Wait -> {
@@ -535,7 +575,7 @@ internal class AgentRun(
         if (!isValidAnswer(action, observed)) return fail(R.string.agent_manual)
         val origin = source ?: return fail(R.string.agent_focus)
         fun show(placement: AgentScreen?) {
-            if (call != null) return finish(action.text, PipMood.DONE)
+            if (call != null) return finish(action.text, PipMood.DONE, answered = true)
             present(continueVoice = true) {
                 answer.show(action, placement) { next ->
                     ModelSession.current === model && service.agentScreenAccess == consent &&
@@ -560,18 +600,22 @@ internal class AgentRun(
         }
     }
 
-    private fun finishWithEvidence(quote: String, keepCursor: Boolean = false, selectedIn: AgentScreen? = null) {
+    private fun finishWithEvidence(
+        quote: String, keepCursor: Boolean = false, selectedIn: AgentScreen? = null, part: GoalPart? = null
+    ) {
         val current = source ?: return fail(R.string.agent_focus)
         if (!journal.progressed && screen?.canFinishHere(goal, namedApps) != true) {
             return retry("The task has not started. Choose a step that advances the goal.", R.string.agent_unverified)
         }
+        val scope = part?.let(checklist::scope) ?: goal
+        fun proves(app: String) = part == null || checklist.accepts(part, app, quote, namedApps)
         val check = output?.outputCheck(quote)
         if (check != null) {
             // A failed private comparison ends the run without feedback to the model.
             read({ tree.agentMatches(current, check, ::valid) }) { matches ->
                 if (!guard()) return@read
-                if (matches) finish(text(R.string.agent_evidence, quote), PipMood.DONE)
-                else fail(R.string.agent_unverified)
+                if (matches && proves(appName(current.packageName))) confirmed(quote, part)
+                else stopFor(R.string.agent_unverified)
             }
             return
         }
@@ -579,18 +623,28 @@ internal class AgentRun(
             if (!guard()) return@read
             if (fresh?.source?.requiresPerson() == true) return@read fail(R.string.agent_challenge)
             if (selectedIn != null && fresh?.sameNamedSelection(selectedIn, goal, quote) != true) {
-                return@read fail(R.string.agent_unverified)
+                return@read stopFor(R.string.agent_unverified)
             }
-            val result = fresh?.result(goal, quote)?.takeIf {
-                screen?.evidence(quote) == true && currentSearch?.verifiedOn(fresh) != false
+            val result = fresh?.result(scope, quote)?.takeIf {
+                screen?.evidence(quote) == true && proves(fresh.app) && currentSearch?.verifiedOn(fresh) != false
             }
             if (result.isNullOrBlank()) {
                 val issue = if (screen?.evidence(quote) != true) {
                     "The quote cannot confirm completion. Use a different label marked read or selected. Skip tap-only rows."
                 } else "The result could not be verified. Check the new screen."
                 retry(issue, R.string.agent_unverified)
-            } else finish(text(R.string.agent_evidence, result), PipMood.DONE, keepCursor)
+            } else confirmed(result, part, keepCursor)
         }
+    }
+
+    private fun confirmed(result: String, part: GoalPart?, keepCursor: Boolean = false) {
+        if (part != null) checklist.verify(part, source?.let { appName(it.packageName) }.orEmpty(), result)
+        if (part == null || checklist.complete) {
+            return finish(text(R.string.agent_evidence, result), PipMood.DONE, keepCursor)
+        }
+        output = null
+        journal.observed("part ${part.text}", "verified")
+        observe()
     }
 
     private fun preview(
@@ -892,15 +946,18 @@ internal class AgentRun(
             else -> "open ${launch.label}"
         }
         journal.observed(summary, "opened ${launch.label}")
+        checklist.opened(launch.label)
         screen = fresh
         phase = Phase.OBSERVING
-        if (action is AgentAction.Open && action.target != null && quick) {
+        val part = (action as? AgentAction.Open)?.target?.let(checklist::about)
+        if (action is AgentAction.Open && action.target != null && quick && (!checklist.active ||
+                checklist.complete || part != null && (!action.pointOnly || checklist.open.size == 1))) {
             val step = fresh.namedTarget(goal, action.target, action.pointOnly)
             if (step != null) {
                 if (!journal.nextTurn()) return fail(R.string.agent_limit)
                 feed?.follow(current.windowId)
                 if (step is AgentAction.Tap && fresh.item(step.id)?.target?.selected == true) {
-                    return finishWithEvidence(action.target, selectedIn = fresh)
+                    return finishWithEvidence(action.target, selectedIn = fresh, part = part)
                 }
                 return target(step, fresh, fromLaunch = true)
             }
@@ -1076,7 +1133,8 @@ internal class AgentRun(
                     fun arrived() {
                         main.removeCallbacks(timeout)
                         source = now
-                        if (!action.follow) {
+                        checklist.navigated(key)
+                        if (!action.follow || checklist.complete) {
                             val status = when {
                                 home -> R.string.agent_at_home
                                 hide -> R.string.agent_keyboard_hidden
@@ -1354,6 +1412,9 @@ internal class AgentRun(
                     if (currentSearch?.verifiedOn(before) == true) currentSearch = null
                     output = after.newOutput(before, output)
                 }
+                if (entry != null && !submit && !entry.target.isSearchControl()) {
+                    checklist.typed(after.app, entry.text, namedApps)
+                }
                 journal.observed(summary, when {
                     entry != null -> "text verified"
                     output != null -> "a new private result is ready to check"
@@ -1361,10 +1422,11 @@ internal class AgentRun(
                 })
                 phase = Phase.OBSERVING
                 feed?.follow(now.windowId)
-                if (selection != null && output == null && currentSearch == null &&
-                    after.confirmsSelection(before, selection, goal)) {
+                val part = selection?.let { checklist.about(it.label) }
+                if (selection != null && (part != null || !checklist.active) && output == null &&
+                    currentSearch == null && after.confirmsSelection(before, selection, goal)) {
                     screen = after
-                    return@read finishWithEvidence(selection.label, keepCursor = true)
+                    return@read finishWithEvidence(selection.label, keepCursor = true, part = part)
                 }
                 if (finishSearch(after)) return@read
                 // The post-action snapshot is already fresh. Plan while the animation settles.
@@ -1442,9 +1504,11 @@ internal class AgentRun(
     private fun fail(id: Int) = finish(text(id), PipMood.ERROR)
 
     private fun finish(
-        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false
+        message: String, mood: PipMood, keepCursor: Boolean = false, verifiedLaunch: Boolean = false,
+        answered: Boolean = false
     ) {
         if (!active) return
+        if (mood == PipMood.DONE && !answered) checklist.unfinished()?.let { return handOff(it) }
         stop()
         if (!keepCursor) service.clearCursor()
         ink.clear()

@@ -23,6 +23,10 @@
     <string name="agent_wait">等待应用响应…</string>
     <string name="agent_unverified">Pip 无法验证结果，请查看应用。</string>
     <string name="agent_evidence">屏幕显示 · %1$s</string>
+    <string name="agent_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="agent_part_open">Pip 无法确认“%1$s”，请查看应用。</string>
+    <string name="agent_part_yours">请亲自完成这一步：“%1$s”</string>
+    <string name="agent_part_extra">Pip 不会代你发送、付款、发布或删除，请查看应用。</string>
     <string name="agent_review">需要你确认</string>
     <string name="agent_allow">允许一次</string>
     <string name="agent_missing">未能找到唯一匹配的应用。</string>

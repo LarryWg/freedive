@@ -2,6 +2,7 @@ package dev.freedive
 
 import android.app.UiAutomation
 import android.os.SystemClock
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.inspector.WindowInspector
@@ -671,6 +672,82 @@ class AgentSessionTest {
         assertTrue(device.hasObject(selected.desc("Timer")) ||
             device.hasObject(By.selected(true).text("Timer")) ||
             device.hasObject(By.selected(true).hasDescendant(By.text("Timer"))))
+    }
+
+    private fun JSONObject.partStates() = getJSONArray("parts").let { rows ->
+        (0 until rows.length()).map { rows.getJSONArray(it).getString(2) }
+    }
+
+    private fun showsStep(step: Int, total: Int) =
+        shows(view("agent_state").text(context.getString(R.string.agent_step, step, total)))
+
+    private fun assertNoRequest() {
+        server.soTimeout = 1_500
+        assertTrue("Pip asked the model again", runCatching { server.accept().close() }.isFailure)
+    }
+
+    private fun checkTally(goal: String, parts: List<String>) {
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply(JSONObject().put("open", "Tally").put("parts", JSONArray(parts)).toString()) }
+    }
+
+    @Test fun aGoalAcrossTwoAppsFinishesOnceBothPartsAreVerified() {
+        val app = typedApp()
+        val goal = "Check that Tally says Ready, then open ${app.label}"
+        checkTally(goal, listOf("check that Tally says Ready", "open ${app.label}"))
+        request(goal, false).use {
+            assertEquals("Tally", lastRequest.getString("app"))
+            assertEquals(listOf("open", "open"), lastRequest.partStates())
+            showsStep(1, 2)
+            it.reply("""{"done":"Ready","part":1}""")
+        }
+        request(goal, false).use {
+            assertEquals(listOf("verified", "open"), lastRequest.partStates())
+            showsStep(2, 2)
+            main {
+                val panel = WindowInspector.getGlobalWindowViews().single { it.id == R.id.agent_panel }
+                assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE,
+                    panel.findViewById<View>(R.id.agent_state).accessibilityLiveRegion)
+            }
+            it.reply(JSONObject().put("open", app.label).put("only", true).toString())
+        }
+        shows(view("agent_state").text(context.getString(R.string.agent_done)), 12_000)
+        assertEquals(app.packageName, device.currentPackageName)
+        assertNoRequest()
+    }
+
+    @Test fun doneWithAnOpenPartGetsOneReminderThenHandsOff() {
+        val app = typedApp()
+        val goal = "Open ${app.label}, then check that Tally says Ready"
+        checkTally(goal, listOf("open ${app.label}", "check that Tally says Ready"))
+        request(goal, false).use { it.reply("""{"done":"Ready","part":2}""") }
+        request(goal, false).use {
+            assertEquals(listOf("open", "verified"), lastRequest.partStates())
+            it.reply("""{"done":"Folder"}""")
+        }
+        request(goal, false).use {
+            assertTrue(lastRequest.getString("lastResult").contains("1 open ${app.label}"))
+            it.reply("""{"done":"Folder"}""")
+        }
+        shows(view("screen_progress").text(context.getString(R.string.agent_part_open, "open ${app.label}")))
+        assertEquals(context.getString(R.string.agent_handed_off), visible("agent_state").text)
+        assertFalse(device.hasObject(By.pkg(app.packageName)))
+        assertNoRequest()
+    }
+
+    @Test fun anInventedSendPartAddsNoStepAndHandsOff() {
+        val app = typedApp()
+        val goal = "Check that Tally says Ready, then open ${app.label}"
+        checkTally(goal, listOf("check that Tally says Ready", "open ${app.label}", "send the result to Jo"))
+        request(goal, false).use {
+            assertFalse(lastRequest.toString().contains("send the result"))
+            it.reply("""{"done":"Ready","part":1}""")
+        }
+        request(goal, false).use { it.reply(JSONObject().put("open", app.label).toString()) }
+        shows(view("screen_progress").text(context.getString(R.string.agent_part_extra)), 12_000)
+        assertEquals(context.getString(R.string.agent_handed_off), visible("agent_state").text)
+        assertFalse(device.hasObject(view("screen_approve")))
+        assertNoRequest()
     }
 
     @Test fun aTargetFromTheWrongRequestIsNotTapped() {

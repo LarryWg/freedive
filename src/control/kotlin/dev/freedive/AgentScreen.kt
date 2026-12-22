@@ -329,7 +329,7 @@ private val externalAction = Regex(
 internal fun String.riskyControl() =
     privateControl(this) || consequentialControl(this) || externalAction.containsMatchIn(this)
 
-private val changesState = Regex(
+internal val changesState = Regex(
     """\b(?:create|save|edit|add|new|start|stop|pause|resume|clear|enable|disable|change|record|""" +
         """update|set|dismiss|turn (?:on|off)|reset|move|mark|apply|finish|connect|cancel|switch)\b|新建|保存|启动|清除""",
     RegexOption.IGNORE_CASE

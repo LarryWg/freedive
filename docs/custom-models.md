@@ -119,6 +119,8 @@ When the model needs phone context, it can return `{"inspect":true}` on a messag
 
 For actions in another app, Android rechecks the target and observes the outcome before the next request. A model can return `{"select":4}` to tap a final tab. If the request ends at that tab, Android can finish locally after verifying that the same control became selected. A request to do something on that tab still needs evidence of the action.
 
+For a goal with several results, the first reply can add `"parts":["show the Timer","work out 7 times 9"]` to its action, with up to four parts. Pip keeps only parts worded like the goal. The model proves one with `{"done":"63","part":2}`, using the same screen check as a final **Done**. Parts never authorize a step. The [checklist](../src/control/kotlin/dev/freedive/GoalChecklist.kt) lives on the phone, and Gemini Nano is not asked for parts.
+
 Pip listens to screen changes during the task. New content can trigger an earlier check. If focus changes or an edit invalidates a target, Pip stops. **Pause** and **Stop** both turn off observation.
 
 The separate manual **Ask model** preview uses the [plan parser](../src/control/kotlin/dev/freedive/PlannerJson.kt) and shares an optional list of selected labels once.

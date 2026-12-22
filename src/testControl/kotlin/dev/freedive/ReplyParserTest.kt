@@ -74,6 +74,11 @@ class ReplyParserTest {
             """{"subject":"New time","body":"Hi Jo,\n\nCan we meet on Friday?"}""" to
                 AgentAction.Draft("New time", "Hi Jo,\n\nCan we meet on Friday?"),
             """{"done":"Tide chart"}""" to AgentAction.Done("Tide chart"),
+            """{"part":2,"done":"Tide chart"}""" to AgentAction.Done("Tide chart", 2),
+            """{"parts":["open Atlas","show Layers"],"open":"Atlas"}""" to
+                AgentAction.Plan(listOf("open Atlas", "show Layers"), AgentAction.Open("Atlas")),
+            """{"search":"GOOGLE","query":"otters","only":true,"browser":true,"parts":["find otters"]}""" to AgentAction.Plan(
+                listOf("find otters"), AgentAction.Search(WebSearch(SearchSite.GOOGLE, "otters"), true, true)),
             """{"continue":true,"home":true}""" to AgentAction.Navigate(SystemNavigation.HOME, true),
             """{"wait":true}""" to AgentAction.Wait,
             """{"inspect":true}""" to AgentAction.Inspect,

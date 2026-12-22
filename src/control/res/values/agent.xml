@@ -27,6 +27,10 @@
     <string name="agent_wait">Waiting for the app…</string>
     <string name="agent_unverified">Pip could not verify the result. Check the app.</string>
     <string name="agent_evidence">On screen · %1$s</string>
+    <string name="agent_step">Step %1$d of %2$d</string>
+    <string name="agent_part_open">Pip couldn’t confirm “%1$s”. Check the app.</string>
+    <string name="agent_part_yours">Do this part yourself: “%1$s”</string>
+    <string name="agent_part_extra">Pip doesn’t send, pay, post or delete. Check the app.</string>
     <string name="agent_review">Needs your approval</string>
     <string name="agent_allow">Allow once</string>
     <string name="agent_missing">Could not find a unique app to open.</string>

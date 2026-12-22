@@ -104,6 +104,10 @@ internal class AgentStrip(
         offsetTo(origin[0], origin[1])
     }
 
+    fun announceSteps() {
+        subtitle.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+    }
+
     fun show() = manager.addView(root, params)
 
     fun afterPreview(run: () -> Unit) {
@@ -136,7 +140,7 @@ internal class AgentStrip(
         pip.mood = mood
         pip.stopping = !finished || keepStop
         pip.contentDescription = service.getString(if (pip.stopping) R.string.stop else R.string.close)
-        subtitle.text = heading
+        if (subtitle.text.toString() != heading) subtitle.text = heading
         title.maxLines = if (approve) 12 else if (finished) 4 else 2
         title.text = text
         action.id = if (approve) R.id.screen_approve else R.id.agent_action

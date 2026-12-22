@@ -60,6 +60,7 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
 - **Done** can quote a visible result, identify a selected tab, confirm a local numerical comparison, point to a target or finish Pip’s own drawing. **Check the result** means another app needs you to verify the outcome. A model can still choose the wrong control or misinterpret a label.
+- A goal with several results, such as `Show the timer in Clock and work out 7 × 9 in Calculator`, can show **Step 1 of 2**. Pip checks each part on the screen before moving on. If a part can’t be confirmed, or it means sending, paying, posting or deleting, Pip stops and tells you what is left.
 
 ## Across apps
 
