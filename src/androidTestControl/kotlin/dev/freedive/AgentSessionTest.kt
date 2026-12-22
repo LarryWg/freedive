@@ -123,6 +123,16 @@ class AgentSessionTest {
         getOutputStream().write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$json".toByteArray())
     }
 
+    private fun Socket.status(code: Int, retryAfter: Int? = null) {
+        val wait = retryAfter?.let { "Retry-After: $it\r\n" }.orEmpty()
+        getOutputStream().write("HTTP/1.1 $code Error\r\nConnection: close\r\n${wait}Content-Length: 0\r\n\r\n".toByteArray())
+    }
+
+    private fun noMoreRequests(window: Int) {
+        server.soTimeout = window
+        assertTrue("Pip asked the model again", runCatching { server.accept().close() }.isFailure)
+    }
+
     // Launcher suggestions may arrive while the model is replying.
     private fun answerCard(goal: String, reply: String) {
         val app = lastRequest.getString("app")
@@ -767,6 +777,57 @@ class AgentSessionTest {
         assertTrue("The late reply reopened the panel or an app", holds(1_300) {
             !device.hasObject(view("agent_panel")) && device.currentPackageName == before
         })
+    }
+
+    @Test fun aBusyModelIsAskedOnceMoreWithTheScreenReadAgain() {
+        val goal = "Choose a color"
+        val fixture = "${inst.context.packageName}/dev.freedive.GestureTargetActivity"
+        device.executeShellCommand("am start -W -S -n $fixture --es row Ochre")
+        device.awaitFixtureSource(service.tree)
+        main { context.agentScreenAccess = true }
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        request(goal, false).use {
+            row("Ochre")
+            it.status(503, retryAfter = 3)
+        }
+        shows(view("screen_progress").text(context.getString(R.string.agent_model_retry)))
+        device.executeShellCommand("am start -W --activity-single-top -n $fixture --es row Indigo")
+        shows(By.text("Indigo"), 5_000)
+        request(goal, false).use {
+            assertFalse(lastRequest.has("lastResult"))
+            it.reply("""{"point":${row("Indigo").getInt(0)}}""")
+        }
+        shows(view("agent_state").text(context.getString(R.string.agent_done)), 5_000)
+    }
+
+    @Test fun keyLimitAndLongWaitErrorsAreNotRetried() {
+        for ((code, wait, message) in listOf(
+            Triple(401, null, R.string.model_key_invalid),
+            Triple(403, null, R.string.model_restricted),
+            Triple(429, null, R.string.sign_in_limit),
+            Triple(503, 60, R.string.model_busy)
+        )) {
+            request("Open Clock").use { it.status(code, wait) }
+            shows(view("screen_progress").text(context.getString(message)))
+            noMoreRequests(2_000)
+            main { service.hide() }
+        }
+    }
+
+    @Test fun stopDuringTheRetryWaitSendsNothingMore() {
+        request("Open Clock").use { it.status(503, retryAfter = 3) }
+        shows(view("screen_progress").text(context.getString(R.string.agent_model_retry)))
+        visible("screen_cancel").click()
+        visible("control_handle")
+        noMoreRequests(4_500)
+        assertFalse(device.hasObject(By.pkg("com.google.android.deskclock")))
+    }
+
+    @Test fun aSecondBusyReplyStops() {
+        request("Open Clock").use { it.status(502) }
+        request("Open Clock", false).use { it.status(503) }
+        shows(view("screen_progress").text(context.getString(R.string.model_busy)))
+        noMoreRequests(2_500)
     }
 
     @Test fun pauseCancelsTheFirstTurnAndResumeMakesANewRequest() {

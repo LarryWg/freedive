@@ -119,4 +119,20 @@ class PlannerClientTest {
         val long = "x".repeat(MAX_ENTRY + 1)
         assertNull(type("type \"$long\"", long))
     }
+
+    @Test fun onlyTurnsThatCanDrawWaitTheLongBudget() {
+        fun target(label: String, key: Int) = ControlTarget(label, ControlNode("0.$key", key, "View", null, null), 0, 0, 400, 400)
+        val goalOnly = AgentTurn("Open Calendar", null, emptyList(), emptyList())
+        val screen = ControlScreen("dev.example", 2, listOf(target("Today", 1))).forAgent("Calendar")
+        val canvas = ControlScreen("dev.example", 2, listOf(target("Drawing canvas", 1))).forAgent("Sketch")
+        assertEquals(TIMEOUT_MS, replyBudget(null))
+        assertEquals(TIMEOUT_MS, replyBudget(goalOnly.copy(standalone = true)))
+        assertEquals(DRAW_TIMEOUT_MS, replyBudget(goalOnly))
+        assertEquals(TIMEOUT_MS, replyBudget(goalOnly.copy(screen = screen)))
+        assertEquals(DRAW_TIMEOUT_MS, replyBudget(goalOnly.copy(screen = canvas)))
+        assertEquals(DRAW_TIMEOUT_MS, replyBudget(goalOnly.copy(screen = screen), local = true))
+        assertTrue(startsDrawing("""{"canvas":3,"draw":[[0,2,"""))
+        assertFalse(startsDrawing("""{"tap":3}"""))
+        assertFalse(startsDrawing("""{"answer":"I can draw"}"""))
+    }
 }

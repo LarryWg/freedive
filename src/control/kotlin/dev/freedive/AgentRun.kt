@@ -6,12 +6,16 @@ import android.os.Looper
 import android.os.SystemClock.elapsedRealtime
 import android.view.MotionEvent
 import android.view.WindowManager
+import kotlin.random.Random
 
 private const val MAX_RUN_MS = 240_000L
 private const val SETTLE_MS = 4_500L
 private const val LAUNCH_MS = 12_000L
 private const val SEARCH_LOAD_MS = 2_400L
 private const val APPROVAL_MS = 25_000L
+private const val MODEL_RETRY_LIMIT_MS = 5_000L
+private const val SLOW_REPLY_MS = 45_000L
+private val transientErrors = setOf(PlannerError.TEMPORARY, PlannerError.TIMEOUT, PlannerError.NETWORK)
 
 // One user goal per instance. No callback survives Stop or a new run.
 internal class AgentRun(
@@ -69,6 +73,7 @@ internal class AgentRun(
     private var changeWait: Runnable? = null
     private var refreshing = false
     private var changedAgain = false
+    private var askedAgain = false
     @Volatile private var generation = 0L
     @Volatile private var active = true
 
@@ -324,6 +329,7 @@ internal class AgentRun(
         val status = if (image != null) R.string.agent_seeing else R.string.agent_thinking
         strip.update(PipMood.THINKING, heading, text(status), pauseButton, clicked = ::pause)
         val request = model.newRequest()
+        val asked = elapsedRealtime()
         val connection = channel
         client = request
         val token = generation
@@ -358,14 +364,28 @@ internal class AgentRun(
                 if (painting && result.action != null && (result.action !is AgentAction.Draw || result.action.canvas != null)) {
                     return@post retry("The streamed drawing changed. Return only the drawing.", R.string.agent_format)
                 }
+                val slow = result.error == PlannerError.TIMEOUT && elapsedRealtime() - asked > SLOW_REPLY_MS
+                val again = result.error in transientErrors && !slow && !askedAgain && connection == null && !painting &&
+                    !model.config.phone && request.retryAfter.let { it == null || it <= MODEL_RETRY_LIMIT_MS }
                 when {
                     result.error == PlannerError.INVALID_REPLY ->
                         retry("Return just one supported JSON object. For an answer, use one short plain sentence without private values.", R.string.agent_format)
+                    again -> askAgain(request.retryAfter ?: (900L + Random.nextLong(600)))
                     result.action == null -> fail(result.problem() ?: R.string.agent_format)
-                    else -> consider(result.action)
+                    else -> {
+                        askedAgain = false
+                        consider(result.action)
+                    }
                 }
             }
         }
+    }
+
+    // Planning only reads, so one more request after a busy reply or lost connection is safe.
+    private fun askAgain(delay: Long) {
+        askedAgain = true
+        strip.update(PipMood.THINKING, heading, text(R.string.agent_model_retry), pauseButton, clicked = ::pause)
+        later(delay) { observe() }
     }
 
     private fun pause() {

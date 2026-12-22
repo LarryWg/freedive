@@ -8,6 +8,7 @@ import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -32,11 +33,21 @@ internal fun outputBudget(turn: AgentTurn?, phone: Boolean = false): Int = when 
     else -> DRAW_MAX_TOKENS
 }
 
+// A model on this phone or computer can be slow to start. Elsewhere only a turn that can draw,
+// or a reply that starts drawing, gets the long budget.
+internal fun replyBudget(turn: AgentTurn?, local: Boolean = false): Int = when {
+    turn == null || turn.standalone -> TIMEOUT_MS
+    local || turn.screen == null || turn.screen.items.any { it.canvas } -> DRAW_TIMEOUT_MS
+    else -> TIMEOUT_MS
+}
+
+internal fun startsDrawing(reply: CharSequence) = reply.contains("\"draw\"")
+
 internal const val PLANNER_MAX_LABELS = 40
 private const val MAX_CATALOG_BYTES = 4 * 1024 * 1024
 private const val MAX_REPLY_BYTES = 64 * 1024
-private const val TIMEOUT_MS = 30_000
-private const val DRAW_TIMEOUT_MS = 120_000
+internal const val TIMEOUT_MS = 30_000
+internal const val DRAW_TIMEOUT_MS = 120_000
 
 internal enum class ModelProvider(val title: Int, val url: String = "") {
     PHONE(R.string.provider_phone),
@@ -248,6 +259,10 @@ internal class PlannerClient(
     private val started = AtomicBoolean()
     private val stopped = AtomicReference<PlannerError?>()
     private val active = AtomicReference<Call?>()
+    private val timer = AtomicReference<ScheduledFuture<*>?>()
+    private var began = 0L
+    @Volatile var retryAfter: Long? = null
+        private set
     private val phoneJob = if (config.phone) Job() else null
 
     fun cancel() {
@@ -281,17 +296,33 @@ internal class PlannerClient(
     private fun complete(
         goal: String, shared: List<String>, turn: AgentTurn?, delta: ((String) -> Unit)? = null
     ): PlannerResult {
-        val budget = if (turn != null && !turn.standalone) DRAW_TIMEOUT_MS else TIMEOUT_MS
+        val budget = replyBudget(turn, config.phone || config.endpoint?.protocol == "http")
+        val watched = if (turn == null || turn.standalone || budget == DRAW_TIMEOUT_MS) delta else watchForDrawing(delta)
         return execute(budget, { PlannerResult(error = it) }) {
             if (phoneJob != null) phonePlan(transport, phoneJob, goal, shared, turn, delta)
-            else request(requireNotNull(config.endpoint), goal, shared, turn, delta)
+            else request(requireNotNull(config.endpoint), goal, shared, turn, watched)
+        }
+    }
+
+    private fun watchForDrawing(delta: ((String) -> Unit)?): (String) -> Unit {
+        val start = StringBuilder()
+        return { part ->
+            if (start.length < 64) {
+                start.append(part)
+                if (startsDrawing(start)) {
+                    start.setLength(64)
+                    extend(DRAW_TIMEOUT_MS)
+                }
+            }
+            delta?.invoke(part)
         }
     }
 
     private fun <T> execute(budget: Int, failed: (PlannerError) -> T, work: () -> T): T {
         stopped.get()?.let { return failed(it) }
         if (!transport.begin(this)) return failed(PlannerError.CANCELLED)
-        val timeout = deadline(budget)
+        began = System.nanoTime()
+        timer.set(deadline(budget))
         val result = try {
             work()
         } catch (_: PlanPermissionMissing) {
@@ -307,12 +338,18 @@ internal class PlannerClient(
         } catch (_: RuntimeException) {
             failed(PlannerError.INVALID_REPLY)
         } finally {
-            timeout.cancel(false)
+            timer.getAndSet(null)?.cancel(false)
             active.set(null)
             transport.end(this)
             if (session == null) transport.close()
         }
         return stopped.get()?.let(failed) ?: result
+    }
+
+    @Synchronized private fun extend(ms: Int) {
+        val left = ms - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began).toInt()
+        val current = timer.get() ?: return
+        if (left > 0 && current.cancel(false)) timer.set(deadline(left))
     }
 
     private fun deadline(ms: Int) = deadlines.schedule({
@@ -357,6 +394,7 @@ internal class PlannerClient(
         stopped.get()?.let { throw ProviderFailure(it) }
         return call.execute().use { response ->
             if (response.code != 200) {
+                retryAfter = response.header("Retry-After")?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.times(1000)
                 throw ProviderFailure(providerError(response.code, response.body.byteStream(), config.account != null))
             }
             consume(response)
