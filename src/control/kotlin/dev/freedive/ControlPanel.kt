@@ -3,8 +3,12 @@ package dev.freedive
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -48,6 +52,8 @@ internal class ControlPanel(
     private val ui = ControlViews(service)
     private val main = Handler(Looper.getMainLooper())
     private val model = ModelSession.current
+    // A child only talks to Pip. Options and local commands stay with the parent.
+    private val kid = service.child != null
     private val runner = ControlRunner(service, this)
     private val voicePill = VoicePill(service)
     private var feed: LiveFeed? = null
@@ -176,7 +182,7 @@ internal class ControlPanel(
         root.id = if (running) View.NO_ID else R.id.screen_panel
         stop.isVisible = showStop
         body.isVisible = details
-        entry.more.isVisible = model != null || options.isVisible
+        entry.more.isVisible = kid || model != null || options.isVisible
         // Clear the old frame before moving it. A transparent window would pass Stop taps through.
         val shrinking = running && !wasRunning && root.isHardwareAccelerated && root.width > service.size
         root.minimumHeight = if (shrinking) root.height else 0
@@ -292,6 +298,19 @@ internal class ControlPanel(
             keyboard(true)
         }
         voicePill.options = { toggleOptions() }
+        if (kid) {
+            val parent = { service.child?.unlock() ?: Unit }
+            entry.options = parent
+            voicePill.options = parent
+            entry.more.contentDescription = service.getString(R.string.child_grown_up)
+            entry.more.setImageDrawable(ui.icon(R.drawable.child_lock, ui.mint))
+            fun ring(fill: Boolean) = InsetDrawable(GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                if (fill) setColor(Color.WHITE) else setStroke(ui.dp(2), ui.mint)
+            }, ui.dp(3))
+            entry.more.background = RippleDrawable(ColorStateList.valueOf(0x44C6B9FF), ring(false), ring(true))
+            input.setHint(R.string.child_hint)
+        }
         voicePill.resized = { place() }
         entry.submit.setOnClickListener { run(false) }
         ask.setOnClickListener { run(true) }
@@ -625,6 +644,10 @@ internal class ControlPanel(
             return
         }
         service.endVoiceFollowUp()
+        if (kid) {
+            voicePill.reset()
+            return done(service.getString(R.string.child_ask), false)
+        }
         if (spoken != null) {
             voicePill.reset()
             writing = true

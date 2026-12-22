@@ -58,6 +58,10 @@ Ask `Draw a curious little otter holding a flower`. With Quick navigation on, Pi
 
 To draw inside a compatible app, open a blank canvas and name it in your request. The app must expose a visible, unobstructed drawing area through Accessibility. Review the proposed stroke count before allowing it. The receiving app supplies the brush and handles saving. [Drawing behavior and limits](control-commands.md#drawing).
 
+### Child mode
+
+Switch to the **Child mode** tab in Control to hand the phone to a child with Pip as the babysitter. Pip keeps them in approved apps, covers purchases, ads and chat, and ends with your PIN. See [what it does, consent and limits](child-mode.md).
+
 ## Phone tools
 
 Open **Settings → Phone tools** in Control. Try `18 × 4`, `5 miles to km` or `Open Wi-Fi settings`. See [timers, places, calendar, selected text, shortcuts and app lookup](phone-tools.md) and the [command languages](languages.md).
