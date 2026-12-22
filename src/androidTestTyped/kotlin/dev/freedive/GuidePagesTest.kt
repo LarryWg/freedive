@@ -70,13 +70,13 @@ class GuidePagesTest {
         visible(control("Find")).click()
         visible(control("Found in the snapshot. Stop to return to the app."))
         assertTrue(visible(highlight).visibleBounds.contains(center.x, center.y))
-        assertFalse(device.hasObject(control("Confirm")))
+        assertFalse(device.hasObject(control("Allow once")))
         for (text in listOf("Find Network & Camera", "Find $label then open camera")) {
             visible(field).text = text
             visible(control("Find")).click()
             visible(By.pkg(assistant).textStartsWith("Try “Where is Search?"))
             assertFalse(device.hasObject(highlight))
-            assertFalse(device.hasObject(control("Confirm")))
+            assertFalse(device.hasObject(control("Allow once")))
         }
         stop()
     }
@@ -94,7 +94,7 @@ class GuidePagesTest {
             visible(clipped)
             assertFalse(device.hasObject(highlight))
             assertFalse(device.hasObject(By.pkg(assistant).desc("Screen annotation")))
-            assertFalse(device.hasObject(control("Confirm")))
+            assertFalse(device.hasObject(control("Allow once")))
         }
         stop()
     }
@@ -145,11 +145,11 @@ class GuidePagesTest {
         assertFalse(device.hasObject(previous))
         assertFalse(device.hasObject(next))
         assertFalse(device.hasObject(control("Open it")))
-        assertFalse(device.hasObject(control("Confirm")))
+        assertFalse(device.hasObject(control("Allow once")))
         visible(field).text = "Open it"
         visible(control("Find")).click()
         visible(control("Find a target first."))
-        assertFalse(device.hasObject(control("Confirm")))
+        assertFalse(device.hasObject(control("Allow once")))
         stop()
     }
 
@@ -173,7 +173,7 @@ class GuidePagesTest {
             visible(control("Find")).click()
             visible(By.pkg(assistant).textStartsWith("Tap a label or type"))
             assertFalse(device.hasObject(control("Preview")))
-            assertFalse(device.hasObject(control("Confirm")))
+            assertFalse(device.hasObject(control("Allow once")))
             assertFalse(device.hasObject(highlight))
         }
         visible(field).text = ""

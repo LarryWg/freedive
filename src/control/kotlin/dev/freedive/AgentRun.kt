@@ -76,8 +76,8 @@ internal class AgentRun(
 
     private fun text(id: Int, vararg args: Any) = service.getString(id, *args)
     private val heading get() = if (call != null) text(R.string.call_title)
-        else if (live) text(R.string.agent_live_active, model.config.model.removePrefix("realtime/"))
-        else model.config.model
+        else if (live) text(R.string.agent_live_active, shortModelName(model.config.model))
+        else shortModelName(model.config.model)
     private val pauseButton get() = if (call == null) R.string.pause else R.string.stop
     private fun valid() = active && ModelSession.current === model && service.agentScreenAccess == consent &&
         (!vision || service.agentVision) && (!live || service.agentLive) && elapsedRealtime() - began < MAX_RUN_MS

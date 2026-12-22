@@ -391,8 +391,13 @@ class ModelSettings : Activity() {
                     key.requestFocus()
                     return false
                 }
-                if (config.modelsEndpoint == null || url.text.hasAmbiguousFormatting() || key.text.hasAmbiguousFormatting()) {
-                    note.setText(R.string.model_bad_config)
+                val problem = when {
+                    key.text.hasAmbiguousFormatting() -> R.string.model_bad_key
+                    url.text.hasAmbiguousFormatting() -> R.string.model_bad_config
+                    else -> config.serverProblem()
+                }
+                if (problem != null) {
+                    note.setText(problem)
                     return false
                 }
                 return true

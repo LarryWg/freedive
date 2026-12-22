@@ -183,7 +183,7 @@ def tap(label):
 
 def expect(status, ready=False, nodes=None):
     _, nodes = find("TextView", status, nodes)
-    return button("Confirm", enabled=ready, nodes=nodes)
+    return button("Allow once", enabled=ready, nodes=nodes)
 
 
 def command_field(node):
@@ -259,7 +259,7 @@ def check_rotation():
     try:
         shell("wm", "user-rotation", "lock", rotated)
         _, nodes = snapshot(rotation=rotated)
-        button("Confirm", enabled=False, nodes=nodes)
+        button("Allow once", enabled=False, nodes=nodes)
     finally:
         try:
             if previous == "free":
@@ -270,7 +270,7 @@ def check_rotation():
     _, nodes = snapshot(rotation=current)
     if shell("wm", "user-rotation") != previous:
         raise AssertionError("Rotation policy was not restored")
-    button("Confirm", enabled=False, nodes=nodes)
+    button("Allow once", enabled=False, nodes=nodes)
 
 
 def check_handoff():
@@ -342,10 +342,10 @@ def main():
 
     for command in ("open Ti", "delete Tide", "do not open Reef"):
         type_command(command)
-        expect("No match. Try “Where is Tide?” or “Open camera”.")
+        expect("Nothing matched that request. Try “Set a timer for 5 minutes” or “Open camera”.")
     preview_reef()
     tap("Change list")
-    touch(button("Confirm", enabled=False))
+    touch(button("Allow once", enabled=False))
     expect("List changed. Preview again.")
     tap("Where is Tide?")
     expect("Multiple matches. Change the list and try again.")

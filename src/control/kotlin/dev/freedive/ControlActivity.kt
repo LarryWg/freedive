@@ -73,7 +73,7 @@ class ControlActivity : Activity() {
                 background = ripple(ink, 22)
                 setOnClickListener { settings() }
             }
-            review = button(R.string.confirm, R.id.model_review, mint).apply {
+            review = button(R.string.agent_allow, R.id.model_review, mint).apply {
                 visibility = View.GONE
                 setOnClickListener { launch.run() }
             }
@@ -184,7 +184,7 @@ class ControlActivity : Activity() {
     private fun ControlViews.composer(): LinearLayout {
         val narrow = compact || narrowLandscape
         val hint = if (narrow) R.string.pip_short_prompt else R.string.pip_prompt
-        goal = field(hint, R.id.model_prompt).apply {
+        goal = goalField(hint, R.id.model_prompt).apply {
             textSize = 18f
             background = null
             setPadding(dp(8), dp(10), dp(8), dp(10))
@@ -277,7 +277,7 @@ class ControlActivity : Activity() {
             session == null && (narrowLandscape || resources.configuration.fontScale > 1.25f) -> getText(R.string.pip_model)
             session == null -> getText(R.string.control_model_setup)
             session.config.phone -> getText(R.string.provider_phone)
-            else -> session.config.model
+            else -> shortModelName(session.config.model)
         }
         val sharing = when {
             service == null && session == null -> R.string.pip_setup_hint

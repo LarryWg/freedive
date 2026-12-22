@@ -23,7 +23,7 @@ These requests show the kind of goal you can give a model. Results depend on the
 
 ## What Pip can see
 
-**Goal only** is the default after choosing a model. Pip can answer general questions, draft an email, open a named app, submit a public search or draw on its own page. Check the destination yourself after a handoff.
+**Agent mode** is off by default after choosing a model, so Pip sends only your request. Pip can answer general questions, draft an email, open a named app, submit a public search or draw on its own page. Check the destination yourself after a handoff.
 
 Pip sends your request to [your selected model](custom-models.md). The model can reply, ask for clarification, propose a drawing or draft, open an app, search, or request the screen. With **Agent mode** on, Pip can share visible labels, available controls, app names and recent progress when needed. Screen content is data. Only your request gives instructions.
 
@@ -39,7 +39,7 @@ Pip waits for both the final transcript and the model’s proposal before acting
 
 ## Answers over apps
 
-Ask a general question, or enable **Agent mode** and ask `What does this screen mean?` Pip shows up to 480 characters of plain text. With screen access, it looks for space near the relevant label and tries to keep that label, controls and the keyboard visible.
+Ask a general question, or enable **Agent mode** and ask `What does this screen mean?` Pip shows up to 480 characters of plain text. With Agent mode on, it looks for space near the relevant label and tries to keep that label, controls and the keyboard visible.
 
 Type in **Ask a follow-up** and tap Send or press Enter. Pip includes the preceding question and answer as context for this reply. Closing the card or leaving the app ends the conversation. A new task starts fresh.
 
@@ -55,7 +55,7 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 
 ## Pause, review and stop
 
-- Android reports changes to the current window during a run with screen access. If a menu closes or the keyboard moves a list while the model is choosing, Pip can ask the model to choose again from the updated screen. It rechecks the target before acting.
+- With Agent mode on, Android reports changes to the current window during a run. If a menu closes or the keyboard moves a list while the model is choosing, Pip can ask the model to choose again from the updated screen. It rechecks the target before acting.
 - **Quick navigation** is on initially. Opening a named app or a verified Android default, ordinary navigation and submitting your topic in an eligible empty search field can run after a short preview. Public searches can also run this way when you name the destination. Turn Quick navigation off in Settings to review steps individually.
 - **Allow once** applies to the step shown. Changes such as editing another empty field or drawing inside an app need review. A changed target invalidates approval. Pip leaves purchases, sending, deletion, login and permission decisions to you.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Tap the red square to stop the run, cancel the request and discard pending replies. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
@@ -73,7 +73,7 @@ Ask Pip to hide the keyboard, scroll a list, swipe in a direction, press and hol
 
 When you ask where a named app is, the model can ask Android to show All Apps. Pip looks through the launcher on the phone and points to one verified icon. It stops if the launcher is unsupported, the label is ambiguous, or the target changes. This lookup keeps the app list out of the action model’s requests. A GPT-Live call can still see your display.
 
-Pip can go Home or Back, display All Apps or Recents, open the notification shade or show Quick Settings. A system panel puts you in control. Pip can also take you to Android settings pages that the device supports. With Quick navigation, a fresh request can open a page by meaning even when screen sharing is off. If the page is inferred from a shared screen or a previous exchange, Pip asks you to review it.
+Pip can go Home or Back, display All Apps or Recents, open the notification shade or show Quick Settings. A system panel puts you in control. Pip can also take you to Android settings pages that the device supports. With Quick navigation, a fresh request can open a page by meaning even when Agent mode is off. If the page is inferred from a shared screen or a previous exchange, Pip asks you to review it.
 
 From Settings, you can still ask a question, sketch on Pip’s own page, switch apps or open a system panel. If you approve sharing app names, Pip asks again before locating an app you didn’t name. Pip doesn’t read or change Settings controls. During a GPT-Live call, the model can see the display you separately agreed to share.
 

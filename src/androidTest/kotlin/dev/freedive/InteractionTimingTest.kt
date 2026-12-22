@@ -65,7 +65,7 @@ class InteractionTimingTest {
     @Test fun warmInteractions() = runSteps(listOf(
         "Where is Tide?" to "Found Tide",
         "Open it" to "Open Tide",
-        "Confirm" to "High water at noon",
+        "Allow once" to "High water at noon",
         "Open Reef" to "Open Reef in",
         "Stop" to "Stopped"
     ))

@@ -6,7 +6,7 @@
     <string name="app_search">Find apps</string>
     <string name="app_lookup">Look up “%1$s”</string>
     <string name="app_lookup_help">Check for an exact app name on this device?</string>
-    <string name="app_help">Search by app or package name. Names stay on this device. Confirm to open an app.</string>
+    <string name="app_help">Search by app or package name. Names stay on this device. Tap Allow once to open an app.</string>
     <string name="app_empty">No matches. Try another name.</string>
     <string name="app_duplicate">Duplicate name · %1$s</string>
     <string name="launch_app">Launch app %1$s</string>

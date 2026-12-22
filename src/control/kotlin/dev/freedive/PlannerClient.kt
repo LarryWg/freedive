@@ -92,6 +92,22 @@ internal class PlannerConfig(
         return baseUrl.removeSuffix("/")
     }
 
+    // Name the first rule a rejected server address or key broke.
+    fun serverProblem(): Int? {
+        if (modelsEndpoint != null) return null
+        if (token.length > 4096 || !token.all { it in '!'..'~' }) return R.string.model_bad_key
+        val uri = try {
+            URI(baseUrl)
+        } catch (_: URISyntaxException) {
+            return R.string.model_bad_config
+        }
+        if (uri.scheme == "http" && uri.host != "127.0.0.1") return R.string.model_plain_http
+        if (uri.scheme == "http" && token.isNotEmpty()) return R.string.model_local_key
+        if (provider == ModelProvider.CUSTOM && uri.host != null &&
+            !uri.rawPath.orEmpty().removeSuffix("/").endsWith("/v1")) return R.string.model_bad_path
+        return R.string.model_bad_config
+    }
+
     companion object {
         const val PHONE_MODEL = "Gemini Nano"
         fun phone() = PlannerConfig("", PHONE_MODEL, provider = ModelProvider.PHONE)

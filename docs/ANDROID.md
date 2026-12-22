@@ -40,7 +40,7 @@ If a build, install or setup step fails, see [Troubleshooting](troubleshooting.m
 
 ### Answers
 
-Ask `Why do we have leap years?` with screen access off. Pip displays the answer in a movable card. With **Agent mode** on, you can also ask about a visible label. Pip tries to keep the referenced text in view. [Moving and dismissing answers](control-commands.md#answers-over-apps).
+Ask `Why do we have leap years?` with **Agent mode** off. Pip displays the answer in a movable card. With **Agent mode** on, you can also ask about a visible label. Pip tries to keep the referenced text in view. [Moving and dismissing answers](control-commands.md#answers-over-apps).
 
 ### Voice
 

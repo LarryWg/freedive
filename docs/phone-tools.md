@@ -18,11 +18,11 @@ Each phone tool shortcut clears any previous approval, ignores supplied command 
 
 ## Open an installed app
 
-For common Android destinations, try **Open my alarms**, **Open the Contacts app**, **打开 Wi-Fi 设置** or **启动计算器**. Check the named destination and tap **Confirm** or **Stop**. In Mandarin, ask for **打开蓝牙设置** or **打开 Wi-Fi 设置**. The shorter **打开蓝牙** and **打开 Wi-Fi** could mean turning the radios on, so Freedive declines them. You can also ask for a Settings page by name, such as **Open the sound section in Settings** or **打开系统设置里的应用管理**.
+For common Android destinations, try **Open my alarms**, **Open the Contacts app**, **打开 Wi-Fi 设置** or **启动计算器**. Check the named destination and tap **Allow once** or **Stop**. In Mandarin, ask for **打开蓝牙设置** or **打开 Wi-Fi 设置**. The shorter **打开蓝牙** and **打开 Wi-Fi** could mean turning the radios on, so Freedive declines them. You can also ask for a Settings page by name, such as **Open the sound section in Settings** or **打开系统设置里的应用管理**.
 
 Try **Open Notes** or **打开笔记** using the app name shown on your phone. For an unfamiliar label, tap **Look up** to check for an exact match on this device. The suggestion itself never reads the list of apps. Check the package in the preview before confirming.
 
-Tap **My apps** and search for a name or package. Selecting one opens a preview with its name and package ID. Or type **Launch app Notes** or **启动应用 笔记** with the exact launcher name on this phone and press Preview. Check the package before tapping Confirm.
+Tap **My apps** and search for a name or package. Selecting one opens a preview with its name and package ID. Or type **Launch app Notes** or **启动应用 笔记** with the exact launcher name on this phone and press Preview. Check the package before tapping **Allow once**.
 
 Freedive asks Android for visible launchable apps only when you use this feature. It keeps the results in memory. A duplicate label stays disabled even if a package filter hides the other copy. Ask for one app at a time. For example, **Open Notes timer five minutes** offers no lookup. Some names with special characters or instruction-like text are deliberately unavailable. Use the Android launcher for these.
 
@@ -34,8 +34,8 @@ Choose **Browse commands** to search supported destinations in [32 languages](la
 
 | Goal | English | 中文 | What happens |
 | --- | --- | --- | --- |
-| Countdown | Set a timer for 5 minutes | 倒计时5分钟 | Confirm to start. The screen stays awake while counting. Pause, resume or stop it here. When a tool is open, **Time’s up** replaces Stop without closing the tool. Leaving Freedive ends the countdown. |
-| Map search | Search maps for Tide Park | 在地图上搜索潮汐公园 | Confirm to share that query with a map app. The receiving app may use the Internet. |
+| Countdown | Set a timer for 5 minutes | 倒计时5分钟 | Tap **Allow once** to start. The screen stays awake while counting. Pause, resume or stop it here. When a tool is open, **Time’s up** replaces Stop without closing the tool. Leaving Freedive ends the countdown. |
+| Map search | Search maps for Tide Park | 在地图上搜索潮汐公园 | Tap **Allow once** to share that query with a map app. The receiving app may use the Internet. |
 | Calendar | Open calendar on 2027-05-18 | 打开日历 2027-05-18 | Show the chosen day in the calendar. No event is created. |
 | Settings | Open storage settings | 打开存储设置 | Open Android storage settings. No files are modified. |
 | Battery saver | Open battery settings | 打开省电模式设置 | Both 打开电池设置 and 打开省电模式设置 preview the Battery Saver page. |
@@ -52,7 +52,7 @@ Calendar dates must exist. Map searches accept one plain place name. To test ref
 
 ## Built-in answers
 
-Type `18 × 4` or `5 miles to km` in the main command field. The answer appears as you type. Editing an incomplete expression clears it. Confirm stays disabled and a previous approval cannot be reused. For phone status, date or time, press **Preview**.
+Type `18 × 4` or `5 miles to km` in the main command field. The answer appears as you type. Editing an incomplete expression clears it. **Allow once** stays disabled and a previous approval cannot be reused. For phone status, date or time, press **Preview**.
 
 Ask **How much battery is left?** or **手机在充电吗？** and press Preview. Freedive can also show available internal storage, time since boot, Android version, local time and today’s date. These answers reflect the phone at the time you ask. Uptime includes sleep. Use **Browse commands** to find examples in either language.
 
@@ -64,9 +64,9 @@ Both the home screen and the text selection menu use Android’s installed time 
 
 Freedive declines times skipped during a clock change. If a local hour occurs twice, specify the offset. On **2024-11-03** in New York, **01:30 UTC-04:00** and **01:30 UTC-05:00** are one hour apart. Try `2024-11-03 01:30 UTC-05:00 New York to London`.
 
-Try **What is 15% of 80?**, **十八乘以四** or **(2 + 3) × 4**. Arithmetic supports decimals, parentheses and the four basic operations. Put spaces around subtraction to distinguish it from a date or phone number. For repeated division, try **1000 / 50 / 2** or use **÷** if the numbers resemble a date. Division by zero, unsupported text and combined requests leave Confirm disabled.
+Try **What is 15% of 80?**, **十八乘以四** or **(2 + 3) × 4**. Arithmetic supports decimals, parentheses and the four basic operations. Put spaces around subtraction to distinguish it from a date or phone number. For repeated division, try **1000 / 50 / 2** or use **÷** if the numbers resemble a date. Division by zero, unsupported text and combined requests leave **Allow once** disabled.
 
-Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB**. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. Confirm stays disabled.
+Type **Convert 5 miles to km**, **72华氏度转摄氏度**, **5 ft 8 in to cm** or **1 GiB in MiB**. The answer appears immediately. An equals sign marks an exact answer and ≈ marks a rounded result. **Allow once** stays disabled.
 
 Length, area, duration, mass, volume, temperature, speed and storage work locally. Try **1000 sq ft to m²**, **1 acre to hectares** or **1.5小时等于多少分钟？**. Full-width numbers also work, as in **１．５小时等于多少分钟？**. Durations use 24 hours per day and seven days per week. Months and years have no fixed length. Use **min** for minutes and **m** for metres.
 
@@ -86,9 +86,9 @@ Android shares the selected text with Freedive when you choose the action. The a
 
 ## Command suggestions
 
-Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. For **Open the sound settings for me** or **打开手机相册**, an exact label in the current list takes priority. If no such label exists, Freedive can suggest the named Android destination before offering an app lookup. Only Confirm can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
+Try **Take me to the camera** or **带我去相机**. If there is one supported suggestion, tap it to see a new preview. For **Open the sound settings for me** or **打开手机相册**, an exact label in the current list takes priority. If no such label exists, Freedive can suggest the named Android destination before offering an app lookup. Only **Allow once** can hand off to Android. Editing, leaving the app or tapping Stop clears the suggestion. Try **Take me to camera and settings** to see a refusal.
 
-With Assist on a readable screen, type the same request and tap the submit arrow, or speak it. Check “Did you mean…?” before tapping **Preview**. The separate Freedive screen still needs **Confirm**. **Labels** only searches the current screen and never offers commands.
+With Assist on a readable screen, type the same request and tap the submit arrow, or speak it. Check “Did you mean…?” before tapping **Preview**. The separate Freedive screen still needs **Allow once**. **Labels** only searches the current screen and never offers commands.
 
 For example, try `Pull up WiFi for me`. Review the suggestion and confirm the preview to open Android’s Internet settings. Opening that page leaves the Wi-Fi switch unchanged.
 
