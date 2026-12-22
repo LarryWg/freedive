@@ -219,7 +219,9 @@ internal class ControlPanel(
         if (active) manager.updateViewLayout(root, position)
     }
 
-    fun show(initialGoal: String? = null, listenNow: Boolean = false, resumeAt: SelectionSource? = null) {
+    fun show(
+        initialGoal: String? = null, listenNow: Boolean = false, resumeAt: SelectionSource? = null, runNow: Boolean = true
+    ) {
         followUpWindow = resumeAt
         if (initialGoal != null || listenNow || resumeAt != null) whenReady = {
             if (resumeAt != null) {
@@ -228,7 +230,7 @@ internal class ControlPanel(
                 writing = true
                 input.setText(initialGoal)
                 writing = false
-                run(false)
+                if (runNow) run(false) else input.setSelection(input.length())
             }
         }
         with(ui) {
@@ -737,7 +739,7 @@ internal class ControlPanel(
         entry.isVisible = ready
         place()
         body.scrollTo(0, 0)
-        if (clear) main.postDelayed(collapse, 4500)
+        if (clear) main.postDelayed(collapse, service.readingTime(4_500))
     }
 
     fun completed(message: String, receipt: Boolean) {

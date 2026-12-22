@@ -17,7 +17,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
-import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -77,9 +76,7 @@ internal class AnswerOverlay(
             softInputMode = LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             title = service.getString(titleId)
         }
-        private val timeout = service.getSystemService(AccessibilityManager::class.java)
-            .getRecommendedTimeoutMillis(if (draft == null) 45_000 else 120_000, AccessibilityManager.FLAG_CONTENT_TEXT or
-                AccessibilityManager.FLAG_CONTENT_CONTROLS).toLong()
+        private val timeout = service.readingTime(if (draft == null) 45_000 else 120_000)
         private val dismiss = Runnable {
             if (card === this) {
                 close()

@@ -181,13 +181,20 @@ class ControlService : AccessibilityService() {
         }
     }
 
-    internal fun open(voice: LocalVoice = LocalVoice(this), initialGoal: String? = null, listen: Boolean = false) {
+    internal fun open(
+        voice: LocalVoice = LocalVoice(this), initialGoal: String? = null, listen: Boolean = false, runNow: Boolean = true
+    ) {
         if (agent != null) return
-        openPanel(voice, initialGoal, listen)
+        openPanel(voice, initialGoal, listen, runNow = runNow)
+    }
+
+    // Reopen the prompt with the failed goal. The person decides whether to run it again.
+    internal fun retryGoal(goal: String) {
+        if (showHandle()) open(initialGoal = goal, runNow = false)
     }
 
     private fun openPanel(
-        voice: LocalVoice, initialGoal: String?, listen: Boolean, resumeAt: SelectionSource? = null
+        voice: LocalVoice, initialGoal: String?, listen: Boolean, resumeAt: SelectionSource? = null, runNow: Boolean = true
     ) {
         if (handle == null || panel != null) return
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return hide()
@@ -195,7 +202,7 @@ class ControlService : AccessibilityService() {
             handle?.visibility = View.GONE
             val current = ControlPanel(this, manager, voice)
             panel = current
-            current.show(initialGoal, listen, resumeAt)
+            current.show(initialGoal, listen, resumeAt, runNow)
         } catch (_: RuntimeException) {
             hide()
         }

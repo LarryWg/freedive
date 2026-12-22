@@ -16,6 +16,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.CheckBox
@@ -38,6 +39,10 @@ internal fun Activity.preparePipWindow() {
         window.setDecorFitsSystemWindows(false)
     }
 }
+
+internal fun Context.readingTime(ms: Int) = getSystemService(AccessibilityManager::class.java)
+    .getRecommendedTimeoutMillis(ms, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS)
+    .toLong()
 
 internal class ControlViews(val context: Context) {
     private val activity = context is Activity

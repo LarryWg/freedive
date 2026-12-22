@@ -412,8 +412,8 @@ class ControlVoiceTest {
 
     @Test fun aDelayedRefusalNeverOpensTheNamedApp() = withPendingTab { peer ->
         peer.done("""{"blocked":true}""")
-        val close = view("agent_action").text(context.getString(R.string.close))
-        assertTrue(device.wait(Until.hasObject(close), 6000))
+        val retry = view("agent_action").text(context.getString(R.string.agent_try_again))
+        assertTrue(device.wait(Until.hasObject(retry), 6000))
         assertFalse(device.hasObject(By.pkg(clock)))
     }
 
