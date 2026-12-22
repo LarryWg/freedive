@@ -70,6 +70,8 @@ class ReplyParserTest {
             """{"point":4}""" to AgentAction.Point(4),
             """{"id":3,"scroll":"down"}""" to AgentAction.Scroll(ScrollDirection.DOWN, 3),
             """{"scroll":"left"}""" to AgentAction.Scroll(ScrollDirection.LEFT, null),
+            """{"find":"Row 42","id":3}""" to AgentAction.Find("Row 42", 3),
+            """{"find":"Ajustes"}""" to AgentAction.Find("Ajustes", null),
             """{"anchor":2,"answer":"Tides\nrise."}""" to AgentAction.Answer("Tides\nrise.", 2),
             """{"subject":"New time","body":"Hi Jo,\n\nCan we meet on Friday?"}""" to
                 AgentAction.Draft("New time", "Hi Jo,\n\nCan we meet on Friday?"),
@@ -195,7 +197,8 @@ class ReplyParserTest {
             """{"tap":0}""", """{"tap":${AGENT_MAX_ITEMS + 1}}""", """{"tap":-1}""", """{"tap":2.3}""",
             """{"tap":1e1}""", """{"tap":2147483648}""", """{"tap":"2"}""", """{"tap":true}""",
             """{"drag":1,"to":${AGENT_MAX_ITEMS + 1}}""", """{"answer":"OK","anchor":0}""",
-            """{"swipe":"up","id":-1}""", """{"draw":[[1,4,0,0,100,101]]}""", """{"draw":[[1,4,0,0,2.5,9]]}""",
+            """{"swipe":"up","id":-1}""", """{"find":"Row 9","tap":2}""", """{"find":"Row 9","to":2}""",
+            """{"find":""}""", """{"find":3}""", """{"draw":[[1,4,0,0,100,101]]}""", """{"draw":[[1,4,0,0,2.5,9]]}""",
             """{"draw":[[9,4,0,0,50,50]]}""", """{"draw":[]}"""
         ))
         val valid = envelope(open)

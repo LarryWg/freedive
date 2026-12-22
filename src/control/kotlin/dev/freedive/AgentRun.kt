@@ -486,6 +486,7 @@ internal class AgentRun(
                     is AgentAction.Done -> finishWithEvidence(action.evidence)
                     AgentAction.Submit -> submitFocusedSearch(current)
                     is AgentAction.Swipe, is AgentAction.Drag -> gesture(action, current)
+                    is AgentAction.Find -> find(action, current)
                     AgentAction.Wait -> {
                         if (!journal.begin(current, action)) return fail(R.string.agent_stuck)
                         strip.update(PipMood.THINKING, heading, text(R.string.agent_wait))
@@ -1148,6 +1149,81 @@ internal class AgentRun(
             } else {
                 service.agentDrag(origin, observed, checkNotNull(from), checkNotNull(to), { strip.bounds }, ::running, ::complete)
             }
+        }
+    }
+
+    private fun find(action: AgentAction.Find, current: AgentScreen) {
+        val list = action.id?.let { current.item(it) ?: return retry("That ID is not available on the current screen.") }
+            ?: current.items.singleOrNull { ScrollDirection.DOWN in it.target.scrollActions }
+        if (list == null || ScrollDirection.DOWN !in list.target.scrollActions) {
+            return retry("No list here can scroll down. Add the id of the list to search.")
+        }
+        if (controlLabel(action.label) != action.label) return retry("That label cannot be matched exactly.")
+        if (current.source.match(ControlStep.WaitFor(action.label)) == LabelMatch.FOUND) {
+            return retry("${action.label} is already visible. Use its current row.")
+        }
+        val label = text(R.string.agent_find, action.label)
+        // The seek stays in the acting phase, so a window change stops it at once.
+        preview(action, label, Decision.DIRECT) {
+            feed?.follow(null)
+            ListFinder(action.label, list.target.node.path, current, label).scan()
+        }
+    }
+
+    // Scrolling is not an edit. The phone stops at the label, the end of the list or the page limit, and never taps.
+    private inner class ListFinder(
+        val label: String, val list: String, val start: AgentScreen, val summary: String
+    ) {
+        private var pages = 0
+        private var last = start.source
+        private val until = elapsedRealtime() + SETTLE_MS * 4
+        private var readAt = elapsedRealtime()
+
+        fun scan(previous: ControlScreen? = null) {
+            if (!guard()) return
+            val origin = source ?: return fail(R.string.agent_focus)
+            read({ tree.agentSnapshot(origin, ::valid) }) { view ->
+                if (!guard()) return@read
+                // A list can fail one read while rows are moving.
+                if (view == null && elapsedRealtime() - readAt < 1200L) return@read later(160) { scan(previous) }
+                readAt = elapsedRealtime()
+                when {
+                    view == null -> fail(R.string.agent_private)
+                    view.requiresPerson() -> fail(R.string.agent_challenge)
+                    !start.source.canRefresh(view) -> fail(R.string.agent_focus)
+                    view != previous && elapsedRealtime() < until -> later(120) { scan(view) }
+                    else -> settled(view, origin)
+                }
+            }
+        }
+
+        private fun settled(view: ControlScreen, origin: SelectionSource) {
+            val found = view.match(ControlStep.WaitFor(label)) == LabelMatch.FOUND
+            val target = view.targets.firstOrNull { it.node.path == list && ScrollDirection.DOWN in it.scrollActions }
+            val moved = pages == 0 || view != last
+            if (found || target == null || !moved || pages == AGENT_FIND_PAGES || elapsedRealtime() >= until) {
+                return done(view, found, ended = target == null || !moved)
+            }
+            last = view
+            pages++
+            read({ tree.agentPerform(origin, target, ControlStep.Scroll(ScrollDirection.DOWN), view, ::valid) }) { result ->
+                if (!guard()) return@read
+                if (result != AgentDispatch.Sent) return@read fail(R.string.agent_focus)
+                afterChange(SETTLE_MS / 4) { scan() }
+            }
+        }
+
+        private fun done(view: ControlScreen, found: Boolean, ended: Boolean) {
+            val after = view.forAgent(start.app)
+            journal.observed(summary, when {
+                found -> "$label is visible"
+                ended -> "the list ended after $pages pages without $label"
+                else -> "no $label after $pages pages"
+            })
+            phase = Phase.OBSERVING
+            source?.let { feed?.follow(it.windowId) }
+            screen = after
+            if (vision || after.items.isEmpty()) observe() else plan(null)
         }
     }
 

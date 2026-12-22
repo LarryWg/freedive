@@ -343,6 +343,72 @@ class AgentSessionTest {
         assertTrue(device.hasObject(By.text("Held")))
     }
 
+    private fun openList(extras: String): Int {
+        main { context.agentScreenAccess = true }
+        device.executeShellCommand("am start -W -S -n ${inst.context.packageName}/dev.freedive.ProgressTargetActivity $extras")
+        shows(By.text("Row 1"), 5_000)
+        device.awaitFixtureSource(service.tree)
+        return device.findObjects(By.textStartsWith("Row ")).size
+    }
+
+    private fun findAndReturn(goal: String, label: String): JSONObject {
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        request(goal, false).use { it.reply(JSONObject().put("find", label).toString()) }
+        return request(goal, false).use {
+            it.reply("""{"blocked":true}""")
+            lastRequest
+        }
+    }
+
+    private fun JSONObject.labels(): List<String> {
+        val rows = getJSONArray("screen")
+        return (0 until rows.length()).map { rows.getJSONArray(it).getString(1) }
+    }
+
+    @Test fun findScrollsToARowSeveralPagesDownWithOneModelCall() {
+        val page = openList("--ei rows 400")
+        val target = "Row ${page * 4 + 2}"
+        val goal = "Show me $target"
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        request(goal, false).use {
+            assertFalse(target in lastRequest.labels())
+            it.reply(JSONObject().put("find", target).toString())
+        }
+        request(goal, false).use {
+            assertTrue(target in lastRequest.labels())
+            assertTrue(lastRequest.getJSONArray("history").toString().contains("$target is visible"))
+            it.reply("""{"point":${row(target).getInt(0)}}""")
+        }
+        shows(view("agent_state").text(context.getString(R.string.agent_done)), 5_000)
+    }
+
+    @Test fun findStopsAtTheEndOfTheListWithoutTapping() {
+        openList("--ei rows 40")
+        val sent = findAndReturn("Open Row 900", "Row 900")
+        assertFalse("Row 900" in sent.labels())
+        assertTrue("Row 40" in sent.labels())
+        assertTrue(sent.getJSONArray("history").toString().contains("the list ended"))
+        shows(view("screen_progress").text(context.getString(R.string.agent_manual)))
+    }
+
+    @Test fun findStopsAtThePageLimitInAnEndlessList() {
+        openList("--ei rows 0")
+        val sent = findAndReturn("Open Row 999", "Row 999")
+        assertTrue(sent.getJSONArray("history").toString().contains("no Row 999 after $AGENT_FIND_PAGES pages"))
+    }
+
+    @Test fun findStopsWhenAnotherAppTakesFocus() {
+        val page = openList("--ei rows 400")
+        openList("--ei rows 400 --ei leaveAt ${page + 2}")
+        val goal = "Open Row ${page * 6}"
+        request(goal).use { it.reply("""{"inspect":true}""") }
+        request(goal, false).use { it.reply(JSONObject().put("find", "Row ${page * 6}").toString()) }
+        // Pip stops without asking the model again. The row is past the point where the list hands over focus.
+        server.soTimeout = 25_000
+        assertTrue(runCatching { server.accept().close() }.isFailure)
+        assertFalse(device.hasObject(view("agent_state").text(context.getString(R.string.agent_done))))
+    }
+
     @Test fun stoppingAtGestureReviewLeavesTheAppUntouched() {
         proposeSwipe("Swipe up")
         ready(R.string.agent_allow)

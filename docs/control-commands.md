@@ -69,7 +69,7 @@ The selected model chooses an action. Android resolves names using the launchabl
 
 You can ask for an app by purpose, such as your browser, camera, calendar, calculator, contacts, email, files, gallery, maps, messaging or music. Pip checks the app again just before opening it. Android may have no single handler, or an app may need setup. Opening a camera does not take a picture. Opening email does not send anything.
 
-Ask Pip to hide the keyboard, scroll a list, swipe in a direction, press and hold a control or drag between items. For a swipe, hold or drag, review the highlighted action. Drag needs Android 12L or later and an app that exposes Android drag targets. If a row disappears during a read, Pip can read that window again. It discards an interrupted screenshot and checks the target again before acting.
+Ask Pip to hide the keyboard, scroll a list, swipe in a direction, press and hold a control or drag between items. For a swipe, hold or drag, review the highlighted action. Drag needs Android 12L or later and an app that exposes Android drag targets. When the model knows the label of a row further down, Pip scrolls that list on the phone, up to eight pages, until the row shows or the list ends. It never taps the row it finds. If a row disappears during a read, Pip can read that window again. It discards an interrupted screenshot and checks the target again before acting.
 
 When you ask where a named app is, the model can ask Android to show All Apps. Pip looks through the launcher on the phone and points to one verified icon. It stops if the launcher is unsupported, the label is ambiguous, or the target changes. This lookup keeps the app list out of the action model’s requests. A GPT-Live call can still see your display.
 
