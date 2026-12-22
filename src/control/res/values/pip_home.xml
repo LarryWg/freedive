@@ -53,4 +53,11 @@
     <string name="pip_follow_up_detail">With a standard model, tap the mic once. After a successful task, Pip listens again using speech recognition on this phone. Tap Stop at any time. Silence, a failed task, or two minutes ends the session.</string>
     <string name="pip_follow_up_listening">Hands-free · Listening</string>
     <string name="pip_follow_up_soon">Mic restarts shortly</string>
+    <string name="task_length">Task length</string>
+    <string name="task_short">Short</string>
+    <string name="task_short_detail">Pip stops after 20 steps or 4 minutes. Approvals wait 25 seconds.</string>
+    <string name="task_long">Long</string>
+    <string name="task_long_detail">Pip stops after 40 steps or 8 minutes. Approvals wait 1 minute.</string>
+    <string name="task_extended">Extended</string>
+    <string name="task_extended_detail">Pip stops after 60 steps or 15 minutes. Approvals wait 2 minutes. Live sessions still end after 10 minutes.</string>
 </resources>

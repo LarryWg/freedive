@@ -131,4 +131,14 @@ See [more screen phrases](control-languages.md) and the [destination catalog](la
 
 ## Limits
 
-One goal can contain up to 512 characters. A label can have up to 96 and an entry up to 200. The agent allows 20 decisions over four minutes, three consecutive waits and two retries after a failed step. A review expires after 25 seconds. Some apps block Accessibility or omit controls. When Pip opens a system settings page, you make the change.
+One goal can contain up to 512 characters. A label can have up to 96 and an entry up to 200. Some apps block Accessibility or omit controls. When Pip opens a system settings page, you make the change.
+
+Choose a **Task length** in Pip settings. A run keeps the limits it started with.
+
+| Preset | Decisions | Run time | Review expires |
+| --- | --- | --- | --- |
+| Short (default) | 20 | 4 minutes | 25 seconds |
+| Long | 40 | 8 minutes | 1 minute |
+| Extended | 60 | 15 minutes | 2 minutes |
+
+Short suits a goal of a few screens. Longer presets help with multi-step tasks and people who need more time to read a review. Every preset allows three consecutive waits and two retries after a failed step. A live session still ends after 10 minutes.
