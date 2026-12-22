@@ -92,6 +92,7 @@ class AgentDeviceTest {
         fun label(id: Int) = (find(id) as? TextView)?.text?.toString()
         var start = 0L
         var calls = 0
+        AgentTiming.last = null
         instrumentation.runOnMainSync {
             val button = checkNotNull(find(R.id.screen_submit))
             calls = ModelSession.current?.requests ?: 0
@@ -159,8 +160,10 @@ class AgentDeviceTest {
             .put("firstFeedbackMs", feedback).put("firstPreviewMs", first).put("totalMs", elapsed)
             .put("modelCalls", (ModelSession.current?.requests ?: calls) - calls)
             .put("retries", retries).put("waits", waits)
-        instrumentation.sendStatus(2, Bundle().apply { putString("freedive_eval", report.toString()) })
         instrumentation.runOnMainSync { ControlService.connected?.showHandle() }
+        // Closing an unfinished run records it as stopped. Collect with am instrument -r.
+        AgentTiming.last?.let { report.put("phases", JSONObject(it)) }
+        instrumentation.sendStatus(2, Bundle().apply { putString("freedive_eval", report.toString()) })
         return passed
     }
 
