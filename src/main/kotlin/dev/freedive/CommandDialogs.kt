@@ -56,7 +56,8 @@ internal class CommandDialogs(
     private val activity: Activity,
     private val submit: (String) -> Unit,
     private val hasTimer: () -> Boolean,
-    private val stopTimer: () -> Unit
+    private val stopTimer: () -> Unit,
+    private val onTransfer: (Boolean) -> Unit = {}
 ) {
     private var current: AlertDialog? = null
     private val zh get() = activity.chinese
@@ -249,7 +250,7 @@ internal class CommandDialogs(
         }
     }
 
-    private fun phrases() {
+    fun phrases(message: Int? = null) {
         val saved = PersonalPhrases(activity)
         val content = column()
         val input = field(R.string.phrase_hint, R.id.phrase_text)
@@ -263,19 +264,33 @@ internal class CommandDialogs(
             }
         }
         val help = TextView(activity).apply {
-            setText(R.string.phrase_help)
+            setText(message ?: R.string.phrase_help)
             setPadding(0, dp(8), 0, dp(12))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val transfer = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         content.addView(input)
         content.addView(destination)
+        content.addView(transfer)
         content.addView(help)
         content.addView(rows)
         val pane = ScrollView(activity).apply { addView(content) }
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.phrases).setView(pane)
             .setPositiveButton(R.string.phrase_save, null)
             .setNegativeButton(R.string.close, null).create()
+        fun transferButton(id: Int, label: Int, export: Boolean) =
+            Button(activity, null, android.R.attr.borderlessButtonStyle).apply {
+                this.id = id
+                setText(label)
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                setOnClickListener { if (current === dialog && dialog.isShowing) onTransfer(export) }
+            }
+        transfer.addView(transferButton(R.id.phrase_export, R.string.phrase_export, true),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        transfer.addView(transferButton(R.id.phrase_import, R.string.phrase_import, false),
+            LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
         fun refresh() {
             rows.removeAllViews()
