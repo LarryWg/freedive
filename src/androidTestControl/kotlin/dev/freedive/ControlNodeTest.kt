@@ -39,6 +39,9 @@ class ControlNodeTest {
         device.waitForIdle(1200)
         val root = checkNotNull(inst.uiAutomation.rootInActiveWindow)
         val node = root.findAccessibilityNodeInfosByText(title).single { it.contentDescription?.toString() == description }
+        // UiAutomation may still have the bounds from the first layout.
+        assertTrue(node.refresh())
+        assertEquals(description, node.contentDescription.toString())
         val bounds = Rect().also(node::getBoundsInScreen)
         fun scan(agent: Boolean = true, clip: Rect = bounds): ControlScan {
             val scan = ControlScan(pkg, node.windowId, mutableListOf(node), fresh = true, agent = agent) { false }
