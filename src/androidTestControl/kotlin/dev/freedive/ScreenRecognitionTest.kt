@@ -32,7 +32,7 @@ class ScreenRecognitionTest {
         })
     }
 
-    private fun read(label: String): Pair<Boolean, List<List<Any>>> {
+    private fun image(label: String): String {
         val bytes = ByteArrayOutputStream()
         val bitmap = render(label)
         try {
@@ -40,7 +40,10 @@ class ScreenRecognitionTest {
         } finally {
             bitmap.recycle()
         }
-        val image = "data:image/jpeg\u003bbase64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+        return JPEG_HEADER + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+    }
+
+    private fun read(image: String): Pair<Boolean, List<List<Any>>> {
         val frame = ScreenFrame(source, image, elapsedRealtime())
         val done = CountDownLatch(1)
         var result: Pair<Boolean, List<List<Any>>>? = null
@@ -58,7 +61,11 @@ class ScreenRecognitionTest {
         val sample = render("Sample")
         try {
             Tasks.await(warm.process(InputImage.fromBitmap(sample, 0)), 10, TimeUnit.SECONDS)
-            val (restricted, lines) = read("Amber hills")
+            // No rendering delay between the first callback and the next read.
+            val hills = image("Amber hills")
+            val passcode = image("Passcode")
+            val (restricted, lines) = read(hills)
+            val (blocked, hidden) = read(passcode)
             assertFalse(restricted)
             val box = lines.single()
             assertEquals("Amber hills", box.first())
@@ -66,7 +73,6 @@ class ScreenRecognitionTest {
             assertTrue(box.drop(1).all { it is Int && it in 0..1000 })
             assertNull(page.button(1))
             assertFalse(page.evidence("Amber hills"))
-            val (blocked, hidden) = read("Passcode")
             assertTrue(blocked)
             assertTrue(hidden.isEmpty())
         } finally {

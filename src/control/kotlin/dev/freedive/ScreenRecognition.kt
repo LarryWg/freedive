@@ -74,11 +74,15 @@ private class TextRead(
     }
 
     private fun finish(text: ScreenText?) {
-        result = text
-        main.post(this)
-        bitmap?.recycle()
-        client?.close()
-        recognizing.set(false)
+        try {
+            bitmap?.recycle()
+            client?.close()
+        } finally {
+            // The callback can immediately request the next frame.
+            recognizing.set(false)
+            result = text
+            main.post(this)
+        }
     }
 
     // ML Kit may complete after Stop or the deadline. Release the caller at the first callback.
