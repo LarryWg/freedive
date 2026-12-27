@@ -359,10 +359,9 @@ internal class AgentStrip(
             else -> service.size
         }
         if (finished && !keepStop && edit == null && service.background == null) {
-            targets = emptyList()
-            params.y = anchor
-            if (root.isAttachedToWindow) manager.updateViewLayout(root, params)
-            syncInput()
+            // Keep the result visible when the progress bar becomes a receipt.
+            if (mood != PipMood.DONE) targets = emptyList()
+            place()
         }
         currentHeading = if (sharing && subtitle.paint.measureText(heading) > sharingLabelWidth)
             service.getString(R.string.call_title_short) else heading

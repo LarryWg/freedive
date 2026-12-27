@@ -1622,9 +1622,10 @@ class PipJourneyTest : SessionFixture(classic = false) {
         finish(true, "cedar grove")
         shows(view("screen_progress").text(context.getString(R.string.agent_results, "cedar")))
         assertTrue(waitUntil(3_000) {
-            val panel = visible("agent_panel").visibleBounds
             val visibleResult = device.findObject(By.text("cedar grove")).visibleBounds
-            !android.graphics.Rect.intersects(panel, visibleResult)
+            listOf("agent_panel", "pip_redirect_input", "control_handle").none {
+                Rect.intersects(visible(it).visibleBounds, visibleResult)
+            }
         })
     }
 
