@@ -62,6 +62,19 @@ internal fun AgentScreen.scrollContext(action: AgentAction.Scroll): ScrollContex
     return ScrollContext(source, pane, action.direction, rowsIn(pane))
 }
 
+// New rows can enter the viewport. Retained layers must stay in the same order.
+internal fun ControlScreen.sameScrollWindow(fresh: ControlScreen): Boolean {
+    if (!canRefresh(fresh) || copy(targets = fresh.targets, drawingOrder = fresh.drawingOrder) != fresh) return false
+    if (drawingOrder == fresh.drawingOrder) return true
+    val oldPaths = targets.mapTo(mutableSetOf()) { it.node.path }
+    val newPaths = fresh.targets.mapTo(mutableSetOf()) { it.node.path }
+    return drawingOrder.all { (path, order) ->
+        fresh.drawingOrder[path]?.let { it == order } ?: (path in oldPaths && path !in newPaths)
+    } && fresh.drawingOrder.keys.all { path ->
+        path in drawingOrder || (path in newPaths && path !in oldPaths)
+    }
+}
+
 private val numbers = Regex("""\p{N}+""")
 private fun ControlTarget.rowName() = if (scrollable) "" else numbers.replace(label, "#")
 

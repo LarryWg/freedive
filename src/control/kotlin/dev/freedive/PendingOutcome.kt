@@ -58,8 +58,7 @@ internal class PendingOutcome(
         if (after?.source?.requiresPerson() == true) return Challenge
         if (!typed && !keypad && after?.source?.editedSince(before.source) == true) return Edited
         val focusChanged = after != null && wasEditing != after.source.targets.any { it.editorFocused }
-        if (scrolling && after != null && (!before.source.canRefresh(after.source) ||
-                before.source.copy(targets = after.source.targets) != after.source)) return Unverified
+        if (scrolling && after != null && !before.source.sameScrollWindow(after.source)) return Unverified
         if (after == null || !(pane?.moved(after) ?: (focusChanged || typed || after.hasUpdate(before, keypad)))) {
             if (movesViewport) sample = null
             return if (remaining) waitForEvidence() else Unchanged

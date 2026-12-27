@@ -126,6 +126,23 @@ class ScrollContextTest {
         assertTrue(check.assess(after, 250) is PendingOutcome.Updated)
     }
 
+    @Test fun newRowsCanSettleAfterScrollingButExistingLayersCannotChangeOrder() {
+        val prior = page(first, elm, birch).source.copy(drawingOrder = mapOf("0.1" to 1, "0.1.0" to 1, "0.1.1" to 2))
+        val after = page(first, elm.copy(top = 50, bottom = 100), birch.copy(top = 150, bottom = 200),
+            row("0.1.2", "Cedar", 250)).source.copy(drawingOrder = prior.drawingOrder + ("0.1.2" to 3))
+        fun scroll() = PendingOutcome(prior.forAgent("Forest"), AgentAction.Scroll(down, 1), AgentProgress("Scroll down"))
+        val pending = scroll()
+        val fresh = after.forAgent("Forest")
+        assertTrue(pending.assess(fresh, 100) is PendingOutcome.Wait)
+        assertTrue(pending.assess(fresh, 250) is PendingOutcome.Updated)
+        assertTrue(after.sameScrollWindow(prior))
+        for (order in listOf(after.drawingOrder + ("0.1.0" to 4), after.drawingOrder - "0.1",
+            after.drawingOrder + ("0.2" to 4))) {
+            val changed = after.copy(drawingOrder = order).forAgent("Forest")
+            assertEquals(PendingOutcome.Unverified, scroll().assess(changed, 100))
+        }
+    }
+
     @Test fun anIdenticalListInANewWindowCannotVerifyTheOldOne() {
         val after = page(first, elm.copy(top = 50, bottom = 100), birch.copy(top = 150, bottom = 200), second, oak)
         val other = after.source.copy(windowId = 2).forAgent(after.app)
