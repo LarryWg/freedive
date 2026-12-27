@@ -23,7 +23,7 @@
     <string name="screen_suggested">Model suggestion · %1$s</string>
     <string name="screen_remaining">Next · %1$s</string>
     <string name="screen_target">%1$s · %2$s</string>
-    <string name="screen_model_intro">%1$s\nAsk model shares your goal. Labels are included only if selected.\n%2$s</string>
+    <string name="screen_model_intro">%1$s\nAsk sends your goal and any labels you select.\n%2$s</string>
     <string name="screen_include">Include these visible labels once</string>
     <string name="screen_hide">Hide</string>
     <string name="screen_labels">Labels</string>

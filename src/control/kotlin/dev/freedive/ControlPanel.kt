@@ -127,14 +127,17 @@ internal class ControlPanel(
         setOnClickListener { service.openVoiceSettings() }
     }
     private val labels = ui.label(size = 15).apply { id = R.id.screen_readout }
-    private val body = object : ScrollView(service) {
+    private val scroll = ScrollView(service)
+    private val body = object : LinearLayout(service) {
         init {
+            orientation = VERTICAL
             background = ui.shape(ui.card, 22).apply { setStroke(ui.dp(1), ui.stroke) }
             setPadding(ui.dp(6), ui.dp(5), ui.dp(6), ui.dp(5))
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val limit = if (review.isVisible) availableHeight / 2 else ui.dp((ui.config.screenHeightDp * 0.39f).toInt())
+            val limit = if (review.isVisible || ask.isVisible) availableHeight / 2
+                else ui.dp((ui.config.screenHeightDp * 0.39f).toInt())
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
                 minOf(MeasureSpec.getSize(heightMeasureSpec), limit), MeasureSpec.AT_MOST))
         }
@@ -179,7 +182,7 @@ internal class ControlPanel(
     // Keep the prompt at the finger's last position, clear of the keyboard.
     fun place() {
         val speaking = voicePill.isVisible
-        val showAsk = canAsk && !speaking && entry.isVisible && options.isVisible && !useAgent.isChecked
+        val showAsk = canAsk && !speaking && entry.isVisible && options.isVisible && guidance.isVisible && !useAgent.isChecked
         ask.isVisible = showAsk
         val details = !speaking && (showAsk || status.isVisible || options.isVisible)
         val showStop = !speaking && !entry.isVisible
@@ -262,17 +265,13 @@ internal class ControlPanel(
             root.addView(stop, service.size, service.size)
             if (!above) root.line(body, 0)
             val content = column()
-            body.addView(content, MATCH_PARENT, WRAP_CONTENT)
+            body.addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, 1f))
+            scroll.addView(content, MATCH_PARENT, WRAP_CONTENT)
             content.line(status, 0)
             content.line(microphoneSettings, 0)
             content.line(review, 0)
             content.line(options, 0)
             options.setPadding(dp(8), dp(6), dp(8), dp(8))
-            options.line(quick, 0)
-            options.line(option(R.string.live_sessions, R.string.live_sessions_detail, R.drawable.model_device,
-                R.drawable.model_next, R.id.live_sessions).apply {
-                setOnClickListener { openConversation(live = true) }
-            }, 4)
             if (model != null) {
                 useAgent.text = service.getString(R.string.agent_use_named, model.config.model)
                 options.line(useAgent, 0)
@@ -295,8 +294,8 @@ internal class ControlPanel(
                     place()
                 }
                 reflectMode()
+                options.line(guidance, 0)
             }
-            options.line(guidance, 0)
             // The one-shot planner accepts text requests only.
             if (model != null && !model.config.isRealtime) {
                 val description = model.description(service)
@@ -307,8 +306,17 @@ internal class ControlPanel(
                 ask.text = service.getString(R.string.model_ask_named, model.config.model)
                 ask.maxLines = 2
                 ask.ellipsize = android.text.TextUtils.TruncateAt.END
-                guidance.line(ask, 0)
+                // Keep Ask within reach as the disclosure and options scroll at large text sizes.
+                body.addView(ask, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    setMargins(dp(8), dp(4), dp(8), dp(4))
+                })
             }
+            options.line(quick, 0)
+            options.line(option(R.string.live_sessions, R.string.live_sessions_detail, R.drawable.model_device,
+                R.drawable.model_next, R.id.live_sessions).apply {
+                setOnClickListener { openConversation(live = true) }
+            }, 4)
+            if (model == null) options.line(guidance, 0)
             options.line(app, 4)
             options.row(inspect, hide, stack = config.fontScale > 1.6f)
             guidance.line(label(R.string.screen_help, 14), 4)
@@ -810,7 +818,7 @@ internal class ControlPanel(
         stop.stateDescription = message
         // Resize the same touch window so a fast Stop cannot hit the app underneath.
         place()
-        body.scrollTo(0, 0)
+        scroll.scrollTo(0, 0)
     }
 
     fun previewed(task: PhoneTask) = input.isShown && previewedSearch == task &&
@@ -845,7 +853,7 @@ internal class ControlPanel(
         review.visibility = View.GONE
         entry.isVisible = ready
         place()
-        body.scrollTo(0, 0)
+        scroll.scrollTo(0, 0)
         if (clear) main.postDelayed(collapse, 4500)
     }
 

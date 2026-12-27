@@ -1925,6 +1925,12 @@ class AgentSessionTest : SessionFixture(classic = true) {
     @Test fun anOverlayQuestionCannotSilentlyLaunchAWebSearch() =
         panelSearch("Where can I learn about puffins?", "puffins", ask = true, confirm = true)
 
+    @Test fun askAndConfirmStayAccessibleAtLargeTextSizes() =
+        device.withPreviewSetting("system font_scale", "2.0") {
+            check(waitUntil(5_000) { service.resources.configuration.fontScale == 2f })
+            panelSearch("Where can I learn about puffins?", "puffins", ask = true, confirm = true)
+        }
+
     @Test fun aClearOverlaySearchRunsHandsFreeWithQuickNavigation() =
         panelSearch("Search Google for puffins", "puffins", ask = true, confirm = false)
 
@@ -1951,6 +1957,12 @@ class AgentSessionTest : SessionFixture(classic = true) {
             device.waitForIdle()
             if (ask) {
                 val submit = visible("screen_model")
+                main {
+                    val askButton = WindowInspector.getGlobalWindowViews().firstNotNullOf {
+                        it.findViewById<TextView>(R.id.screen_model)
+                    }
+                    assertTrue(askButton.fullyReadable())
+                }
                 assertTrue(submit.isEnabled)
                 submit.click()
                 request(goal, false).use {
