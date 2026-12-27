@@ -194,6 +194,13 @@ jobs:
             grep -E '^OK \([1-9][0-9]* tests?\)' typed-26.log
       - uses: reactivecircus/android-emulator-runner@v2
         if: startsWith(matrix.suite, 'control-')
+        env:
+          CONTROL_VOICE_CLASSES: "dev.freedive.ControlPanelTest,dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,\
+            dev.freedive.VoiceAttentionTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,\
+            dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.PipJourneyTest,\
+            dev.freedive.AgentSessionTest,dev.freedive.PipInkGuardTest,dev.freedive.CursorWindowTest,\
+            dev.freedive.ChatJourneyTest,dev.freedive.PipContinuationJourneyTest,dev.freedive.PipLearningJourneyTest,\
+            dev.freedive.PipOverlapJourneyTest"
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
@@ -212,7 +219,7 @@ jobs:
             adb install build/outputs/apk/androidTest/control/debug/*.apk
             adb install build/outputs/apk/typed/debug/*.apk
             adb install build/outputs/apk/androidTest/typed/debug/*.apk
-            adb shell am instrument -w -r -e notClass dev.freedive.InteractionTimingTest,dev.freedive.ControlPanelTest,dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.VoiceAttentionTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.LiveLoopbackTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.AgentSessionTest,dev.freedive.PipJourneyTest,dev.freedive.AgentDeviceTest,dev.freedive.PipInkGuardTest,dev.freedive.CursorWindowTest,dev.freedive.ObservationTest,dev.freedive.ObservationCostTest,dev.freedive.LocalRecognitionTest,dev.freedive.MediaPlaybackTest,dev.freedive.PipRenderTest dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
+            adb shell am instrument -w -r -e notClass "$CONTROL_VOICE_CLASSES,dev.freedive.InteractionTimingTest,dev.freedive.LiveLoopbackTest,dev.freedive.AgentDeviceTest,dev.freedive.ObservationTest,dev.freedive.ObservationCostTest,dev.freedive.LocalRecognitionTest,dev.freedive.MediaPlaybackTest,dev.freedive.PipRenderTest" dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control.log)" = 0
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PlannerTransportTest' control.log
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.ModelSettingsTest' control.log
@@ -222,12 +229,16 @@ jobs:
             adb shell settings put secure enabled_accessibility_services dev.freedive.control/dev.freedive.ControlService
             adb shell settings put secure accessibility_enabled 1
             adb shell pm grant dev.freedive.control android.permission.RECORD_AUDIO
-            adb shell am instrument -w -r -e controlVoice true -e notClass 'dev.freedive.AgentSessionTest#approvingWhileACounterBlinksStillNeedsTheOriginalScreen,dev.freedive.ObservationTest#pixelsChangedDuringCursorFlightCannotAuthorizeADrag' -e class dev.freedive.ControlPanelTest,dev.freedive.ControlVoiceTest,dev.freedive.FollowUpTest,dev.freedive.VoiceAttentionTest,dev.freedive.LiveConsentTest,dev.freedive.LiveConversationTest,dev.freedive.EditorInputTest,dev.freedive.AgentGestureTest,dev.freedive.PipJourneyTest,dev.freedive.AgentSessionTest,dev.freedive.PipInkGuardTest,dev.freedive.CursorWindowTest${{ matrix.api >= 34 && ',dev.freedive.ObservationTest' || '' }} dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-voice.log
+            adb shell am instrument -w -r -e controlVoice true -e notClass 'dev.freedive.AgentSessionTest#approvingWhileACounterBlinksStillNeedsTheOriginalScreen,dev.freedive.ObservationTest#pixelsChangedDuringCursorFlightCannotAuthorizeADrag' -e class "$CONTROL_VOICE_CLASSES${{ matrix.api >= 34 && ',dev.freedive.ObservationTest' || '' }}" dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-voice.log
             test "$(grep -c '^INSTRUMENTATION_STATUS_CODE: -' control-voice.log)" = 0
             grep -q 'INSTRUMENTATION_STATUS: test=onlyTheFinalTranscriptCanOpenClock' control-voice.log
             grep -q 'INSTRUMENTATION_STATUS: test=stopDiscardsAnOutstandingReply' control-voice.log
             grep -q 'INSTRUMENTATION_STATUS: test=stopRetiresThePendingCanvasCheck' control-voice.log
             grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PipJourneyTest' control-voice.log
+            grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.ChatJourneyTest' control-voice.log
+            grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PipContinuationJourneyTest' control-voice.log
+            grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PipLearningJourneyTest' control-voice.log
+            grep -q 'INSTRUMENTATION_STATUS: class=dev.freedive.PipOverlapJourneyTest' control-voice.log
             grep -E '^OK \([1-9][0-9]* tests?\)' control-voice.log
             adb shell settings put global animator_duration_scale 1
             test "${{ matrix.api }}" -lt 34 || adb shell am instrument -w -r -e controlVoice true -e class 'dev.freedive.ObservationTest#pixelsChangedDuringCursorFlightCannotAuthorizeADrag' dev.freedive.control.test/androidx.test.runner.AndroidJUnitRunner | tee control-flight.log
