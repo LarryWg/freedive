@@ -108,7 +108,8 @@ class ControlService : AccessibilityService() {
     private fun safeArea() = manager.currentWindowMetrics.let { metrics ->
         val bars = metrics.windowInsets.getInsetsIgnoringVisibility(
             WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        metrics.bounds.apply { inset(bars) }
+        // Android 12 can share this rectangle with other windows.
+        Rect(metrics.bounds).apply { inset(bars) }
     }
 
     // Raw touch and node coordinates start at the physical left edge.

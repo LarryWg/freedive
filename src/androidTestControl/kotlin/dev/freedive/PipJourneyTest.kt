@@ -363,8 +363,11 @@ class PipJourneyTest : SessionFixture(classic = false) {
         }
         shows(view("pip_answer_text").text("Hazel"))
         shows(By.text("Tile 71"))
+        val beforeTyping = Rect(service.area)
         val command = "Open that one"
         followUp(command)
+        service.awaitKeyboard(false)
+        assertEquals("The answer must not shrink the gesture area", beforeTyping, service.area)
         request(command, false).use {
             shows(By.text("Canopy"))
             it.reply("""{"tool":"finish","done":"Canopy open","proof":[${ref("Canopy")}]}""")

@@ -301,7 +301,7 @@ internal class AnswerOverlay(
 
         private fun safeArea(minWidth: Int, minHeight: Int): InkBox? {
             val metrics = manager.currentWindowMetrics
-            val area = metrics.bounds
+            val area = Rect(metrics.bounds)
             val insets = metrics.windowInsets
             val imeBottom = area.bottom - insets.getInsets(WindowInsets.Type.ime()).bottom
             area.inset(insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or
