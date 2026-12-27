@@ -134,7 +134,7 @@ internal class ControlPanel(
         }
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val limit = ui.dp((ui.config.screenHeightDp * 0.39f).toInt())
+            val limit = if (review.isVisible) availableHeight / 2 else ui.dp((ui.config.screenHeightDp * 0.39f).toInt())
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
                 minOf(MeasureSpec.getSize(heightMeasureSpec), limit), MeasureSpec.AT_MOST))
         }
@@ -202,9 +202,11 @@ internal class ControlPanel(
         }
         val bar = service.barFrame()
         val inset = minOf(ui.dp(8), service.area.width() / 4)
+        // Give enlarged review text room to wrap without moving Stop.
+        val reviewScale = if (review.isVisible) ui.config.fontScale.coerceIn(1f, 1.5f) else 1f
         position.width = when {
             running -> service.size
-            showStop -> minOf(ui.dp(284), service.area.width())
+            showStop -> minOf(ui.dp((284 * reviewScale).toInt()), service.area.width())
             else -> bar.width()
         }
         val left = if (!showStop) bar.left - service.area.left else
