@@ -1,9 +1,14 @@
 package dev.freedive
 
 import android.app.UiAutomation
+import android.graphics.Outline
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
 import android.view.inspector.WindowInspector
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.core.view.doOnPreDraw
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
@@ -358,6 +363,106 @@ class LiveConversationTest {
         assertEquals(R.string.call_ended, ended)
     }
 
+    @Test fun liveSpeechKeepsStopAndTheComposerInPlaceThroughWrappedCaptions() {
+        fun item(id: String) = By.res(context.packageName, id)
+        fun bounds(id: String) = checkNotNull(device.wait(Until.findObject(item(id)), 3000)).visibleBounds
+        val stop = bounds("agent_action")
+        val input = bounds("pip_redirect_input")
+        val pip = bounds("control_handle")
+        val preview = InstrumentationRegistry.getArguments().getString("renderMotion") == "true"
+        if (preview) SystemClock.sleep(900)
+        val question = "Where should we watch the sunset?"
+        speak(question, 100)
+        assertTrue(device.wait(Until.hasObject(item("screen_progress").text(question)), 3000))
+        assertEquals(stop, bounds("agent_action"))
+        if (preview) SystemClock.sleep(1700)
+        val first = "Try the hill by the river."
+        val more = " Bring a blanket!"
+        event("""{"type":"session.output_transcript.delta","delta":"$first","start_ms":450,"end_ms":800}""")
+        assertTrue(device.wait(Until.hasObject(item("pip_answer_text").text(first)), 3000))
+        if (preview) SystemClock.sleep(1400)
+        event("""{"type":"session.output_transcript.delta","delta":"$more","start_ms":800,"end_ms":1100}""")
+        assertTrue(device.wait(Until.hasObject(item("pip_answer_text").text(first + more)), 3000))
+        inst.runOnMainSync {
+            val windows = WindowInspector.getGlobalWindowViews()
+            val handle = windows.firstNotNullOf { it.findViewById<PipButton>(R.id.control_handle) }
+            val panel = windows.firstNotNullOf { it.findViewById<View>(R.id.agent_panel) }
+            for (id in listOf(R.id.agent_state, R.id.screen_progress, R.id.agent_action)) {
+                val label = panel.findViewById<TextView>(id)
+                assertTrue("Clipped live label: ${label.text}", label.fullyReadable())
+            }
+            assertEquals(PipMood.SPEAKING, handle.mood)
+        }
+        assertEquals(pip, bounds("control_handle"))
+        assertEquals(input, bounds("pip_redirect_input"))
+        assertEquals(stop, bounds("agent_action"))
+        val answer = bounds("pip_answer")
+        for (control in listOf(stop, input, pip)) assertFalse(Rect.intersects(answer, control))
+        if (preview) SystemClock.sleep(1900)
+        device.findObject(item("agent_action")).whileHeld(cancel = true) {
+            assertTrue(device.wait(Until.gone(item("pip_answer_text")), 1500))
+            assertEquals(R.string.call_ended, ended)
+        }
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test fun captionsClearTheLiveControlsWhenPipWasDraggedToTheBottom() {
+        val y = controls.anchorY
+        fun move(dy: Int) = inst.runOnMainSync {
+            val pip = WindowInspector.getGlobalWindowViews().firstNotNullOf {
+                it.findViewById<PipButton>(R.id.control_handle)
+            }
+            pip.move(0, dy)
+            call.displayChanged(true)
+        }
+        fun bounds(id: String) = checkNotNull(device.wait(
+            Until.findObject(By.res(context.packageName, id)), 4000)) { "Missing $id" }.visibleBounds
+        try {
+            move(controls.area.height())
+            val stop = bounds("agent_action")
+            assertTrue(controls.area.contains(stop))
+            assertTrue(stop.width() >= controls.size && stop.height() >= controls.size)
+            speak("What time is it?", 100)
+            event("""{"type":"session.output_transcript.delta","delta":"Almost noon.","start_ms":450,"end_ms":800}""")
+            val answer = bounds("pip_answer")
+            assertTrue(controls.area.contains(answer))
+            assertTrue(answer.bottom < bounds("pip_redirect_input").top)
+            assertFalse(Rect.intersects(answer, stop))
+        } finally {
+            move(y - controls.anchorY)
+        }
+    }
+
+    @Test fun adjacentCaptionFragmentsFitTheBubbleFromItsFirstFrame() {
+        val frames = LinkedBlockingQueue<String>()
+        fun checkFrame(text: String, start: Int) {
+            call.event(JSONObject().put("type", "session.output_transcript.delta")
+                .put("delta", text).put("start_ms", start).put("end_ms", start + 200))
+            val root = WindowInspector.getGlobalWindowViews().single { it.id == R.id.pip_answer }
+            root.doOnPreDraw {
+                val area = root.findViewById<ScrollView>(R.id.pip_answer_drag)
+                val body = root.findViewById<TextView>(R.id.pip_answer_text)
+                val bubble = area.parent as View
+                val outline = Outline().also { bubble.outlineProvider.getOutline(bubble, it) }
+                val edge = Rect()
+                val complete = outline.getRect(edge) && edge == Rect(area.left, area.top, area.right, area.bottom)
+                frames.offer(when {
+                    !complete -> "Partial reveal at $edge"
+                    area.scrollY != 0 || area.height < body.height -> "Clipped ${body.height}px in ${area.height}px"
+                    else -> body.text.toString()
+                })
+            }
+        }
+        inst.runOnMainSync {
+            call.event(JSONObject(speech("What word is here?", 100)))
+            call.event(JSONObject("""{"type":"session.output_transcript.delta","delta":"That word ","start_ms":400,"end_ms":600}"""))
+            checkFrame("is mango.", 600)
+        }
+        assertEquals("That word is mango.", frames.poll(2, SECONDS))
+        inst.runOnMainSync { checkFrame(" A fruit from a tree.", 800) }
+        assertEquals("That word is mango. A fruit from a tree.", frames.poll(2, SECONDS))
+    }
+
     @Test fun liveCaptionsShowTheLatestWordsWithoutHidingStop() {
         fun checkCaption(words: String) {
             val suffix = words.takeLast(3)
@@ -660,10 +765,18 @@ class LiveConversationTest {
         val approve = By.res(context.packageName, "screen_approve")
         assertTrue(device.wait(Until.hasObject(approve), 6000))
         lateinit var abandoned: LiveConversation.Delegation
-        inst.runOnMainSync { abandoned = checkNotNull(call.task) }
+        fun composer() = WindowInspector.getGlobalWindowViews().firstNotNullOf {
+            it.findViewById<View>(R.id.pip_redirect_input)
+        }
+        lateinit var input: View
+        inst.runOnMainSync {
+            abandoned = checkNotNull(call.task)
+            input = composer()
+        }
         val explanation = ask("why", "Can you explain why that happened?", """{"answer":"The request was interrupted."}""")
         assertEquals(context.getString(R.string.call_interrupted), finish("open"))
         assertEquals("The request was interrupted.", finish("why"))
+        inst.runOnMainSync { assertSame(input, composer()) }
         assertFalse(device.hasObject(approve))
         assertEquals("dev.freedive", device.currentPackageName)
         val interrupted = explanation.getJSONObject("previous")
@@ -692,10 +805,20 @@ class LiveConversationTest {
             assertNotEquals(intro.getString("app"), checked.getString("app"))
             assertFalse(checked.has("previous"))
         }
-        val current = ask("where", "What app did we open?", """{"answer":"Clock."}""")
+        val questionAboutClock = "What app did we open?"
+        val current = ask("where", questionAboutClock, """{"answer":"Clock."}""")
         assertEquals("Clock.", finish("where"))
+        assertEquals(questionAboutClock, current.getString("goal"))
         assertFalse(current.has("earlier"))
         assertNotEquals(intro.getString("app"), current.getString("app"))
+        // Clock can redraw before the answer. Only the same question may be rechecked.
+        while (true) {
+            val retry = requests.poll() ?: break
+            assertEquals(questionAboutClock, retry.getString("goal"))
+            assertEquals(current.getString("app"), retry.getString("app"))
+            assertTrue(retry.getString("lastResult").isNotBlank())
+            assertFalse(retry.has("earlier"))
+        }
         speak("Stop sharing", time + 500)
         assertEquals(R.string.call_ended, ended)
         speak("Open Contacts", time + 1000)

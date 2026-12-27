@@ -9,21 +9,20 @@
     <string name="intro_choose_detail">连接你喜欢的 AI 服务或兼容服务器，无需 Freedive 帐户。</string>
     <string name="intro_control">为 Pip 开启权限</string>
     <string name="intro_control_detail">如需操作应用，请开启 Android 无障碍服务。你可以随时叫停。只想聊天？跳过此步。</string>
-    <string name="intro_privacy">我可以看到什么？</string>
-    <string name="intro_privacy_detail">你可以选择在手机任务中向模型分享哪些内容。这两项均为可选设置，仅对本次模型会话生效。</string>
+    <string name="intro_privacy">我可以分享什么？</string>
+    <string name="intro_privacy_detail">选择模型在执行手机任务时可以看到的内容。更换模型或开启新的模型会话时，此选择将重置。</string>
     <string name="intro_ready">从哪里开始？</string>
     <string name="intro_ready_detail">看我操作应用，或留在这里聊天。你随时可以在输入框旁切换模式。</string>
     <string name="intro_phone">让 Pip 操作手机</string>
     <string name="intro_chat">仅在 Freedive 聊天</string>
     <string name="intro_page">第 %1$d 步，共 %2$d 步</string>
     <string name="intro_review">设置向导</string>
-    <string name="intro_review_detail">选择模型并检查共享选项</string>
     <string name="pip_appearance">外观</string>
     <string name="pip_auto_theme">跟随系统</string>
     <string name="pip_light_mode">浅色</string>
     <string name="pip_dark_mode">深色</string>
     <string name="pip_phone_settings">手机控制</string>
-    <string name="pip_phone_settings_detail">工作区、可用的应用和操作速度</string>
+    <string name="pip_phone_settings_detail">设置应用访问权限</string>
     <string name="pip_pace">操作速度</string>
     <string name="pip_pace_fast">界面就绪后立即操作</string>
     <string name="pip_pace_medium">每次操作前稍作停顿</string>
@@ -32,9 +31,7 @@
     <string name="pip_main_screen">当前屏幕</string>
     <string name="pip_second_screen">独立屏幕</string>
     <string name="pip_app_access">应用访问</string>
-    <string name="pip_allowed_detail">关闭不允许 Pip 在手机任务中打开或读取的应用。这不会更改 Android 权限。</string>
     <string name="pip_app_filter">搜索应用</string>
     <string name="pip_work_unavailable">Pip 暂时无法在独立屏幕上工作。请检查手机控制、无障碍服务和模型访问设置。</string>
     <string name="pip_work_back">请在此屏幕上使用应用内的导航。</string>
-    <string name="pip_learn_detail">教 Pip 技能并管理记忆</string>
 </resources>

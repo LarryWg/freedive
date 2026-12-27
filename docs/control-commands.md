@@ -1,6 +1,6 @@
 # Using Pip over apps
 
-[Set up Freedive Control](ANDROID.md#try-a-command) on Android 12 or later. Drag Pip to move it. Tap to open the prompt, then type or use the microphone. Pip waits for the final transcript before acting.
+[Set up Freedive Control](ANDROID.md#try-a-command) on Android 12 or later. Drag Pip to move it. Hold idle Pip to hide the input bar and tap to bring it back. Tap **Ask Pip** to type, or tap the microphone to speak. Tap the transcript to switch to typing. Pip waits for the final transcript before acting.
 
 You can also send the same task from [Freedive chat](pip-workspace.md). Choose **Watch Pip** for the foreground or **Background** for an explicitly selected secondary display. **Chat** only sends conversation to the model.
 
@@ -24,21 +24,21 @@ These requests show the kind of goal you can give a model. Results depend on the
 
 ## Choose how Pip works
 
-In **Settings**, enable **Agent mode** for the model you selected. Leave **Quick navigation** on and **Classic planner**, **Live mode** and **Plan while listening** off. Tap the floating Pip to start.
+In **Settings → Screen sharing**, choose **Screen text and controls** or **Screen text and screenshots** for phone tasks. Under **Phone control → Navigation**, choose how Pip handles each step. Tap the floating Pip to start.
 
 | Setting | What happens |
 | --- | --- |
-| Quick navigation on, Classic planner off | The model can inspect the screen, choose an action, point, draw, ask a question or report a result. Pip previews each operation, rechecks the target and observes what changed. Routine actions can run without a tap from you. |
-| Classic planner on | Pip uses the previous action format and local rules for requests such as opening an app and selecting a named tab. Try this if the model repeatedly returns invalid tools. Steps that need your review pass back to you. |
-| Quick navigation off | Pip uses the previous planner and waits for **Confirm step** on reviewable actions. This setting also applies to routine navigation. |
+| Quick navigation (default) | The model can inspect the screen, choose an action, point, draw, ask a question or report a result. Pip previews each operation, rechecks the target and observes what changed. Routine actions can run without a tap from you. |
+| Classic planner | Pip uses the previous action format and local rules for requests such as opening an app and selecting a named tab. Try this if the model repeatedly returns invalid tools. Steps that need your review pass back to you. |
+| Review each step | Pip uses the previous planner and waits for **Confirm step** on reviewable actions. This setting also applies to routine navigation. |
 
-The Classic planner switch appears under **Voice and navigation** when Agent mode and Quick navigation are on and Live mode and Plan while listening are off. Those last two features use the previous planner. Email drafts, recognized timers and single-document reads have separate handling. Choosing a planner never enables screen sharing.
+**Classic planner** is available with screen sharing when **Live mode** and **Plan while listening** are off. Those last two features use the previous planner. Email drafts, recognized timers and single-document reads have separate handling. Choosing a planner never enables screen sharing.
 
 ## What Pip can see
 
 **Goal only** is the default after choosing a model. Pip can answer general questions, draft an email, open a named app, submit a public search or draw on its own page. Check the destination yourself after a handoff.
 
-Pip usually sends your request to [your selected model](custom-models.md). The model can reply, ask for clarification, propose a drawing or draft, open an app, search, or request the screen. With **Agent mode** on, Pip can share visible labels, available controls, app names and recent progress when needed. Screen content is data. Only your request gives instructions.
+Pip usually sends your request to [your selected model](custom-models.md). The model can reply, ask for clarification, propose a drawing or draft, open an app, search, or request the screen. With screen sharing enabled, Pip can share visible labels, available controls, app names and recent progress when needed. Screen content is data. Only your request gives instructions.
 
 **[Plan while listening](custom-models.md#plan-while-listening)** lets ChatGPT prepare a reply or a phone action from one stable partial transcript. The prediction includes just your words. A correction discards the earlier prediction.
 
@@ -46,13 +46,13 @@ Pip usually sends your request to [your selected model](custom-models.md). The m
 
 For ordinary voice requests Pip waits for the final transcript. A request just to open one uniquely named app can run locally. For a longer task the model can choose the next control from the screen it sees after launch. Keep **Plan while listening** off if you don’t want partial requests sent.
 
-**Share screenshots** lets Pip sample the active app window during a task on supported Android 14+ devices. It starts off. With a request-based model, Pip keeps the latest checked frame on the phone and can include it when a decision needs the screen. With **Live mode**, changed frames can stream to the provider. Pause or stop to end capture. Keep private information off screen when testing.
+**Screen text and screenshots** lets Pip sample the active app window during a task on supported Android 14+ devices. It starts off. With a request-based model, Pip keeps the latest checked frame on the phone and can include it when a decision needs the screen. With **Live mode**, changed frames can stream to the provider. Pause or stop to end capture. Keep private information off screen when testing.
 
-**[Live sessions](custom-models.md#live-sessions)** require separate approval for continuous screen video and microphone audio. GPT-Live can ask Pip to act on recent speech. Gemini Live answers questions about your screen. You can start a call with **Share screenshots** off. Changing screen access during a call ends sharing and you must approve a new call to resume. Tap **Stop** on Pip or in Settings to end the call.
+**[Live sessions](custom-models.md#live-sessions)** require separate approval for continuous screen video and microphone audio. GPT-Live can ask Pip to act on recent speech. Gemini Live answers questions about your screen. You can start a call with **Screen text and screenshots** off. Changing screen access during a call ends sharing and you must approve a new call to resume. Tap **Stop** on Pip or in Settings to end the call.
 
 ## Answers over apps
 
-Ask a general question, or enable **Agent mode** and ask `What does this screen mean?` Pip shows up to 480 characters of plain text. Typed replies appear in a dark bubble and spoken replies in a white one. Pip keeps the input bar separate. When the answer refers to something on screen, Pip tries to leave the relevant labels and pictures visible.
+Ask a general question, or share screen text and ask `What does this screen mean?` Pip shows up to 480 characters of plain text. Typed replies appear in a dark bubble and spoken replies in a white one. Pip keeps the input bar separate. When the answer refers to something on screen, Pip tries to leave the relevant labels and pictures visible.
 
 Type in **Ask Pip** and tap Send or press Enter. Pip can include up to three short exchanges in a follow-up. Closing the card ends that exchange. A previous approval cannot carry over. “Go back to where I was” can reopen a verified previous app. Android may restore a different page or scroll position.
 
@@ -76,8 +76,8 @@ Read the draft on the card. You can drag it, scroll through it or close it. **Co
 
 - Android reports changes to the current window during a run with screen access. If a menu closes or the keyboard moves a list while the model is choosing, Pip can ask the model to choose again from the updated screen. It rechecks the target before acting.
 - Try “Open Clock then go to the Stopwatch and start it.” Look for the running counter, then ask “Pause it.” The default planner uses the current screen for each step. **Classic planner** can use a local shortcut for Start after checking the named tab, time display and unique button, or Pause after a verified running counter or playback.
-- With **Share screenshots** on, the default planner can use a checked image to tap an eligible unlabeled button or a clear spot without a usable label. Pip checks the target again at the cursor. Overlapping controls, protected content or a changed image can prevent the tap. Classic planner leaves unlabeled taps to you unless you turn off Quick navigation and confirm the step.
-- Turn off **Quick navigation** in Settings to review individual steps. Pip remembers that choice. **Confirm step** applies only to the displayed action. Pip checks that the entire preview and button fit, then rechecks the target before acting. A changed target invalidates confirmation. Purchases, sending, deletion, login and permission decisions always stay with you.
+- With **Screen text and screenshots** on, the default planner can use a checked image to tap an eligible unlabeled button or a clear spot without a usable label. Pip checks the target again at the cursor. Overlapping controls, protected content or a changed image can prevent the tap. Classic planner leaves unlabeled taps to you unless you choose **Review each step** and confirm the step.
+- Select **Settings → Phone control → Navigation → Review each step** to approve individual steps. Pip remembers that choice. **Confirm step** applies only to the displayed action. Pip checks that the entire preview and button fit, then rechecks the target before acting. A changed target invalidates confirmation. Purchases, sending, deletion, login and permission decisions always stay with you.
 - **Pause** interrupts planning or a quick preview and pauses screen updates. **Resume** checks the screen again. Press the red square to stop the run, cancel the request and discard pending replies. Pause and Stop respond on touch down. Holding and releasing the button cannot resume the task. Android can finish an action already dispatched. Stop cannot undo changes or recall data already sent.
 - For a multi-step action, opening the app proves only that it appeared. The default planner checks for a relevant change and asks the model for visible evidence of the result. It can still misinterpret the screen. If the effect is uncertain, Pip can look again and stops before repeating the action. Check the app before asking again.
 - When a number keeps changing, Pip can use a stable change to the control it just pressed to verify an ongoing state. It rechecks the control and the display together. An exact reading still needs to be current. Changes to the display alone do not give Pip unlimited attempts.
@@ -100,11 +100,11 @@ In a screen with several lists, name the list or the items you want. Pip can ask
 
 **Classic planner** can also open supported Android settings pages, show All Apps or Recents, locate an app icon, open the notification shade or show Quick Settings. A system panel puts you in control. Pip leaves Settings controls alone. A live call can still see the display you separately agreed to share.
 
-With **Agent mode** on and **Quick navigation** off, you can confirm a request to share up to 200 unambiguous app names. The default planner can receive matching app names and visible launcher labels during a task. It does not send the full installed app list as a tool result.
+With screen sharing and **Review each step** selected, you can confirm a request to share up to 200 unambiguous app names. The default planner can receive matching app names and visible launcher labels during a task. It does not send the full installed app list as a tool result.
 
 ## Search from any app
 
-Try “Look for jazz piano on YouTube” while another app is open. Pip can ask Android to search inside the named app or use its visible controls. Check that the right results appear. With **Agent mode** off, the receiving app takes over.
+Try “Look for jazz piano on YouTube” while another app is open. Pip can ask Android to search inside the named app or use its visible controls. Check that the right results appear. With **My request only**, the receiving app takes over.
 
 For “Find the receipt in Files and tell me its name”, the model can keep going after the search. It reads the visible results and can answer from the filename. A receiving app may keep previous searches in its history or Back stack.
 
@@ -116,7 +116,7 @@ By default, Pip draws on a floating page over the current app. The app underneat
 
 With **Quick navigation** on and a streaming model, Pip can preview complete strokes on its own page while the model draws. Each stroke passes a separate check. Pip validates the full drawing and compares it with the preview before offering **Save**. Stopping the run or receiving an invalid drawing clears the preview.
 
-For a separate drawing app, open a blank document and ask `Sketch a mountain on this canvas`. The app must expose a clear drawing area such as **Drawing canvas**. The default planner can draw there after a preview. To check the destination and stroke count yourself, turn off Quick navigation first. A keyboard, overlapping control or changed window can stop the drawing. Check that the app painted the lines and save the result there.
+For a separate drawing app, open a blank document and ask `Sketch a mountain on this canvas`. The app must expose a clear drawing area such as **Drawing canvas**. The default planner can draw there after a preview. To check the destination and stroke count yourself, choose **Review each step** first. A keyboard, overlapping control or changed window can stop the drawing. Check that the app painted the lines and save the result there.
 
 ## Manual controls
 

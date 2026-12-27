@@ -40,7 +40,7 @@
     <string name="agent_outside_goal">该操作与你的请求不符。下一步要我做什么？</string>
     <string name="agent_search_scope">我无法确认搜索位置或内容。请说出应用名称和搜索词。</string>
     <string name="agent_draft_only">我只能根据你提供的内容起草，不能为此读取屏幕或打开其他应用。</string>
-    <string name="agent_needs_screen">此操作需要屏幕访问权限，请前往设置开启。</string>
+    <string name="agent_needs_screen">我需要查看屏幕。请在「设置 › 屏幕共享」中选择要分享的内容。</string>
     <string name="agent_ask_over_app">要询问屏幕内容，请先开启屏幕访问权限，再在目标应用中打开 Pip。</string>
     <string name="agent_wait">等待应用响应…</string>
     <string name="agent_resume_unclear">下一步你想让我做什么？我无法确认是否能安全地重复上一步。</string>

@@ -1,0 +1,35 @@
+<resources>
+    <item type="id" name="pip_phone_settings" />
+    <item type="id" name="pip_sharing" />
+    <item type="id" name="pip_voice_settings" />
+    <item type="id" name="pip_appearance" />
+    <item type="id" name="pip_skills" />
+    <item type="id" name="pip_navigation" />
+    <item type="id" name="pip_places" />
+    <item type="id" name="pip_pace" />
+    <item type="id" name="pip_blocked_apps" />
+    <item type="id" name="pip_review_steps" />
+    <item type="id" name="agent_goal" />
+    <item type="id" name="pip_recipient" />
+    <string name="pip_personalize">Personalize</string>
+    <string name="pip_manage">Manage</string>
+    <string name="pip_phone_connected">Accessibility connected</string>
+    <string name="pip_connect">Connect</string>
+    <string name="pip_access_hint">Let Pip tap, scroll and type</string>
+    <string name="pip_actions_group">How Pip works</string>
+    <string name="pip_share_goal">My request only</string>
+    <string name="pip_share_controls">Screen text and controls</string>
+    <string name="pip_share_images">Screen text and screenshots</string>
+    <string name="pip_request_detail">Keep screen content private.</string>
+    <string name="pip_recipient">Sharing with %1$s</string>
+    <string name="pip_voice_summary">Microphone and hands-free mode</string>
+    <string name="pip_no_blocks">All apps allowed</string>
+    <string name="pip_review_steps">Review each step</string>
+    <string name="pip_review_detail">Pip waits for your approval before acting.</string>
+    <string name="pip_navigation">Navigation</string>
+    <string name="pip_review_hint">You can stop Pip at any time. Sensitive steps like payments and signing in stay with you.</string>
+    <plurals name="pip_block_count">
+        <item quantity="one">%1$d app blocked</item>
+        <item quantity="other">%1$d apps blocked</item>
+    </plurals>
+</resources>

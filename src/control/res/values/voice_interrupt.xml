@@ -1,7 +1,6 @@
 <resources>
     <item type="id" name="pip_voice_interrupt" />
     <string name="pip_voice_interrupt">Talk while Pip works</string>
-    <string name="pip_voice_interrupt_detail">The phone listens while Pip works. Speaking stops the task. Your model can receive your final words, recent exchanges and Pip’s drawing. After Pip changes apps, only your last request carries over. Say “stop listening” to end.</string>
     <string name="pip_voice_working">%1$s · %2$s</string>
     <string name="pip_follow_up_starting">Hands-free · Starting…</string>
 </resources>

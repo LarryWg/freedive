@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.UiAutomation
 import android.content.Context
@@ -35,6 +36,8 @@ class PipRenderTest {
         check(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_DENIED)
         val config = Configurator.getInstance()
         val flags = config.uiAutomationFlags
+        val idle = config.waitForIdleTimeout
+        config.waitForIdleTimeout = 140
         config.uiAutomationFlags = flags or UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES
         val device = UiDevice.getInstance(inst)
         val service = device.awaitControl()
@@ -43,16 +46,29 @@ class PipRenderTest {
             device.pressHome()
             device.waitForIdle()
             inst.runOnMainSync { check(service.showHandle()) }
-            visible("control_handle").click()
+            visible("control_handle")
             visible("screen_voice").click()
             val warning = visible("screen_progress").text
             assertTrue(visible("screen_text").isEnabled)
             renderSyntheticResult(41)
-            assertTrue(warning, warning.contains(context.getString(R.string.pip_settings)))
-            assertTrue(warning, warning.contains(context.getString(R.string.pip_microphone)))
+            if (android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+                assertTrue(warning, warning.contains(context.getString(R.string.pip_settings)))
+                assertTrue(warning, warning.contains(context.getString(R.string.pip_microphone)))
+                visible("pip_voice_settings").click()
+                assertTrue(visible("pip_mic").isEnabled)
+                check(device.wait(Until.gone(By.res(context.packageName, "control_handle")), 4000))
+                device.pressBack()
+                visible("control_handle")
+                visible("pip_redirect_input")
+            } else {
+                check(warning == context.getString(R.string.voice_error_engine))
+                check(!device.hasObject(By.res(context.packageName, "pip_voice_settings")))
+            }
+            check(context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_DENIED)
         } finally {
             inst.runOnMainSync { service.hide() }
             config.uiAutomationFlags = flags
+            config.waitForIdleTimeout = idle
         }
     }
 
@@ -76,25 +92,31 @@ class PipRenderTest {
             val compare = InstrumentationRegistry.getArguments().getString("motionReference") == "true"
             val moods = if (compare) List(6) { if (it % 2 == 0) PipMood.THINKING else PipMood.PAUSED }
                 else listOf(PipMood.LISTENING, PipMood.THINKING, PipMood.WORKING, PipMood.SPEAKING,
-                    PipMood.PAUSED, PipMood.ERROR, PipMood.DONE)
-            for ((index, state) in moods.withIndex()) {
+                    PipMood.PAUSED, PipMood.ERROR, PipMood.DONE, PipMood.IDLE)
+            fun sample(index: Int, state: PipMood, reference: Boolean) {
+                fun show() = checkNotNull(strip).update(state, "Pip", "Test surface", R.string.stop)
+                if (compare) {
+                    check(waitUntil(3000) { ValueAnimator.areAnimatorsEnabled() != reference })
+                    inst.runOnMainSync { show() }
+                    // Compare steady motion after the entrance bounce.
+                    SystemClock.sleep(500)
+                }
                 device.executeShellCommand("$stats reset")
                 val start = SystemClock.elapsedRealtime()
                 val cpu = Process.getElapsedCpuTime()
-                val reference = compare && state == PipMood.PAUSED
                 Log.i("PipTiming", "beginMotion=$state reference=$reference")
                 inst.runOnMainSync {
-                    checkNotNull(strip).update(state, "Pip", "Test surface", R.string.stop)
+                    if (!compare) show()
                     if (reference) {
                         // Redraw the same static button at the thinking animation's cadence.
                         val button = WindowInspector.getGlobalWindowViews().firstNotNullOf {
-                            it.findViewById<PipButton>(R.id.screen_cancel)
+                            it.findViewById<PipButton>(R.id.control_handle)
                         }
                         button.postOnAnimation(object : Runnable {
                             override fun run() {
                                 if (!button.isShown || SystemClock.elapsedRealtime() - start >= 3000) return
                                 button.invalidate()
-                                button.postOnAnimationDelayed(this, 24)
+                                button.postOnAnimationDelayed(this, 40)
                             }
                         })
                     }
@@ -109,6 +131,13 @@ class PipRenderTest {
                 check(report.isNotEmpty())
                 Log.i("PipTiming", "motion=$state ms=$duration cpuMs=$spent reference=$reference $report")
                 renderSyntheticResult(index + 1)
+            }
+            for ((index, state) in moods.withIndex()) {
+                if (compare && state == PipMood.PAUSED) {
+                    device.withPreviewSetting("global animator_duration_scale", "0") {
+                        sample(index, state, reference = true)
+                    }
+                } else sample(index, state, reference = false)
             }
         } finally {
             inst.runOnMainSync {

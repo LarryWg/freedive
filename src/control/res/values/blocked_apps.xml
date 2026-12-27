@@ -1,0 +1,11 @@
+<resources>
+    <item type="id" name="pip_app_filter" />
+    <item type="id" name="pip_app_list" />
+    <string name="pip_blocked_apps">Blocked apps</string>
+    <string name="pip_blocked_hint">Select apps Pip should never open or read during phone tasks.</string>
+    <string name="pip_apps_loading">Finding apps…</string>
+    <string name="pip_apps_empty">No apps are available.</string>
+    <string name="pip_apps_no_match">No apps match your search.</string>
+    <string name="pip_app_blocked">Blocked</string>
+    <string name="pip_app_allowed">Allowed</string>
+</resources>

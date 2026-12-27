@@ -8,7 +8,7 @@
     <string name="model_id_hint">Enter a model ID</string>
     <string name="model_live_key">For Live mode, choose a gpt-realtime model. You need paid OpenAI API access.</string>
     <string name="model_live_server">For Live mode on a compatible Realtime server, choose a gpt-realtime model or add realtime/ before the model ID.</string>
-    <string name="model_live_ready">Live mode is optional. After saving, turn on Agent mode and Live mode in Settings to stream as you speak.</string>
+    <string name="model_live_ready">To stream as you speak, open Settings › Screen sharing after saving. Choose screen text or screenshots, then select Live mode.</string>
     <string name="model_key">API key · optional</string>
     <string name="model_key_hint">Paste API key</string>
     <string name="model_memory">Your key stays in memory for this session and goes only to this server.</string>
@@ -62,7 +62,7 @@
     <string name="model_on_phone">Runs on this phone</string>
     <string name="provider_phone">Gemini Nano</string>
     <string name="phone_usage">Processed by Android on this phone. No token fee.</string>
-    <string name="phone_disclosure">Your phone processes the request without an API key or token fee. ML Kit sends usage and diagnostic data to Google.</string>
+    <string name="phone_disclosure">Gemini Nano uses your request and visible text and controls on this phone. Change this in Screen sharing. No API key or token fee is needed. ML Kit sends usage and diagnostic data to Google.</string>
     <string name="phone_checking">Checking whether Gemini Nano is ready…</string>
     <string name="phone_ready">Gemini Nano is ready.</string>
     <string name="phone_unavailable">Gemini Nano is unavailable on this phone right now. Choose another provider or try again later.</string>

@@ -135,7 +135,7 @@ class PipSkills : PipSettingsPage() {
                     view, { view.toggle() })
             } else {
                 item(getString(R.string.skill_share), getString(R.string.skill_connect), arrow(), {
-                    startActivity(Intent(context, PipSettings::class.java))
+                    startActivity(Intent(context, ScreenSharing::class.java))
                 })
             }
             line(group(listOf(item(getString(R.string.skill_learn), getString(R.string.skill_learn_detail),

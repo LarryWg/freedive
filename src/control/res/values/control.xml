@@ -2,14 +2,14 @@
     <string name="control_name">Freedive</string>
     <string name="control_heading">Use Pip over apps</string>
     <string name="control_disclosure">Android Accessibility lets Pip read visible text and controls, tap, scroll, drag and type in your apps. Screens can contain private information.</string>
-    <string name="control_privacy">Agent mode shares screen text with your model during a task. Screenshots are optional. Both settings are off by default. You can stop at any time.</string>
+    <string name="control_privacy">Your model receives your request. You choose whether to share screen text or screenshots in Screen sharing. You can stop Pip at any time.</string>
     <string name="control_open_settings">Open Accessibility</string>
     <string name="control_settings_error">Open Accessibility in Android Settings and select Freedive Control.</string>
     <string name="control_enabled">Connected</string>
-    <string name="control_not_enabled">Set up screen controls</string>
     <string name="control_show">Show Pip</string>
     <string name="control_hide">Hide Pip</string>
     <string name="control_open_panel">Open Pip</string>
+    <string name="control_toggle_bar">Show or hide the input bar</string>
     <string name="control_move_left">Move Pip left</string>
     <string name="control_move_right">Move Pip right</string>
     <string name="control_move_up">Move Pip up</string>
@@ -17,7 +17,7 @@
     <string name="control_unavailable">Pip couldn’t open. Check Accessibility in Android Settings.</string>
     <string name="control_model_setup">Choose a model</string>
     <string name="control_model_ready">%1$s · %2$s</string>
-    <string name="control_access_description">Pip can read text, tap, scroll, drag and type in your apps. Your model receives your request and, if you enable agent mode, visible text at each step. Sharing screenshots is a separate choice in Freedive. Turn this service off to disconnect Pip. On Android 13 and later, Pip can also use your keyboard to enter text and submit searches.</string>
+    <string name="control_access_description">Pip can read text, tap, scroll, drag and type in your apps. In Freedive, choose what your model receives in Screen sharing. Turn this service off to disconnect Pip. On Android 13 and later, Pip can also use your keyboard to enter text and submit searches.</string>
     <string name="control_service_label">Freedive Control</string>
     <string name="control_service_summary">Let Pip use your apps when you ask</string>
     <item type="id" name="control_access" />

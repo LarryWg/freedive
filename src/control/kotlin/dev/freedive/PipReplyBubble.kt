@@ -13,7 +13,8 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
 import android.view.accessibility.AccessibilityManager
-import android.view.animation.LinearInterpolator
+import android.view.animation.DecelerateInterpolator
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -28,19 +29,23 @@ internal class PipReplyBubble(
     private val area: ScrollView,
     body: TextView,
     voice: Boolean,
-    dismiss: Runnable
+    dismiss: Runnable,
+    private val transcript: Boolean
 ) : LinearLayout(ui.context) {
     private val density = resources.displayMetrics.density
-    private val paper = if (voice) Color.WHITE else 0xff09090b.toInt()
-    private val border = if (voice) 0x18000000 else 0x40ffffff
-    private val ink = if (voice) 0xff161619.toInt() else Color.WHITE
+    private val night = context.getColor(R.color.pip_night)
+    private val paper = if (voice) Color.WHITE else night
+    private val border = if (voice) 0x26251e2b else 0x40ffffff
+    private val ink = if (voice) night else Color.WHITE
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val mask = Path()
     private val bubble = RectF()
     private var radius = 0f
     private var progress = 1f
     private var animation: ValueAnimator? = null
-    private val close = View(context).apply {
+    private val close = object : View(context) {
+        override fun getAccessibilityClassName() = Button::class.java.name
+    }.apply {
         id = R.id.pip_answer_close
         contentDescription = context.getString(R.string.pip_answer_close)
         filterTouchesWhenObscured = true
@@ -52,7 +57,8 @@ internal class PipReplyBubble(
         body.setTextColor(ink)
         body.setPadding(ui.dp(16), ui.dp(11), ui.dp(16), ui.dp(11))
         area.isVerticalScrollBarEnabled = true
-        area.addView(body, LayoutParams.MATCH_PARENT, WRAP_CONTENT)
+        // A growing transcript must remeasure even when the previous line still fits.
+        area.addView(body, if (transcript) WRAP_CONTENT else LayoutParams.MATCH_PARENT, WRAP_CONTENT)
         addView(area, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, 1f))
         addView(close, ui.dp(48), ui.dp(48))
         elevation = ui.dp(5).toFloat()
@@ -66,15 +72,15 @@ internal class PipReplyBubble(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!ValueAnimator.areAnimatorsEnabled() ||
+        if (transcript || !ValueAnimator.areAnimatorsEnabled() ||
             context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) return
         progress = 0f
         animation = ValueAnimator.ofFloat(0f, 1f).apply {
-            interpolator = LinearInterpolator()
-            duration = (490 + measuredWidth / density * 0.8f).roundToInt().toLong()
+            interpolator = DecelerateInterpolator(1.1f)
+            duration = (310 + measuredWidth / density * .4f).roundToInt().toLong()
             addUpdateListener {
                 progress = it.animatedFraction
-                invalidateOutline()
+                updateBubble()
                 invalidate()
             }
             start()
@@ -88,20 +94,32 @@ internal class PipReplyBubble(
         super.onDetachedFromWindow()
     }
 
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        updateBubble()
+    }
+
+    private val seed get() = minOf(30f * density, area.width.toFloat(), area.height.toFloat())
+
+    private fun updateBubble() {
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        val cy = area.top + area.height * .5f
+        val grow = (progress / .76f).coerceAtMost(1f)
+        val w = seed + (area.width - seed) * grow
+        val h = seed + (area.height - seed) * grow
+        val left = if (rtl) area.right - w else area.left.toFloat()
+        radius = minOf(24f * density, h / 2, w / 2)
+        bubble.set(left, cy - h / 2, left + w, cy + h / 2)
+        invalidateOutline()
+    }
+
     override fun dispatchDraw(canvas: Canvas) {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
         val direction = if (rtl) -1 else 1
-        val start = if (rtl) area.right.toFloat() else area.left.toFloat()
-        val cy = area.top + area.height * .5f
-        val grow = (progress / .76f).coerceAtMost(1f)
+        val cy = bubble.centerY()
+        val edge = if (rtl) bubble.left else bubble.right
         val pop = ((progress - .76f) / .24f).coerceIn(0f, 1f)
         val ease = pop * (2f - pop)
-        val seed = minOf(30f * density, area.width.toFloat(), area.height.toFloat())
-        val w = seed + (area.width - seed) * grow
-        val h = seed + (area.height - seed) * grow
-        val edge = start + direction * w
-        radius = minOf(24f * density, h / 2, w / 2)
-        bubble.set(minOf(start, edge), cy - h / 2, maxOf(start, edge), cy + h / 2)
         paint.color = border
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = density * 1.6f
@@ -110,7 +128,7 @@ internal class PipReplyBubble(
         paint.color = paper
         canvas.drawRoundRect(bubble, radius, radius, paint)
         val dot = edge + direction * (-seed / 2 + (seed + close.width) / 2 * ease)
-        val size = (6f + 4f * ease) * density
+        val size = (5f + 8f * ease) * density
         canvas.withSave {
             if (progress < 1f) {
                 mask.rewind()
@@ -137,8 +155,8 @@ internal class PipReplyBubble(
         if (pop > .5f) {
             paint.color = ink
             paint.alpha = ((pop * 2 - 1) * 220).roundToInt()
-            paint.strokeWidth = 1.5f * density
-            val arm = 3f * density
+            paint.strokeWidth = 1.8f * density
+            val arm = 4f * density
             canvas.drawLine(dot - arm, cy - arm, dot + arm, cy + arm, paint)
             canvas.drawLine(dot - arm, cy + arm, dot + arm, cy - arm, paint)
         }

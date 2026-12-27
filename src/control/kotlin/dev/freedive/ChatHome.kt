@@ -58,9 +58,15 @@ internal class ChatHome(
     }
     private val greeting = ui.title(R.string.chat_help, if (ui.compact) 24 else 29)
     private val time = ui.label(size = 15, color = ui.mint)
-    private val scroll = ScrollView(host)
+    private val scroll = object : ScrollView(host) {
+        var viewport = 0
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            viewport = MeasureSpec.getSize(heightMeasureSpec) - getChildAt(0).paddingBottom
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
     private val feed = ui.column()
-    private val intro = ui.column()
+    private lateinit var intro: LinearLayout
     private val expanded = mutableSetOf<Long>()
     private lateinit var portrait: PipPortrait
     private lateinit var handle: ImageButton
@@ -68,6 +74,7 @@ internal class ChatHome(
     private var empty = true
     private var typing = false
     private var last = -1L
+    private var awaitingReply = false
     private var ticker: TextView? = null
     private val clock = object : Runnable {
         override fun run() {
@@ -111,15 +118,17 @@ internal class ChatHome(
                     isVisible = false
                 }
                 addView(handle)
-                addView(iconButton(R.drawable.pip_settings, R.string.pip_settings, ink).apply {
+                addView(iconButton(R.drawable.pip_gear, R.string.pip_settings, card).apply {
                     id = R.id.pip_settings
                     setOnClickListener { host.startActivity(Intent(host, PipSettings::class.java)) }
                 })
             }
+            val short = config.screenHeightDp < 730
+            val largeText = config.fontScale > 1.5f
+            val portraitHeight = dp(if (short || largeText) 162 else 214)
             portrait = PipPortrait(host, scene = false)
-            intro.apply {
+            val welcome = column().apply {
                 gravity = Gravity.CENTER
-                addView(portrait, fit(MATCH_PARENT, dp(if (config.screenHeightDp < 730) 162 else 214)))
                 time.typeface = strong
                 time.gravity = Gravity.CENTER
                 line(time, 0)
@@ -131,6 +140,20 @@ internal class ChatHome(
                     setPadding(dp(14), dp(4), dp(14), dp(4))
                 }, 8)
                 addView(toggle, fit().apply { topMargin = dp(18) })
+            }
+            intro = object : LinearLayout(host) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    // Fit Pip above the greeting even when a long answer makes the page scroll.
+                    measureChild(welcome, widthMeasureSpec, MeasureSpec.UNSPECIFIED)
+                    val room = minOf(if (typing) dp(156) else portraitHeight, scroll.viewport - welcome.measuredHeight)
+                    portrait.layoutParams.height = if (!compactHeight && room >= dp(74)) room else 0
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                }
+            }.apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                addView(portrait, fit(MATCH_PARENT, portraitHeight))
+                line(welcome, 0)
             }
             scroll.apply {
                 id = R.id.chat_history
@@ -173,9 +196,10 @@ internal class ChatHome(
                     header.isVisible = height >= dp(230)
                     summary.isVisible = !ime
                     modes.isVisible = height >= dp(280)
-                    portrait.isVisible = !ime && !compactHeight
+                    time.isVisible = !ime && (!largeText || !short)
+                    greeting.isVisible = !ime
+                    intro.findViewById<View>(R.id.chat_private).isVisible = !ime && ChatTasks.privateMode
                     toggle.isVisible = !ime
-                    intro.isVisible = empty && !ime
                     insets
                 }
             }
@@ -188,6 +212,11 @@ internal class ChatHome(
 
     fun pause() { ticker?.removeCallbacks(clock) }
 
+    fun listening(active: Boolean) {
+        if (active && empty) portrait.greet(R.drawable.pip_listening, hold = true)
+        if (!active) portrait.rest()
+    }
+
     fun dispose() {
         pause()
         drawer?.dismiss()
@@ -199,9 +228,9 @@ internal class ChatHome(
         closeDisplay.setText(if (ChatTasks.active && mode == ChatMode.BACKGROUND)
             R.string.pip_display_end else R.string.pip_display_close)
         val toggle = intro.findViewById<Button>(R.id.control_toggle)
-        handle.contentDescription = toggle.text
+        handle.contentDescription = toggle.contentDescription ?: toggle.text
         handle.setImageDrawable(toggle.compoundDrawablesRelative.first()?.constantState?.newDrawable())
-        intro.findViewById<View>(R.id.chat_private).isVisible = privateChat
+        intro.findViewById<View>(R.id.chat_private).isVisible = privateChat && !typing
         time.setText(if (privateChat) R.string.chat_private else when (LocalTime.now().hour) {
             in 5..11 -> R.string.chat_morning
             in 12..17 -> R.string.chat_afternoon
@@ -228,10 +257,16 @@ internal class ChatHome(
         val rows = ChatTasks.messages + listOfNotNull(pending)
         val instant = rows.lastOrNull()?.time
         val tail = nearEnd() || last != instant
+        val incoming = awaitingReply && tail && host.hasWindowFocus()
+        awaitingReply = pending != null || draft != null
         last = instant ?: -1L
         empty = rows.isEmpty() && draft == null
-        intro.isVisible = empty && !typing
-        handle.isVisible = !empty
+        intro.isVisible = empty
+        handle.visibility = when {
+            !empty -> View.VISIBLE
+            config.screenWidthDp >= 400 || compact && config.screenWidthDp >= 360 -> View.INVISIBLE
+            else -> View.GONE
+        }
         pause()
         ticker = null
         feed.removeAllViews()
@@ -246,9 +281,12 @@ internal class ChatHome(
             previous = row.time
             bubble(row.question, true)
             if (row.phone) feed.line(task(row), 10)
-            if (row.reply.isNotBlank()) bubble(row.reply, false, row.status)
+            if (row.reply.isNotBlank()) {
+                val reply = bubble(row.reply, false, row.status)
+                if (incoming && row === rows.last() && pending == null) reply.arrive()
+            }
         }
-        if (draft != null) bubble(draft, true)
+        if (draft != null) bubble(draft, true).arrive()
         tick()
         if (tail || draft != null) follow()
     }
@@ -291,6 +329,7 @@ internal class ChatHome(
             })
         }
         feed.line(row, if (mine) 15 else 9)
+        row
     }
 
     private fun task(turn: ChatMessage): View = with(ui) {
@@ -457,7 +496,7 @@ internal class ChatHome(
                     line(results, 2)
                 })
             }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            line(link(R.string.pip_settings, R.drawable.pip_settings) {
+            line(link(R.string.pip_settings, R.drawable.pip_gear) {
                 host.startActivity(Intent(host, PipSettings::class.java))
             }, 0)
             line(label(R.string.chat_local_history, 12).apply { gravity = Gravity.CENTER }, 0)
@@ -479,7 +518,7 @@ internal class ChatHome(
 }
 
 @android.annotation.SuppressLint("ViewConstructor")
-private class ChatModes(private val ui: ControlViews, choose: (ChatMode) -> Unit) : LinearLayout(ui.context) {
+internal class ChatModes(private val ui: ControlViews, choose: (ChatMode) -> Unit) : LinearLayout(ui.context) {
     private val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (ui.dark) 0xFF593947.toInt() else Color.WHITE }
     private val from = RectF()
     private val bounds = RectF()
@@ -492,15 +531,16 @@ private class ChatModes(private val ui: ControlViews, choose: (ChatMode) -> Unit
         background = ui.shape(if (ui.dark) ui.card else 0xFFF6ECEB.toInt(), 28)
         setPadding(inset, inset, inset, inset)
         setWillNotDraw(false)
+        val shortLabels = ui.config.screenWidthDp < 380 && ui.config.fontScale > 1.55f
         for (mode in ChatMode.entries) {
-            val weight = when (mode) {
-                ChatMode.TEXT -> .8f
-                ChatMode.WATCH -> 1f
-                ChatMode.BACKGROUND -> 1.2f
-            }
             val option = ui.button(mode.label, mode.id, Color.TRANSPARENT).apply {
+                if (shortLabels && mode == ChatMode.WATCH) {
+                    contentDescription = text
+                    setText(R.string.chat_watch_short)
+                }
                 textSize = if (ui.compact) 12f else 14f
-                setPadding(ui.dp(5), ui.dp(6), ui.dp(5), ui.dp(6))
+                val edge = ui.dp(if (shortLabels) 3 else 5)
+                setPadding(edge, ui.dp(6), edge, ui.dp(6))
                 if (ui.config.screenWidthDp in 374..540 && ui.config.fontScale <= 1.1f) {
                     val glyph = when (mode) {
                         ChatMode.TEXT -> R.drawable.model_chat
@@ -514,7 +554,15 @@ private class ChatModes(private val ui: ControlViews, choose: (ChatMode) -> Unit
                 }
                 setOnClickListener { choose(mode) }
             }
-            addView(option, LayoutParams(0, WRAP_CONTENT, weight))
+            val weight = if (ui.compact) {
+                val label = option.paint.measureText(option.text.toString())
+                maxOf(option.minWidth.toFloat(), label + option.paddingLeft + option.paddingRight)
+            } else when (mode) {
+                ChatMode.TEXT -> .8f
+                ChatMode.WATCH -> 1f
+                ChatMode.BACKGROUND -> 1.2f
+            }
+            addView(option, LayoutParams(0, MATCH_PARENT, weight))
         }
     }
 

@@ -3,6 +3,7 @@ package dev.freedive
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
 import android.animation.ValueAnimator
+import android.app.Activity
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -29,6 +30,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
@@ -63,9 +65,10 @@ class ControlService : AccessibilityService() {
         set(value) {
             if (field == value) return
             field = value
-            handle?.takeIf { it.isAttachedToWindow }?.let {
-                it.importantForAccessibility = if (value) View.IMPORTANT_FOR_ACCESSIBILITY_NO else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                manager.updateViewLayout(it, handlePosition())
+            syncHandleVisibility()
+            if (!value) panelStart?.let {
+                main.removeCallbacks(it)
+                main.post(it)
             }
             if (agent == null) {
                 if (value) dismissComposer() else main.post(offerInput)
@@ -93,7 +96,8 @@ class ControlService : AccessibilityService() {
     private var voiceResume: Runnable? = null
     private var voiceDeadline: Runnable? = null
     private var horizontal = 0.985f
-    private var vertical = 0.012f
+    private var vertical = 0.10f
+    private var tucked = false
     private var lastTip: PointF? = null
     private var pointer: PipCursor? = null
     private var livePointWindow: Int? = null
@@ -114,9 +118,11 @@ class ControlService : AccessibilityService() {
     internal val anchorY get() = ((area.height() - size).coerceAtLeast(0) * vertical).toInt()
 
     // The idle, task and reply windows share the same anchor as the command panel.
-    internal fun barFrame(): Rect {
+    internal fun barFrame(compact: Boolean = false, belowHandle: Boolean = false): Rect {
         val gap = minOf(ui.dp(8), area.width() / 4)
-        val width = minOf(ui.dp(308), (area.width() - size - 3 * gap).coerceAtLeast(1))
+        val preferred = if (compact) ui.dp(if (ui.compact) 174 else 142) else ui.dp(320)
+        val reserved = if (belowHandle) 0 else size + gap
+        val width = minOf(preferred, (area.width() - reserved - 2 * gap).coerceAtLeast(1))
         val before = anchorX - width - gap
         val after = anchorX + size + gap
         val left = area.left + when {
@@ -124,7 +130,11 @@ class ControlService : AccessibilityService() {
             after + width + gap <= area.width() -> after
             else -> (anchorX + (size - width) / 2).coerceIn(gap, area.width() - width - gap)
         }
-        val top = area.top + anchorY
+        var top = area.top + anchorY
+        if (compact && before < gap && after + width + gap > area.width()) {
+            top += if (top + size * 2 + gap <= area.bottom) size + gap else -size - gap
+            top = top.coerceAtLeast(area.top)
+        }
         return Rect(left, top, left + width, top + size)
     }
 
@@ -166,28 +176,46 @@ class ControlService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= 34) setCanPlayMoveAnimation(false)
     }
 
+    private val hideIdleHandle get() = chatVisible || PipSettingsPage.visible && idle && composer?.followUp == null
+
+    private fun syncHandleVisibility() {
+        val button = handle ?: return
+        val visible = if (hideIdleHandle) View.INVISIBLE else View.VISIBLE
+        if (button.visibility == visible) return
+        button.visibility = visible
+        positionHandle()
+    }
+
     private fun handlePosition() = layout(size).apply {
-        if (chatVisible) {
+        if (hideIdleHandle) {
             flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
             alpha = 0f
         }
         height = size
         x += anchorX
-        y += anchorY
+        val limit = minOf(composer?.bottomLimit ?: area.bottom, panel?.bottomLimit ?: area.bottom)
+        y = minOf(y + anchorY, limit - size)
         val occupied = listOfNotNull(composerBounds) + avoid
         if (occupied.any { Rect.intersects(it, Rect(x, y, x + size, y + size)) }) {
             val margin = ui.dp(6)
             val left = area.left + margin
             val right = area.right - size - margin
             val top = area.top + margin
-            val bottom = area.bottom - size - margin
-            for (point in listOf(right to top, left to top, right to bottom, left to bottom)) {
-                val candidate = Rect(point.first, point.second, point.first + size, point.second + size)
-                if (occupied.none { Rect.intersects(it, candidate) }) {
-                    x = point.first
-                    y = point.second
-                    break
-                }
+            val bottom = limit - size - margin
+            // Stay next to the expanded bar, even if it overlaps the drag anchor.
+            fun fits(px: Int, py: Int): Boolean {
+                val candidate = Rect(px, py, px + size, py + size)
+                return area.contains(candidate) && candidate.bottom <= limit &&
+                    occupied.none { Rect.intersects(it, candidate) }
+            }
+            val adjacent = occupied.flatMap { listOf(it.top - size - margin, it.bottom + margin) }
+                .filter { fits(x, it) }.minByOrNull { kotlin.math.abs(it - y) }
+            if (adjacent != null) y = adjacent
+            else for ((px, py) in listOf(right to top, left to top, right to bottom, left to bottom)) {
+                if (!fits(px, py)) continue
+                x = px
+                y = py
+                break
             }
         }
     }
@@ -195,6 +223,10 @@ class ControlService : AccessibilityService() {
     internal fun leaveVisible(rectangles: List<Rect>) {
         if (avoid == rectangles) return
         avoid = rectangles.map(::Rect)
+        positionHandle()
+    }
+
+    internal fun positionHandle() {
         handle?.takeIf { it.isAttachedToWindow }?.let { manager.updateViewLayout(it, handlePosition()) }
     }
 
@@ -212,7 +244,16 @@ class ControlService : AccessibilityService() {
         handle?.stateDescription = if (mood == PipMood.THINKING) getString(R.string.agent_thinking) else null
     }
 
+    internal fun voiceLevel(rmsDb: Float) {
+        handle?.takeIf { it.mood == PipMood.LISTENING }?.level = (rmsDb + 2f) / 12f
+    }
+
     internal fun interact() {
+        if (tucked && idle) {
+            tucked = false
+            positionInput(null)
+            return
+        }
         if (typing) return cancelDraft()
         if (composer?.followUp != null) return checkNotNull(composer).edit()
         if (panel != null) {
@@ -251,11 +292,12 @@ class ControlService : AccessibilityService() {
     }
 
     private val offerInput = Runnable {
-        if (idle && !chatVisible && !PipSettingsPage.visible && composer == null) positionInput(null)
+        if (!tucked && idle && !chatVisible && !PipSettingsPage.visible && composer == null) positionInput(null)
     }
 
     internal fun refreshIdleInput() {
         if (!idle) return
+        syncHandleVisibility()
         if (PipSettingsPage.visible) {
             if (composer?.followUp == null) dismissComposer()
         } else main.post(offerInput)
@@ -264,11 +306,8 @@ class ControlService : AccessibilityService() {
     internal fun positionInput(slot: Rect?): Boolean {
         val editor = input() ?: return false
         return try {
-            val previous = editor.bounds
-            editor.place(slot ?: barFrame())
-            if (previous != editor.bounds) {
-                handle?.takeIf { it.isAttachedToWindow }?.let { manager.updateViewLayout(it, handlePosition()) }
-            }
+            val compact = slot == null && idle && editor.followUp == null
+            editor.place(slot ?: barFrame(compact), compact)
             true
         } catch (_: RuntimeException) {
             dismissComposer()
@@ -277,7 +316,7 @@ class ControlService : AccessibilityService() {
     }
 
     internal fun showReplyComposer(compose: Boolean, onFollowUp: (String) -> Boolean): Boolean {
-        if (!positionInput(null)) return false
+        if (!positionInput(barFrame())) return false
         val editor = composer ?: return false
         editor.followUp = onFollowUp
         if (compose) editor.edit()
@@ -290,6 +329,7 @@ class ControlService : AccessibilityService() {
 
     internal fun cancelDraft() {
         composer?.reset()
+        if (idle) positionInput(null)
         (agent as? PipRun)?.composerClosed()
     }
 
@@ -301,20 +341,21 @@ class ControlService : AccessibilityService() {
 
     internal fun replacementContext() = ChatTasks.interruptContext(interruptionStatus) ?: ChatTasks.phoneContext()
 
-    private fun resetBar() {
-        // Release the focused window before Android reports the foreground app again.
+    internal fun clearTurn(pointWindow: Int? = null) {
+        // Reattaching a resting bar can briefly offset Android's coordinates for the app below.
         val keep = composer?.takeIf { !it.editing && it.model === ModelSession.current &&
             !chatVisible && !PipSettingsPage.visible }
         keep?.followUp = null
-        collapse(keepInput = keep != null)
-        if (keep != null) positionInput(null)
+        collapse(pointWindow, keepInput = keep != null)
     }
 
     internal fun showHandle(): Boolean {
+        tucked = false
         if (agent != null) PipTiming.mark("dismiss_start")
         LiveCallService.stop()
         endVoiceFollowUp()
-        resetBar()
+        clearTurn()
+        if (composer != null) positionInput(null)
         PipTiming.mark("dismiss_end")
         if (connected !== this || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             hide()
@@ -326,6 +367,7 @@ class ControlService : AccessibilityService() {
         overlayConfig.setTo(resources.configuration)
         val button = PipButton(this).apply {
             id = R.id.control_handle
+            if (chatVisible) visibility = View.INVISIBLE
             contentDescription = getString(R.string.control_open_panel)
             move = { dx, dy ->
                 horizontal = (horizontal + dx.toFloat() / (area.width() - size).coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -351,10 +393,21 @@ class ControlService : AccessibilityService() {
             direction(R.string.control_move_down, 0, size)
             filterTouchesWhenObscured = true
             setOnClickListener { interact() }
+            setOnLongClickListener {
+                if (!idle || chatVisible || PipSettingsPage.visible || composer?.followUp != null) {
+                    return@setOnLongClickListener false
+                }
+                tucked = !tucked
+                if (tucked) dismissComposer() else positionInput(null)
+                true
+            }
+            ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_LONG_CLICK,
+                getString(R.string.control_toggle_bar)) { view, _ -> view.performLongClick() }
         }
         return try {
             manager.addView(button, handlePosition())
             handle = button
+            syncHandleVisibility()
             true
         } catch (_: RuntimeException) {
             hide()
@@ -370,20 +423,21 @@ class ControlService : AccessibilityService() {
         return startPanel(text)
     }
 
-    internal fun startListening() = showHandle() && startPanel(null)
+    internal fun startListening(voice: LocalVoice = LocalVoice(this)) = showHandle() && startPanel(null, voice)
 
-    private fun startPanel(text: String?): Boolean {
+    private fun startPanel(text: String?, voice: LocalVoice = LocalVoice(this)): Boolean {
         val button = handle ?: return false
         val owner = ModelSession.current
-        // The launcher moves behind the target app after dispatch.
         val start = Runnable {
             panelStart = null
-            if (handle === button && panel == null && agent == null && button.isShown && ModelSession.current === owner) {
-                open(initialGoal = text, listen = text == null)
+            if (!chatVisible && handle === button && panel == null && agent == null && button.isShown &&
+                ModelSession.current === owner) {
+                open(voice, initialGoal = text, listen = text == null)
             }
         }
         panelStart = start
-        return main.postDelayed(start, 380L)
+        // onStop releases the handoff. Expire it if the launcher never leaves.
+        return main.postDelayed(start, if (chatVisible) 2500L else 380L)
     }
 
     internal fun beginAgent(
@@ -405,7 +459,7 @@ class ControlService : AccessibilityService() {
         }
         val strip = panel?.agentStrip
         val launchers = panel?.launchers
-        resetBar()
+        clearTurn()
         return try {
             val context = if (sequence == null) previous else sequence.previous
             val goal = text.trim()
@@ -443,9 +497,14 @@ class ControlService : AccessibilityService() {
         }
     }
 
-    internal fun openConversation(live: Boolean = false) {
+    internal fun openConversation(live: Boolean = false) =
+        openApp(if (live) LiveSettings::class.java else ControlActivity::class.java)
+
+    internal fun openVoiceSettings() = openApp(VoiceSettings::class.java)
+
+    private fun openApp(destination: Class<out Activity>) {
         if (background == null) showHandle()
-        val home = Intent(this, if (live) LiveSettings::class.java else ControlActivity::class.java)
+        val home = Intent(this, destination)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
         try {
             startActivity(home)
@@ -467,7 +526,8 @@ class ControlService : AccessibilityService() {
         }
         val voice = LocalVoice(this)
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            android.widget.Toast.makeText(this, pipMicrophoneOffMessage(voice), android.widget.Toast.LENGTH_SHORT).show()
+            if (idle) openPanel(voice, null, listen = true)
+            else android.widget.Toast.makeText(this, pipMicrophoneOffMessage(voice), android.widget.Toast.LENGTH_SHORT).show()
             return
         }
         val previous = replacementContext()
@@ -483,11 +543,12 @@ class ControlService : AccessibilityService() {
         voice: LocalVoice, initialGoal: String?, listen: Boolean, resumeAt: SelectionSource? = null,
         optionsNow: Boolean = false, previous: PreviousExchange? = null
     ) {
-        if (handle == null || panel != null) return
+        val pip = handle ?: return
+        if (panel != null) return
         if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return hide()
         try {
             if (resumeAt == null) dismissComposer()
-            val current = ControlPanel(this, manager, voice, previous)
+            val current = ControlPanel(this, manager, voice, pip, previous)
             panel = current
             current.show(initialGoal, listen, resumeAt, optionsNow)
         } catch (_: RuntimeException) {
@@ -703,7 +764,7 @@ class ControlService : AccessibilityService() {
     internal fun cursorDispatched() = pointer?.dispatched()
 
     internal fun liveStrip(pointWindow: Int? = null, sharing: Boolean = false): AgentStrip {
-        collapse(pointWindow)
+        if (sharing) clearTurn(pointWindow) else collapse(pointWindow)
         check(connected === this && handle != null)
         return AgentStrip(this, manager).apply { show(sharing) }
     }
@@ -735,7 +796,7 @@ class ControlService : AccessibilityService() {
         val active = panel
         panel = null
         active?.close()
-        handle?.visibility = View.VISIBLE
+        syncHandleVisibility()
     }
 
     internal fun hide() {
@@ -808,6 +869,7 @@ class ControlService : AccessibilityService() {
                     manager.updateViewLayout(it, handlePosition())
                 }
                 if (LiveCallService.active) {
+                    if (restyle) dismissComposer()
                     LiveCallService.displayChanged()
                 } else if (!restyle && launch?.visible == true) {
                     clearCursor()

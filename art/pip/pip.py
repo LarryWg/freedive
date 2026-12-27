@@ -41,6 +41,8 @@ POSES = {
     'listening':  ((-2, -13, 7), 1.009, (0, .157)),
     'thinking':   ((-8, 9, -17), .985, (.108, 0)),
     'working':    ((8, 5, 14), .974, (.12, .128)),
+    'speaking':   ((-3, -3, 0), 1, (.08, .02)),
+    'murmur':     ((-3, -3, 0), 1, (.08, .02)),
     'paused':     ((5, 0, 0), .931, (.029, .029)),
     'error':      ((6, -6, -2), .968, (.047, .047)),
     'done':       ((-4, 6, 3), 1.012, (.206, .093)),
@@ -64,6 +66,7 @@ def arguments():
     parser.add_argument('--screen', type=Path, help='Android screenshot for a product shot')
     parser.add_argument('--plate', action='store_true', help='Keep the landscape and Pip’s contact shadow')
     parser.add_argument('--motion', action='store_true', help='Render a looping hop or a phone reveal')
+    parser.add_argument('--wave', action='store_true', help='Render the Android paw wave and wink')
     parser.add_argument('--vertical', action='store_true', help='Frame a hero or product animation for a phone')
     parser.add_argument('--stride', type=int, default=1, help='Frame step for motion previews')
     parser.add_argument('--size', type=int, default=1024, help='Long edge in pixels, default 1024')
@@ -74,6 +77,10 @@ def arguments():
     parser.add_argument('--no-denoise', action='store_true', help='Inspect raw Cycles samples')
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     options = parser.parse_args(argv)
+    if options.wave:
+        if options.shot != 'cutout' or options.vertical:
+            parser.error('The paw wave needs the square cutout camera.')
+        options.motion = True
     if options.plate and (options.motion or options.shot in {'cutout', 'logo', 'hills'}):
         parser.error('A plate needs a still scene with Pip in the landscape.')
     if options.shot in PRODUCT and (not options.screen or not options.screen.is_file()):
@@ -320,7 +327,7 @@ def groom(obj, size, shape, count, length, radius, color, material):
         eyes = ((np.abs(px) - .31) / .089) ** 2 + ((pz - .24) / .109) ** 2
         lips = (px / .128) ** 2 + ((pz - .146) / .067) ** 2
         trim = np.any(((eyes < 1) | (lips < 1)) & (py < -.69), axis=1)
-        if args.pose == 'done':
+        if args.pose in {'done', 'speaking', 'murmur'}:
             laugh = (px / .172) ** 2 + ((pz - .145) / .132) ** 2
             trim |= np.any(((laugh < 1) | (eyes < 2.04)) & (py < -.65), axis=1)
         if args.pose in {'thinking', 'error'}:
@@ -435,7 +442,7 @@ def pip_eyes(mood, sign, chocolate, thread):
 def pip_mouth(mood, thread):
     if mood == 'listening':
         ellipsoid('Pip / ooh', (0, -.889, .131), (.054, .038, .059), thread, eyes_group)
-    elif mood == 'done':
+    elif mood in {'done', 'speaking'}:
         tongue = material('Pip / strawberry', rgb('ff7c94'), .51)
         laugh = ellipsoid('Pip / laugh', (0, -.881, .194), (.129, .04, .138), thread, eyes_group)
         for v in laugh.data.vertices:
@@ -831,9 +838,34 @@ def animate():
         lids.append(lid)
     if args.shot == 'product':
         reveal(lids)
+    elif args.wave:
+        wave(lids)
     else:
         hop_loop(lids)
     scene.frame_set(1)
+
+
+def wave(lids):
+    scene.frame_end = 42
+    for frame in range(1, scene.frame_end + 1):
+        # Lean onto the supporting paw before the other one waves.
+        lean = ease(frame, [(1, 0), (6, -.13), (16, 1), (25, .88), (35, -.12), (42, 0)])
+        lift = ease(frame, [(1, 0), (6, 0), (14, 1), (19, .69), (24, 1), (33, 0), (42, 0)])
+        stretch = ease(frame, [(1, 1), (6, .956), (13, 1.036), (22, 1.012), (33, .967), (38, 1.008), (42, 1)])
+        pose.scale = (1 / sqrt(stretch), 1 / sqrt(stretch), stretch)
+        pose.rotation_euler = tuple(map(radians, (-3 * lift, -8 * lean, 8 * lift)))
+        pose.location = (-.079 * lean, 0, .84 * (stretch - 1))
+        keyframe(pose, frame, 'rotation_euler', 'location', 'scale')
+        for sign, foot in zip((-1, 1), paws):
+            raised = lift if sign == 1 else 0
+            point = Vector((sign * (.434 + .16 * raised) - .06 * lean, -.683 - .29 * raised, -.743 + .52 * raised))
+            foot.location = pose.rotation_euler.to_matrix().inverted() @ (point - pose.location)
+            for axis in range(3):
+                foot.location[axis] /= pose.scale[axis]
+            foot.rotation_euler.y = sign * (.34 + .74 * raised)
+            keyframe(foot, frame, 'location', 'rotation_euler')
+        lids[1].value = ease(frame, [(1, 0), (11, 0), (15, 1), (21, 1), (26, 0), (42, 0)])
+        keyframe(lids[1], frame, 'value')
 
 
 def reveal(lids):
@@ -937,6 +969,8 @@ def render(name):
     if args.motion:
         animate()
         name = {'hero': 'hero-loop', 'product': 'reveal', 'cutout': 'pip-loop'}[args.shot]
+        if args.wave:
+            name = 'pip-wave'
         if args.vertical:
             # Keep the jump and phone in frame with room for titles.
             scene.render.resolution_x = round(args.size * 9 / 16)

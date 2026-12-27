@@ -70,7 +70,10 @@ class ModelGuide : PipSettingsPage() {
                 if (config != null) section(R.string.model_guide_current)
                 line(selection, if (config == null) 18 else 8)
                 if (config != null && current == ModelAdvice.UNRATED) line(label(current.detail, 14))
-                section(R.string.model_guide_compare)
+                line(title(R.string.model_guide_compare, 17).apply {
+                    compoundDrawablePadding = dp(10)
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(icon(R.drawable.pip_guide, mint), null, null, null)
+                }, 24)
                 for (advice in ModelAdvice.entries) {
                     if (advice == ModelAdvice.UNRATED) continue
                     line(column().apply {

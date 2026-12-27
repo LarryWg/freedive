@@ -21,15 +21,17 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
+import androidx.core.view.doOnNextLayout
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 internal class AnswerOverlay(
     private val service: ControlService,
     private val manager: WindowManager,
-    private val transcript: Boolean = false,
-    private val voice: Boolean = transcript
+    private val liveBounds: (() -> Rect?)? = null,
+    private val voice: Boolean = liveBounds != null
 ) : AutoCloseable {
+    private val transcript = liveBounds != null
     private var card: Card? = null
 
     fun windowsChanged() = card?.refreshLayout()
@@ -162,6 +164,9 @@ internal class AnswerOverlay(
             val margin = ui.dp(8)
             setPadding(margin, margin, margin, margin)
             if (bubble) {
+                // Reserve the outer margin for the border and elevation shadow.
+                clipToPadding = false
+                clipChildren = false
                 textArea.apply {
                     id = R.id.pip_answer_drag
                     contentDescription = service.getString(R.string.pip_answer_move)
@@ -169,7 +174,7 @@ internal class AnswerOverlay(
                     setOnClickListener { switchSide() }
                     setOnTouchListener(Drag())
                 }
-                addView(PipReplyBubble(ui, textArea, body, voice, dismiss), WRAP_CONTENT, WRAP_CONTENT)
+                addView(PipReplyBubble(ui, textArea, body, voice, dismiss, transcript), WRAP_CONTENT, WRAP_CONTENT)
             } else {
                 addView(paper(), MATCH_PARENT, WRAP_CONTENT)
             }
@@ -205,8 +210,9 @@ internal class AnswerOverlay(
             val atEnd = !textArea.canScrollVertically(1)
             body.text = text
             viewport = null
-            refreshLayout()
-            if (atEnd) textArea.postOnAnimation { textArea.scrollTo(0, body.measuredHeight) }
+            if (atEnd) root.doOnNextLayout { textArea.scrollTo(0, body.height) }
+            // More words may arrive before Android attaches the first window.
+            if (root.isAttachedToWindow) refreshLayout() else refresh.run()
             resetTimeout()
         }
 
@@ -301,8 +307,6 @@ internal class AnswerOverlay(
             area.inset(insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or
                 WindowInsets.Type.systemGestures() or WindowInsets.Type.displayCutout()))
             area.bottom = minOf(area.bottom, imeBottom)
-            val inset = if (transcript) ui.dp(115) else service.size + ui.dp(14)
-            area.top = maxOf(area.top + inset, service.composerBounds?.bottom ?: 0)
             if (area.width() < minWidth || area.height() < minHeight) return null
             var safe = InkBox(area.left, area.top, area.right, area.bottom)
             // Some keyboards report only a partial inset during their exit.
@@ -315,7 +319,15 @@ internal class AnswerOverlay(
                     safe = safe.clearOfKeyboard(box, minWidth, minHeight) ?: return null
                 }
             }
-            return safe
+            // A bottom dock leaves the space above it available for the answer.
+            val controls = liveBounds?.invoke()?.takeUnless(Rect::isEmpty) ?: service.composerBounds
+            val gap = ui.dp(10)
+            val free = when {
+                controls == null -> safe.copy(top = safe.top + service.size + gap)
+                controls.centerY() > safe.centerY -> safe.copy(bottom = minOf(safe.bottom, controls.top - gap))
+                else -> safe.copy(top = maxOf(safe.top, controls.bottom + gap))
+            }
+            return free.takeIf { it.height >= minHeight }
         }
 
         private fun keepPipVisible() {
@@ -348,8 +360,13 @@ internal class AnswerOverlay(
                 root.measure(width, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
                 val target = placement.maxHeight(area, root.measuredWidth, minimum, gap)
                 if (target < root.measuredHeight) root.measure(width, MeasureSpec.makeMeasureSpec(target, MeasureSpec.AT_MOST))
-                return if (moved) area.fit(params.x, params.y, root.measuredWidth, root.measuredHeight)
-                    else placement.place(area, root.measuredWidth, root.measuredHeight, gap)
+                if (moved) return area.fit(params.x, params.y, root.measuredWidth, root.measuredHeight)
+                if (transcript) {
+                    val above = (service.composerBounds?.centerY() ?: 0) > area.centerY
+                    val y = if (above) area.bottom - root.measuredHeight - gap else area.top + gap
+                    return area.fit(area.centerX - root.measuredWidth / 2, y, root.measuredWidth, root.measuredHeight)
+                }
+                return placement.place(area, root.measuredWidth, root.measuredHeight, gap)
             }
             var bounds = layout(widest)
             if (!moved && draft == null) {

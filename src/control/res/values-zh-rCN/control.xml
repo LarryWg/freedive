@@ -2,14 +2,14 @@
     <string name="control_name">Freedive</string>
     <string name="control_heading">在其他应用中使用 Pip</string>
     <string name="control_disclosure">Android 无障碍服务允许 Pip 读取可见文字和控件、点按、滚动、拖动和输入文字。屏幕上可能包含隐私信息。</string>
-    <string name="control_privacy">启用智能体模式后，执行任务时，模型会收到屏幕上的文字。分享截屏需单独开启。两项功能默认关闭。你随时可以停止任务。</string>
+    <string name="control_privacy">模型会收到你的请求。你可以在「屏幕共享」中选择是否分享屏幕文字或截屏。你随时可以叫停 Pip。</string>
     <string name="control_open_settings">打开无障碍设置</string>
     <string name="control_settings_error">请打开 Android 设置中的无障碍服务并选择 Freedive 控制。</string>
     <string name="control_enabled">已连接</string>
-    <string name="control_not_enabled">设置屏幕控制</string>
     <string name="control_show">显示 Pip</string>
     <string name="control_hide">隐藏 Pip</string>
     <string name="control_open_panel">打开 Pip</string>
+    <string name="control_toggle_bar">显示或隐藏输入栏</string>
     <string name="control_move_left">向左移动 Pip</string>
     <string name="control_move_right">向右移动 Pip</string>
     <string name="control_move_up">向上移动 Pip</string>
@@ -17,7 +17,7 @@
     <string name="control_unavailable">无法打开 Pip。请检查 Android 无障碍设置。</string>
     <string name="control_model_setup">选择模型</string>
     <string name="control_model_ready">%1$s · %2$s</string>
-    <string name="control_access_description">Pip 可在应用中读取文字、点按、滚动、拖动和输入文字。模型会收到你的请求。开启智能体模式后，每一步还会分享可见文字。如需分享截屏，请在 Freedive 中单独开启。关闭本服务即可断开 Pip。在 Android 13 及更高版本中，Pip 也可以使用键盘输入文字和提交搜索。</string>
+    <string name="control_access_description">Pip 可在应用中读取文字、点按、滚动、拖动和输入文字。在 Freedive 的「屏幕共享」中选择模型可以接收的内容。关闭此服务即可断开 Pip。在 Android 13 及更高版本中，Pip 也可以使用键盘输入文字和提交搜索。</string>
     <string name="control_service_label">Freedive 控制</string>
     <string name="control_service_summary">按你的要求让 Pip 操作应用</string>
 </resources>

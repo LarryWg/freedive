@@ -24,6 +24,7 @@
     <string name="chat_delete_action">Delete</string>
     <string name="chat_only">Chat</string>
     <string name="chat_watch">Watch Pip</string>
+    <string name="chat_watch_short">Watch</string>
     <string name="chat_background">Background</string>
     <string name="chat_mode_hint">Chat only · Recent messages go to your model</string>
     <string name="chat_watch_prompt">Ask Pip to do something</string>

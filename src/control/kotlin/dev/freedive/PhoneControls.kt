@@ -3,17 +3,20 @@ package dev.freedive
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import android.graphics.drawable.InsetDrawable
-import android.os.Bundle
-import android.text.InputType
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.Switch
 import androidx.core.content.edit
-import androidx.core.widget.doAfterTextChanged
 
 private const val DENIED = "off_limits"
-internal fun Context.pipAllows(pkg: String) = pkg !in pipOptions.getStringSet(DENIED, emptySet()).orEmpty()
+internal val Context.blockedApps: Set<String> get() = pipOptions.getStringSet(DENIED, emptySet()).orEmpty()
+internal fun Context.pipAllows(pkg: String) = pkg !in blockedApps
+
+internal fun Context.setAppBlocked(pkg: String, blocked: Boolean) {
+    val saved = blockedApps
+    pipOptions.edit { putStringSet(DENIED, if (blocked) saved + pkg else saved - pkg) }
+    if (blocked) ControlService.connected?.hide()
+}
+
 internal val Context.pipPace: Long get() = when (pipOptions.getInt("pace", 0)) {
     1 -> 350L
     2 -> 900L
@@ -40,81 +43,75 @@ internal fun Activity.pipChoice(title: Int, labels: List<Int>, key: String, done
 class PhoneControls : PipSettingsPage() {
     private val ui by lazy { ControlViews(this) }
     private val paces = listOf(R.string.pip_pace_fast, R.string.pip_pace_medium, R.string.pip_pace_slow)
-    private var installed = emptyList<LaunchableApp>()
-    private lateinit var apps: LinearLayout
-    private var filter = ""
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
-        with(ui) {
-            apps = column()
-            val entry = field(R.string.pip_app_filter, View.generateViewId()).apply {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                doAfterTextChanged {
-                    filter = it.toString().trim()
-                    showApps()
-                }
-            }
-            val place = option(R.string.pip_places, R.string.pip_main_screen, R.drawable.model_device,
-                R.drawable.model_next)
-            fun status() {
-                place.text = itemText(R.string.pip_places, pipDisplayLabel)
-            }
-            status()
-            place.setOnClickListener { choosePipDisplay { status() } }
-            val pace = option(R.string.pip_pace, paces[pipOptions.getInt("pace", 0)], R.drawable.pip_tools,
-                R.drawable.model_next).apply {
-                setOnClickListener {
-                    pipChoice(R.string.pip_pace, paces, "pace") {
-                        text = itemText(R.string.pip_pace, getString(paces[pipOptions.getInt("pace", 0)]))
-                    }
-                }
-            }
-            setContentView(page {
-                header(R.string.pip_phone_settings) { finish() }
-                line(place, 18)
-                line(pace)
-                section(R.string.pip_app_access)
-                line(label(R.string.pip_allowed_detail, 14))
-                line(entry, 14)
-                line(apps, 0)
-            })
-        }
-        Thread {
-            val list = AppDirectory(applicationContext) { label, pkg ->
-                controlApp(pkg, packageName) && label.isVisibleValue(80)
-            }.entries().distinctBy { it.packageName }
-            runOnUiThread {
-                if (!isDestroyed && !isFinishing) {
-                    installed = list
-                    showApps()
-                }
-            }
-        }.start()
+    override fun onResume() {
+        super.onResume()
+        showControls()
     }
 
-    private fun showApps() = with(ui) {
-        apps.removeAllViews()
-        for (app in installed) {
-            val pkg = app.packageName
-            if (!app.label.contains(filter, true) && !pkg.contains(filter, true)) continue
-            apps.line(Switch(context).apply {
-                typeface = font
-                textSize = 16f
-                text = itemText(app.label, pkg)
-                setTextColor(primaryText)
-                switchPadding = dp(8)
-                background = ripple(card, 20)
-                setPadding(dp(16), dp(13), dp(16), dp(13))
-                filterTouchesWhenObscured = true
-                isSaveEnabled = false
-                isChecked = pipAllows(pkg)
-                setOnCheckedChangeListener { _, enabled ->
-                    val excluded = pipOptions.getStringSet(DENIED, emptySet()).orEmpty()
-                    pipOptions.edit { putStringSet(DENIED, if (enabled) excluded - pkg else excluded + pkg) }
-                    if (!enabled) ControlService.connected?.hide()
-                }
-            })
+    private fun showControls(): Unit = with(ui) {
+        val connected = ControlService.connected != null
+        val count = blockedApps.size
+        val blocked = if (count == 0) getString(R.string.pip_no_blocks)
+            else resources.getQuantityString(R.plurals.pip_block_count, count, count)
+        val pace = getString(paces[pipOptions.getInt("pace", 0)])
+        val navigation = when {
+            !quickNavigation -> R.string.pip_review_steps
+            classicPlanner -> R.string.pip_classic
+            else -> R.string.screen_quick
         }
+        setContentView(page {
+            header(R.string.pip_phone_settings) { finish() }
+            line(phoneCard(R.string.pip_access,
+                if (connected) R.string.control_enabled else R.string.pip_access_hint,
+                if (connected) R.string.pip_manage else R.string.pip_connect,
+                R.id.control_access, R.drawable.pip_working) { accessSettings() }, 16)
+            section(R.string.pip_app_access)
+            line(settingsGroup(
+                settingsRow(R.string.pip_blocked_apps, R.drawable.pip_tools, R.id.pip_blocked_apps, blocked) {
+                    startActivity(Intent(context, BlockedApps::class.java))
+                }
+            ), 10)
+            section(R.string.pip_actions_group)
+            line(settingsGroup(
+                settingsRow(R.string.pip_places, R.drawable.model_device, R.id.pip_places, pipDisplayLabel) {
+                    choosePipDisplay { showControls() }
+                },
+                settingsRow(R.string.pip_navigation, R.drawable.model_route, R.id.pip_navigation, getString(navigation)) {
+                    chooseNavigation(navigation)
+                },
+                settingsRow(R.string.pip_pace, R.drawable.pip_settings, R.id.pip_pace, pace) {
+                    pipChoice(R.string.pip_pace, paces, "pace") { showControls() }
+                }
+            ), 10)
+            line(label(R.string.pip_review_hint, 14), 14)
+        })
+    }
+
+    private fun chooseNavigation(current: Int) = with(ui) {
+        val dialog = AlertDialog.Builder(context).setNegativeButton(android.R.string.cancel, null).create()
+        dialog.setView(page {
+            line(title(R.string.pip_navigation, 22))
+            fun choice(id: Int, name: Int, detail: Int) {
+                line(radioChoice(id, name, getString(detail)).apply {
+                    isChecked = name == current
+                    setOnClickListener {
+                        if (dialog.window?.decorView?.hasWindowFocus() == true) {
+                            quickNavigation = name != R.string.pip_review_steps
+                            classicPlanner = name == R.string.pip_classic
+                            dialog.dismiss()
+                            showControls()
+                        }
+                    }
+                }, 12)
+            }
+            choice(R.id.screen_quick, R.string.screen_quick, R.string.pip_quick_detail)
+            choice(R.id.pip_review_steps, R.string.pip_review_steps, R.string.pip_review_detail)
+            if (classicPlanner || (agentScreenAccess && !agentLive && !earlyPlanning)) {
+                choice(R.id.pip_classic, R.string.pip_classic, R.string.pip_classic_detail)
+            }
+        })
+        dialog.window?.setBackgroundDrawable(InsetDrawable(shape(ink, 26), dp(12)))
+        dialog.show()
     }
 }

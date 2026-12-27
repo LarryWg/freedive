@@ -30,7 +30,7 @@ Freedive needs a model that:
 
 - replies with one strict JSON object and nothing else,
 - has enough context for the goal, the visible screen and the instructions,
-- accepts images, if you plan to turn on **Share screenshots**.
+- accepts images, if you plan to select **Screen text and screenshots**.
 
 Freedive does not ask the server for a JSON mode. The model has to follow the instructions on its own. Thinking text in the reply also breaks the JSON, so use a model without thinking or turn thinking off.
 
@@ -57,7 +57,7 @@ Every runtime follows the same steps:
 3. Open **Freedive → Choose a model** and expand **Connect a server**.
 4. Pick the runtime, tap **List available models** and choose a model.
 5. Tap **Use for this session**.
-6. Try a small request, such as *“What’s a lap time?”*. To let the model read the screen, turn on **Settings → Agent mode**.
+6. Try a small request, such as *“What’s a lap time?”*. To let the model read the screen, select **Settings → Screen sharing → Screen text and controls**.
 
 If you unplug the phone or restart `adb`, run `adb reverse` again. To remove the mapping when you're done, run `adb reverse --remove tcp:<port>`.
 
@@ -136,7 +136,7 @@ Don't open the server to your whole network without a key. Ollama, LM Studio and
 | *The model timed out* | The server loads the model on the first request. Load it before you start, as shown above. The model list and short requests stop after 30 seconds. |
 | *The reply was not a supported plan* | The model added text around the JSON or wrote an action Freedive doesn't support. Turn off thinking or try a larger model. |
 | *This request is too large* or *The reply was cut short* | Raise the context length with `OLLAMA_CONTEXT_LENGTH`, `-c` for llama.cpp, or the context setting when you load a model in LM Studio. Thinking also uses output tokens. See [Turn off thinking](#turn-off-thinking). |
-| Screenshots don't help | Turn on **Share screenshots** only for a model that accepts images. For llama.cpp, load the projector file. |
+| Screenshots don't help | Select **Screen text and screenshots** only for a model that accepts images. For llama.cpp, load the projector file. |
 
 ## Measure your setup
 

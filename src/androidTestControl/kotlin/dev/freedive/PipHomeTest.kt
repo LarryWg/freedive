@@ -9,9 +9,11 @@ import android.graphics.drawable.AnimationDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.ScrollView
+import android.widget.CompoundButton
 import android.widget.Switch
 import android.widget.TextView
 import androidx.core.content.edit
@@ -142,33 +144,34 @@ class PipHomeTest {
         val motion = ValueAnimator.areAnimatorsEnabled()
         assumeTrue(context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
         lateinit var page: ScrollView
+        lateinit var answer: TextView
         lateinit var portrait: PipPortrait
         lateinit var art: ImageView
         fun View.descendants(): List<View> = if (this is ViewGroup) {
             (0 until childCount).flatMap { listOf(getChildAt(it)) + getChildAt(it).descendants() }
         } else emptyList()
         open(Intent(context, ControlActivity::class.java)) {
-            val answer = findViewById<TextView>(R.id.model_status)
+            answer = findViewById(R.id.model_status)
             page = generateSequence(answer.parent) { it.parent }.filterIsInstance<ScrollView>().first()
             portrait = page.descendants().filterIsInstance<PipPortrait>().single()
             art = portrait.descendants().filterIsInstance<ImageView>().first()
-            answer.text = "Another line of the answer\n".repeat(80)
         }
         fun matches(visible: Boolean): Boolean {
             var matched = false
             instrumentation.runOnMainSync {
                 val blinking = (art.drawable as? AnimationDrawable)?.isRunning == true
                 val moving = visible && motion
-                matched = portrait.getGlobalVisibleRect(Rect()) == visible &&
+                val bounds = Rect()
+                val inView = portrait.getLocalVisibleRect(bounds)
+                matched = inView == visible && (!visible || bounds.height() == portrait.height) &&
                     blinking == moving && (art.scaleY != 1f) == moving
             }
             return matched
         }
         assertTrue("Initial portrait motion did not follow system settings", waitUntil(2500) { matches(true) })
         if (!motion) assertTrue(holds(300) { matches(true) })
-        instrumentation.runOnMainSync { page.scrollTo(0, page.getChildAt(0).height) }
-        instrumentation.waitForIdleSync()
-        instrumentation.runOnMainSync { assertFalse(portrait.getGlobalVisibleRect(Rect())) }
+        // The transcript automatically follows a new answer.
+        instrumentation.runOnMainSync { answer.text = "Another line of the answer\n".repeat(80) }
         assertTrue("The clipped portrait kept animating", waitUntil(1500) { matches(false) })
         assertTrue(holds(300) { matches(false) })
         instrumentation.runOnMainSync { page.scrollTo(0, 0) }
@@ -176,58 +179,103 @@ class PipHomeTest {
         if (!motion) assertTrue(holds(300) { matches(true) })
     }
 
+    @Test fun settingsGroupsHaveLargeTargetsAndNoSwitches() {
+        ModelSession.current = model
+        open(Intent(context, PipSettings::class.java)) {
+            val minimum = (resources.displayMetrics.density * 48).roundToInt()
+            for (id in listOf(R.id.pip_phone_settings, R.id.control_model, R.id.pip_sharing, R.id.pip_voice_settings,
+                R.id.pip_appearance, R.id.pip_skills, R.id.pip_entries)) {
+                val action = findViewById<View>(id)
+                assertTrue(action.isShown && action.isClickable && action.filterTouchesWhenObscured)
+                assertTrue(action.isFocusable && action.height >= minimum && action.width >= minimum)
+            }
+            fun containsSwitch(view: View): Boolean = view is Switch ||
+                (view is ViewGroup && (0 until view.childCount).any { containsSwitch(view.getChildAt(it)) })
+            assertFalse(containsSwitch(window.decorView))
+            assertFalse(agentScreenAccess)
+        }
+    }
+
     @Test fun sharingNamesTheCustomServerWithoutItsPathOrKey() {
         val config = PlannerConfig("https://inference.example:9443/restricted-team/v1", "material", "test-secret")
         val session = ModelSession(config, null)
         ModelSession.current = session
-        context.agentScreenAccess = false
-        open(Intent(context, PipSettings::class.java)) {
-            val agent = findViewById<Switch>(R.id.agent_screen_access)
-            for (text in listOf(agent.text.toString(), session.description(context))) {
+        open(Intent(context, ScreenSharing::class.java)) {
+            val recipient = findViewById<TextView>(R.id.pip_recipient)
+            for (text in listOf(recipient.text.toString(), session.description(context))) {
                 assertTrue(text.contains("inference.example:9443"))
                 assertFalse(text.contains("restricted-team"))
                 assertFalse(text.contains("test-secret"))
             }
-            assertFalse(agent.isChecked)
+            assertTrue(findViewById<CompoundButton>(R.id.agent_goal).isChecked)
             assertFalse(agentScreenAccess)
             assertEquals(0, session.requests)
         }
     }
 
-    @Test fun screenSharingRequiresASelectionAndVisionRequiresScreenSharing() {
+    @Test fun screenSharingRequiresAModelAndGivesOneChoiceAtATime() {
         ModelSession.current = null
-        open(Intent(context, PipSettings::class.java)) {
-            assertFalse(findViewById<Switch>(R.id.agent_screen_access).isEnabled)
-            assertFalse(findViewById<Switch>(R.id.agent_vision).isEnabled)
+        open(Intent(context, ScreenSharing::class.java)) {
+            assertNull(findViewById<View>(R.id.agent_screen_access))
+            assertNull(findViewById<View>(R.id.agent_vision))
+            assertTrue(findViewById<View>(R.id.control_model).isEnabled)
         }
         ModelSession.current = model
-        context.agentScreenAccess = false
-        open(Intent(context, PipSettings::class.java)) {
-            val agent = findViewById<Switch>(R.id.agent_screen_access)
-            val images = findViewById<Switch>(R.id.agent_vision)
-            val recognition = findViewById<Switch>(R.id.agent_recognize)
+        open(Intent(context, ScreenSharing::class.java)) {
+            val goal = findViewById<CompoundButton>(R.id.agent_goal)
+            val agent = findViewById<CompoundButton>(R.id.agent_screen_access)
+            val images = findViewById<CompoundButton>(R.id.agent_vision)
+            val recognition = findViewById<CompoundButton>(R.id.agent_recognize)
+            fun selected(row: CompoundButton) {
+                assertEquals(row, listOf(goal, agent, images).single { it.isChecked })
+                assertEquals(row !== goal, agentScreenAccess)
+                assertEquals(row === images, agentVision)
+            }
+            selected(goal)
             assertFalse(recognition.isShown || model.recognizeText)
-            assertFalse(agent.isChecked || images.isChecked || images.isEnabled)
-            agent.performClick()
-            assertTrue(agentScreenAccess)
-            assertFalse(agentVision)
             assertEquals(model.config.supportsVision, images.isEnabled)
             if (images.isEnabled) {
                 images.performClick()
-                assertTrue(agentVision)
-                assertTrue(recognition.visibility == View.VISIBLE)
+                selected(images)
+                assertTrue(recognition.isShown)
                 assertFalse(recognition.isChecked || model.recognizeText)
                 recognition.performClick()
                 assertTrue(model.recognizeText)
-                images.performClick()
+                agent.performClick()
+                selected(agent)
+                assertFalse(recognition.isShown || model.recognizeText)
                 images.performClick()
                 assertFalse(recognition.isChecked || model.recognizeText)
                 recognition.performClick()
             }
-            agent.performClick()
+            goal.performClick()
+            selected(goal)
             assertFalse(model.recognizeText || recognition.isChecked)
-            assertFalse(images.isChecked || images.isEnabled || agentVision || agentScreenAccess)
+            agent.performClick()
+            selected(agent)
+            val replacement = ModelSession(model.config, null)
+            ModelSession.current = replacement
+            images.performClick()
+            assertFalse(agentScreenAccess || agentVision)
+            assertEquals(0, replacement.requests)
         }
+    }
+
+    @Test fun onlyOnDeviceProcessingStartsWithScreenTextAndAllowsOptingOut() {
+        val local = ModelSession(PlannerConfig.phone(), null)
+        ModelSession.current = local
+        open(Intent(context, ScreenSharing::class.java)) {
+            assertTrue(findViewById<CompoundButton>(R.id.agent_screen_access).isChecked)
+            assertFalse(agentVision || agentLive || earlyPlanning || local.recognizeText)
+            findViewById<View>(R.id.agent_goal).performClick()
+            assertFalse(agentScreenAccess)
+        }
+        open(Intent(context, ScreenSharing::class.java)) {
+            assertTrue(findViewById<CompoundButton>(R.id.agent_goal).isChecked)
+        }
+        ModelSession.current = model
+        assertFalse(context.agentScreenAccess || context.agentVision)
+        assertEquals(0, local.requests + model.requests)
     }
 
     @Test fun changingProvidersAndForgettingDoNotCarryAccess() {
@@ -246,29 +294,46 @@ class PipHomeTest {
     }
 
     @Test fun quickNavigationDefaultsOnAndPreservesAnExplicitOptOut() {
-        val preferences = context.getSharedPreferences("control_options", android.content.Context.MODE_PRIVATE)
-        val key = "quick_navigation"
-        val saved = if (preferences.contains(key)) context.quickNavigation else null
+        val preferences = context.pipOptions
+        val saved = preferences.all
+        fun select(current: Int, next: Int) {
+            open(Intent(context, PhoneControls::class.java)) {
+                findViewById<View>(R.id.pip_navigation).performClick()
+            }
+            val dialog = checkNotNull(waitFor(4000) {
+                var root: View? = null
+                instrumentation.runOnMainSync {
+                    root = WindowInspector.getGlobalWindowViews().singleOrNull {
+                        it.hasWindowFocus() && it.findViewById<View>(next) != null
+                    }
+                }
+                root
+            })
+            instrumentation.runOnMainSync {
+                assertTrue(dialog.findViewById<CompoundButton>(current).isChecked)
+                dialog.findViewById<View>(next).performClick()
+            }
+        }
         try {
-            preferences.edit { remove(key) }
+            preferences.edit {
+                remove("quick_navigation")
+                remove("classic_planner")
+            }
             assertTrue(context.quickNavigation)
             ModelSession.current = model
-            open(Intent(context, PipSettings::class.java)) {
-                val quick = findViewById<Switch>(R.id.screen_quick)
-                assertTrue(quick.isChecked)
-                quick.performClick()
-                assertFalse(quickNavigation)
-            }
+            select(R.id.screen_quick, R.id.pip_review_steps)
+            assertFalse(context.quickNavigation)
             ModelSession.current = null
-            open(Intent(context, PipSettings::class.java)) {
-                val quick = findViewById<Switch>(R.id.screen_quick)
-                assertFalse(quick.isChecked)
-                assertFalse(quickNavigation)
-                quick.performClick()
-                assertTrue(quickNavigation)
-            }
+            select(R.id.pip_review_steps, R.id.screen_quick)
+            assertTrue(context.quickNavigation)
         } finally {
-            preferences.edit { if (saved == null) remove(key) else putBoolean(key, saved) }
+            preferences.edit {
+                for (key in listOf("quick_navigation", "classic_planner")) {
+                    val value = saved[key] as? Boolean
+                    if (value == null) remove(key) else putBoolean(key, value)
+                }
+            }
+            context.flushControlOptions()
         }
     }
 
@@ -288,30 +353,29 @@ class PipHomeTest {
             context.earlyPlanning = true
             assertFalse(context.earlyPlanning)
             assertNull(session.predictionClient())
-            open(Intent(context, PipSettings::class.java)) {
-                val agent = findViewById<Switch>(R.id.agent_screen_access)
-                val early = findViewById<Switch>(R.id.agent_early_planning)
-                val quick = findViewById<Switch>(R.id.screen_quick)
-                assertFalse(findViewById<Switch>(R.id.agent_live).isShown)
+            open(Intent(context, VoiceSettings::class.java)) {
+                val early = findViewById<CompoundButton>(R.id.agent_early_planning)
                 assertTrue(early.isShown && !early.isEnabled)
-                agent.performClick()
+            }
+            context.agentScreenAccess = true
+            open(Intent(context, VoiceSettings::class.java)) {
+                val early = findViewById<CompoundButton>(R.id.agent_early_planning)
                 assertTrue(early.isEnabled && !early.isChecked)
                 agentLive = true
                 assertFalse(agentLive)
-                val followUp = findViewById<Switch>(R.id.pip_follow_up_voice)
-                for (switch in listOf(early, quick, agent, followUp)) {
+                for (change in listOf<() -> Unit>({ early.performClick() }, { quickNavigation = false },
+                    { agentScreenAccess = false }, { findViewById<View>(R.id.pip_follow_up_voice).performClick() })) {
                     early.performClick()
                     assertTrue(earlyPlanning)
                     val client = requireNotNull(session.predictionClient())
-                    switch.performClick()
-                    assertFalse(earlyPlanning || early.isChecked)
-                    if (switch === followUp) assertFalse(early.isEnabled)
-                    assertNull(session.predictionClient())
-                    // An empty goal never reaches a provider, even if cancellation fails.
-                    assertEquals(PlannerError.CANCELLED, client.plan("").error)
-                    if (switch !== early) switch.performClick()
+                    change()
                     assertFalse(earlyPlanning)
-                    assertTrue(early.isEnabled)
+                    assertNull(session.predictionClient())
+                    assertEquals(PlannerError.CANCELLED, client.plan("").error)
+                    quickNavigation = true
+                    agentScreenAccess = true
+                    findViewById<View>(R.id.pip_push_to_talk).performClick()
+                    assertTrue(early.isEnabled && !early.isChecked)
                 }
                 early.performClick()
                 val client = requireNotNull(session.predictionClient())
@@ -337,26 +401,27 @@ class PipHomeTest {
         assertTrue(context.agentLive)
         assertFalse(context.earlyPlanning)
         assertNull(session.predictionClient())
-        open(Intent(context, PipSettings::class.java)) {
-            assertTrue(findViewById<Switch>(R.id.agent_live).isChecked)
-            assertFalse(findViewById<Switch>(R.id.agent_early_planning).isShown)
+        open(Intent(context, ScreenSharing::class.java)) {
+            assertTrue(findViewById<CompoundButton>(R.id.agent_live).isChecked)
+            assertNull(findViewById<View>(R.id.agent_early_planning))
+            findViewById<View>(R.id.agent_goal).performClick()
+            assertFalse(agentLive || agentScreenAccess)
+            assertFalse(findViewById<View>(R.id.agent_live).isShown)
         }
     }
 
     @Test fun differentAccountOnTheSameModelStartsWithGoalOnly() {
         fun session(key: String) = ModelSession(PlannerConfig("https://one.example/v1", "material", key), null)
         ModelSession.current = session("first")
-        open(Intent(context, PipSettings::class.java)) {
-            val text = findViewById<Switch>(R.id.agent_screen_access)
-            val images = findViewById<Switch>(R.id.agent_vision)
-            if (!text.isChecked) text.performClick()
-            if (images.isEnabled && !images.isChecked) images.performClick()
+        open(Intent(context, ScreenSharing::class.java)) {
+            val images = findViewById<View>(R.id.agent_vision)
+            if (images.isEnabled) images.performClick() else findViewById<View>(R.id.agent_screen_access).performClick()
             assertTrue(agentScreenAccess)
         }
         ModelSession.current = session("second")
-        open(Intent(context, PipSettings::class.java)) {
-            assertFalse(findViewById<Switch>(R.id.agent_screen_access).isChecked)
-            assertFalse(findViewById<Switch>(R.id.agent_vision).isChecked)
+        open(Intent(context, ScreenSharing::class.java)) {
+            assertTrue(findViewById<CompoundButton>(R.id.agent_goal).isChecked)
+            assertFalse(agentScreenAccess || agentVision)
         }
     }
 }

@@ -34,6 +34,9 @@
         </activity>
         <activity android:name=".PipSetup" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PipSkills" android:exported="false" android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".BlockedApps" android:exported="false" android:theme="@style/PipTheme" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".VoiceSettings" android:exported="false" android:theme="@style/PipTheme" />
+        <activity android:name=".ScreenSharing" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PhoneControls" android:exported="false" android:theme="@style/PipTheme" />
         <activity android:name=".PipEntry" android:exported="false"
             android:theme="@android:style/Theme.NoDisplay" android:taskAffinity=""

@@ -1,6 +1,5 @@
 <resources>
     <string name="pip_voice_interrupt">Pip 操作时也能说话</string>
-    <string name="pip_voice_interrupt_detail">Pip 操作时，本机会继续聆听。开口说话即停止当前任务。所选模型可能会收到最终语音转写、近期对话和 Pip 的画作。Pip 切换应用后，只保留你上一次的请求。说“停止聆听”即可结束。</string>
     <string name="pip_voice_working">%1$s · %2$s</string>
     <string name="pip_follow_up_starting">免手动 · 正在启动…</string>
 </resources>

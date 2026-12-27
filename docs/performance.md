@@ -201,14 +201,14 @@ All 20 trials delivered the update. The earlier build exceeded the work limits i
 
 ### Floating control rendering
 
-We compared the thinking animation with the same button held still and forced to redraw at the same cadence. This isolates the cost of drawing the animation from the cost of presenting its window. The normal paused state drew once in a separate three-second test.
+We compared the thinking animation with the same button held still and forced to redraw at the same cadence. The test waits for the entrance bounce to settle. It temporarily disables animation on the emulator for each reference sample so the paused pose stays still, then restores the original setting.
 
 | Android 15, median / p95 in ms | Thinking | Static reference |
 | --- | ---: | ---: |
-| Draw start to sync queue | 0.090 / 0.212 | 0.084 / 0.165 |
-| Command submission to GPU completion | 15.755 / 16.655 | 15.850 / 16.984 |
-| Intended vsync to frame completion | 17.125 / 19.668 | 17.146 / 18.166 |
-| Frames past Android's deadline | 188/194 | 189/193 |
+| Draw start to sync queue | 0.065 / 0.151 | 0.050 / 0.110 |
+| Command submission to GPU completion | 15.278 / 16.841 | 15.186 / 17.001 |
+| Intended vsync to frame completion | 17.209 / 18.519 | 17.096 / 18.290 |
+| Frames past Android's deadline | 114/121 | 117/123 |
 
 For the [three pairs](../src/androidTestControl/kotlin/dev/freedive/PipRenderTest.kt), we ran the command below with the emulator's normal animation settings and a 60 Hz display. We captured `adb shell dumpsys gfxinfo dev.freedive.control framestats` about two seconds after each `PipTiming` log line containing `beginMotion`. We pooled completed frames with zero flags, positive elapsed time and duration below five seconds. The deadline check compares `FrameCompleted` with `FrameDeadline`. Most of each interval elapsed after submission for both versions. This leaves physical-device rendering and high refresh rates unverified.
 

@@ -88,19 +88,16 @@ class AgentDeviceTest {
         visible(view("control_model"))
         device.waitForIdle(1_200)
         visible(view("pip_settings")).click()
-        visible(By.text(context.getString(R.string.pip_setup_group)))
-        field("agent_screen_access")
-        val access = visible(view("agent_screen_access").enabled(true))
-        if (!access.isChecked) access.click()
-        visible(view("agent_screen_access").checked(true))
+        field("pip_sharing").click()
         val images = args.getString("agentVision") == "true"
-        if (images != context.agentVision) {
-            field("agent_vision")
-            val vision = visible(view("agent_vision").enabled(true))
-            if (vision.isChecked != images) vision.click()
-            visible(view("agent_vision").checked(images))
-        }
-        check(context.agentVision == images)
+        val choice = if (images) "agent_vision" else "agent_screen_access"
+        val access = field(choice)
+        check(access.isEnabled)
+        if (!access.isChecked) access.click()
+        visible(view(choice).checked(true))
+        check(context.agentScreenAccess && context.agentVision == images)
+        device.pressBack()
+        visible(view("pip_sharing"))
         device.pressBack()
         field("control_toggle").click()
         visible(view("control_handle"))

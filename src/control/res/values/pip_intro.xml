@@ -9,22 +9,21 @@
     <string name="intro_choose_detail">Bring your own AI. Connect a provider or a compatible server. You don’t need a Freedive account.</string>
     <string name="intro_control">Give Pip a hand</string>
     <string name="intro_control_detail">To work in apps, I need Android Accessibility. You can stop me at any time. Just chatting? Skip this step.</string>
-    <string name="intro_privacy">What can I see?</string>
-    <string name="intro_privacy_detail">You choose what your model receives during phone tasks. Both choices are optional and apply to this model session.</string>
+    <string name="intro_privacy">What can I share?</string>
+    <string name="intro_privacy_detail">Choose what your model can see during phone tasks. This choice resets when you change models or start a new model session.</string>
     <string name="intro_ready">How shall we start?</string>
     <string name="intro_ready_detail">Watch me work in your apps or stay here and chat. You can switch modes beside the message box.</string>
     <string name="intro_phone">Use Pip on my phone</string>
     <string name="intro_chat">Just chat in Freedive</string>
     <string name="intro_page">Step %1$d of %2$d</string>
     <string name="intro_review">Setup guide</string>
-    <string name="intro_review_detail">Choose a model and review sharing</string>
     <string name="pip_appearance">Appearance</string>
     <string name="pip_auto_theme">Match my phone</string>
     <string name="pip_light_mode">Light</string>
     <string name="pip_dark_mode">Dark</string>
     <string name="pip_phone_settings">Phone control</string>
-    <string name="pip_phone_settings_detail">Workspace, allowed apps and pace</string>
-    <string name="pip_pace">Operating pace</string>
+    <string name="pip_phone_settings_detail">Set up access to your apps</string>
+    <string name="pip_pace">Action speed</string>
     <string name="pip_pace_fast">As soon as the screen is ready</string>
     <string name="pip_pace_medium">A short pause before each action</string>
     <string name="pip_pace_slow">Give me time to watch</string>
@@ -32,9 +31,7 @@
     <string name="pip_main_screen">On my screen</string>
     <string name="pip_second_screen">Separate display</string>
     <string name="pip_app_access">App access</string>
-    <string name="pip_allowed_detail">Turn off apps Pip should never open or read during phone tasks. This doesn’t change Android permissions.</string>
     <string name="pip_app_filter">Search apps</string>
     <string name="pip_work_unavailable">Pip can’t work on the separate display yet. Check Phone control, Accessibility and model access.</string>
     <string name="pip_work_back">Use the app’s own navigation on this display.</string>
-    <string name="pip_learn_detail">Teach Pip and manage what it remembers</string>
 </resources>

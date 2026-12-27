@@ -3,11 +3,10 @@
     <item type="id" name="pip_choose_assistant" />
     <item type="id" name="pip_tile_add" />
     <string name="quick_tile">Ask Pip</string>
-    <string name="assistant_disclosure">The optional assistant gesture opens Pip. Screen controls use Accessibility. To share visible text and controls with your model, enable Agent mode separately.</string>
+    <string name="assistant_disclosure">The assistant gesture opens Pip. Phone control uses Accessibility. Choose what your model can see under Screen sharing.</string>
     <string name="assistant_unavailable">Choose Freedive under Settings › Default apps › Digital assistant.</string>
     <string name="quick_description">Ask Pip over your current app</string>
     <string name="pip_entries">Open Pip anywhere</string>
-    <string name="pip_entries_detail">Quick Settings, gestures and shortcuts</string>
     <string name="pip_entries_intro">Keep your app open and ask Pip right there. Tap the mic when you want to speak.</string>
     <string name="pip_tile">Quick Settings</string>
     <string name="pip_tile_help">Swipe down twice, tap Edit and drag Ask Pip into your tiles.</string>

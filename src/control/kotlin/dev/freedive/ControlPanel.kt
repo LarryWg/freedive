@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Rect
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -20,8 +19,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Toast
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import androidx.core.content.edit
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
@@ -42,6 +39,7 @@ internal class ControlPanel(
     private val service: ControlService,
     private val manager: WindowManager,
     private val voice: LocalVoice,
+    pip: PipButton,
     private val previous: PreviousExchange? = null
 ) {
     private val ui = ControlViews(service)
@@ -49,7 +47,7 @@ internal class ControlPanel(
     private val model = ModelSession.current
     private val runner = ControlRunner(service, this)
     private val colors = PillColors(ui.card, ui.stroke, ui.primaryText, ui.muted, ui.mint)
-    private val voicePill = VoicePill(service, colors)
+    private val voicePill = VoicePill(service, colors, pip)
     private var feed: LiveFeed? = null
     private var warm: RealtimeChannel? = null
     var launchers: List<LaunchableApp>? = null
@@ -84,9 +82,8 @@ internal class ControlPanel(
         clipChildren = false
         importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
-    private val stop = PipButton(service).apply {
+    private val stop = StopButton(service).apply {
         id = R.id.screen_cancel
-        badge = PipButton.Badge.STOP
         contentDescription = service.getString(R.string.stop)
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         setOnClickListener { service.showHandle() }
@@ -125,6 +122,10 @@ internal class ControlPanel(
         id = R.id.screen_progress
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
+    private val microphoneSettings = ui.button(R.string.pip_voice_settings, R.id.pip_voice_settings).apply {
+        visibility = View.GONE
+        setOnClickListener { service.openVoiceSettings() }
+    }
     private val labels = ui.label(size = 15).apply { id = R.id.screen_readout }
     private val body = object : ScrollView(service) {
         init {
@@ -145,13 +146,14 @@ internal class ControlPanel(
     }
     private var keyboardShown = false
     private var availableHeight = service.area.height()
+    val bottomLimit get() = service.area.top + availableHeight
     private val collapse = Runnable { service.showHandle() }
     private var writing = false
     private var active = false
     private var followUpWindow: SelectionSource? = null
     private var voiceGeneration = 0L
     private var editing = false
-    private var closeOnBack: Any? = null
+    private var removeBack: (() -> Unit)? = null
     var inspection: ControlScreen? = null
         private set
     private var ready = false
@@ -212,6 +214,8 @@ internal class ControlPanel(
             val margins = body.layoutParams as LinearLayout.LayoutParams
             margins.leftMargin = (inset - left).coerceAtLeast(0)
             margins.rightMargin = (left + position.width + inset - service.area.width()).coerceAtLeast(0)
+            margins.topMargin = if (above) 0 else ui.dp(4)
+            margins.bottomMargin = if (above) ui.dp(4) else 0
         }
         if (showStop) {
             stop.layoutParams = LinearLayout.LayoutParams(service.size, service.size).apply {
@@ -258,6 +262,7 @@ internal class ControlPanel(
             val content = column()
             body.addView(content, MATCH_PARENT, WRAP_CONTENT)
             content.line(status, 0)
+            content.line(microphoneSettings, 0)
             content.line(review, 0)
             content.line(options, 0)
             options.setPadding(dp(8), dp(6), dp(8), dp(8))
@@ -339,6 +344,12 @@ internal class ControlPanel(
             if (active && focused && entry.isShown) keyboard(true)
         }
         input.setOnClickListener { keyboard(true) }
+        entry.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            // A third line can grow beneath the keyboard without another inset change.
+            if (active && editing && bottom - top != oldBottom - oldTop) {
+                root.post { if (active && editing) place() }
+            }
+        }
         input.onEditorSubmit(EditorInfo.IME_ACTION_GO) { run(false) }
         input.setOnKeyListener { _, key, event ->
             if (key == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
@@ -371,7 +382,7 @@ internal class ControlPanel(
             val visible = insets.isVisible(ime)
             if (active && editing && keyboardShown && !visible) keyboard(false)
             keyboardShown = editing && visible
-            if (active && keyboardShown && insets.getInsets(ime).bottom > 0) fitAboveKeyboard()
+            if (active && keyboardShown) fitAboveKeyboard()
             insets
         }
         entry.speak.isEnabled = false
@@ -514,7 +525,8 @@ internal class ControlPanel(
             return
         }
         editing = open
-        backCloses(open)
+        removeBack?.invoke()
+        removeBack = if (open) root.handleOverlayBack { keyboard(false) } else null
         val ime = service.getSystemService(InputMethodManager::class.java)
         if (open) {
             service.endVoiceFollowUp()
@@ -533,16 +545,6 @@ internal class ControlPanel(
         }
     }
 
-    // Android 16 sends Back here instead of KEYCODE_BACK.
-    private fun backCloses(open: Boolean) {
-        if (Build.VERSION.SDK_INT < 33) return
-        val dispatcher = root.findOnBackInvokedDispatcher() ?: return
-        (closeOnBack as? OnBackInvokedCallback)?.let(dispatcher::unregisterOnBackInvokedCallback)
-        closeOnBack = if (open) OnBackInvokedCallback { keyboard(false) }.also {
-            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, it)
-        } else null
-    }
-
     private fun toggleOptions() {
         if (!ready) return
         keyboard(false)
@@ -559,11 +561,11 @@ internal class ControlPanel(
     }
 
     private fun stopVoice() {
+        cancelRecognizer()
         service.endVoiceFollowUp()
         followUpWindow = null
         if (!active) return
         endFeed()
-        cancelRecognizer()
         voicePill.reset()
         done("", false)
     }
@@ -577,14 +579,15 @@ internal class ControlPanel(
         previewedSearch = null
         if (service.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             service.endVoiceFollowUp()
-            return done(service.getString(pipMicrophoneOffMessage(voice)), false)
+            val message = pipMicrophoneOffMessage(voice)
+            return done(service.getString(message), false, showMicrophoneSettings = message == R.string.pip_mic_setup)
         }
         keyboard(false)
         service.clearCursor()
         share.isChecked = false
         attachment.isChecked = false
         options.visibility = View.GONE
-        entry.isVisible = service.composerBounds == null
+        entry.isVisible = false
         voice.language = VoicePreference.language
         val window = runner.windowId
         val followUpRequested = model != null && !model.config.isRealtime &&
@@ -797,6 +800,7 @@ internal class ControlPanel(
 
     fun working(message: String) {
         entry.visibility = View.GONE
+        microphoneSettings.visibility = View.GONE
         options.visibility = View.GONE
         review.visibility = View.GONE
         status.text = message
@@ -824,7 +828,7 @@ internal class ControlPanel(
         place()
     }
 
-    fun done(message: String, clear: Boolean) {
+    fun done(message: String, clear: Boolean, showMicrophoneSettings: Boolean = false) {
         clicking = false
         if (clear) {
             ready = false
@@ -835,6 +839,7 @@ internal class ControlPanel(
         }
         status.text = message
         status.isVisible = message.isNotEmpty()
+        microphoneSettings.isVisible = showMicrophoneSettings
         review.visibility = View.GONE
         entry.isVisible = ready
         place()

@@ -59,7 +59,7 @@ internal class ModelSession(
     val rates: TokenRates?,
     private val transport: ModelTransport = ModelTransport()
 ) {
-    @Volatile var access = ScreenAccess.GOAL
+    @Volatile var access = if (config.phone && config.isValid) ScreenAccess.CONTROLS else ScreenAccess.GOAL
         set(value) {
             if (field != value) {
                 PipLibrary.revoke()

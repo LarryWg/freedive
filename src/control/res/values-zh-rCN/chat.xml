@@ -14,6 +14,7 @@
     <string name="chat_delete_action">删除</string>
     <string name="chat_only">聊天</string>
     <string name="chat_watch">看着 Pip</string>
+    <string name="chat_watch_short">前台</string>
     <string name="chat_background">后台</string>
     <string name="chat_mode_hint">仅聊天 · 近期消息会发给你的模型</string>
     <string name="chat_watch_prompt">告诉 Pip 要做什么</string>

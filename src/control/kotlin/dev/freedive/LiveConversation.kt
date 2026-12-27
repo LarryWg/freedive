@@ -27,7 +27,8 @@ internal class LiveConversation(
     private var crossedWindow = false
     private var speaking = false
     private var caption = ""
-    private val replies = AnswerOverlay(controls, controls.getSystemService(android.view.WindowManager::class.java), transcript = true)
+    private val replies = AnswerOverlay(controls, controls.getSystemService(android.view.WindowManager::class.java),
+        liveBounds = { strip?.bounds })
     private var lastOutput = -1L
     private val transcriptEvents = linkedSetOf<String>()
     private var drawing: Delegation? = null
@@ -62,7 +63,10 @@ internal class LiveConversation(
     private fun show(text: String, mood: PipMood = PipMood.LISTENING, pointWindow: Int? = null) {
         if (closed || task != null || drawing != null) return
         main.removeCallbacks(reset)
-        val bar = strip ?: controls.liveStrip(pointWindow, sharing = true).also { strip = it }
+        val bar = strip ?: controls.liveStrip(pointWindow, sharing = true).also {
+            strip = it
+            it.onBoundsChange = { replies.windowsChanged() }
+        }
         bar.update(mood, controls.getString(R.string.call_title), text, R.string.stop) {
             end(R.string.call_ended, false)
         }
@@ -265,7 +269,7 @@ internal class LiveConversation(
         val status = controls.interruptionStatus
         val arrival = controls.interruptedArrival
         task = null
-        controls.collapse()
+        controls.clearTurn()
         PipTiming.mark("interrupted")
         if (incomplete) {
             previous = null

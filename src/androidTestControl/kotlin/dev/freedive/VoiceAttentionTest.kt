@@ -27,6 +27,12 @@ class VoiceAttentionTest {
             val device = UiDevice.getInstance(inst)
             val controls = device.awaitControl()
             device.pressHome()
+            // Do not bind the first transcript to an app that is still closing.
+            val launcher = checkNotNull(device.launcherPackageName)
+            assertTrue("Home did not take focus", waitUntil(6_000) {
+                val source = controls.tree.sessionSource()
+                source?.packageName == launcher && controls.sameWindow(source.windowId)
+            })
             device.waitForIdle()
             // There is no remote planner or media connection in this test.
             val model = ModelSession(PlannerConfig(ModelProvider.OPENAI.url, "example", "example-key",

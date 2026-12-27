@@ -17,10 +17,10 @@ From left to right, **Chat**, **Watch Pip** and the floating **Ask Pip** bar. Th
 | Mode | Where work happens | What you need |
 | --- | --- | --- |
 | Chat | Replies stay in Freedive. Pip stays in the conversation and cannot control apps in this mode. | A configured model |
-| Watch Pip | Pip previews actions over the current app. You can also start from the floating Pip. | Android Accessibility for phone control. For multi-step work, connect a model and enable Agent mode. |
-| Background | Pip opens another app on a selected secondary display. You can stay in chat or use another app. | Android 16+, one supported secondary display, Accessibility, a model, Agent mode and Quick navigation with the default planner |
+| Watch Pip | Pip previews actions over the current app. You can also start from the floating Pip. | Android Accessibility for phone control. For multi-step work, choose **Screen text and controls** or **Screen text and screenshots** in **Settings → Screen sharing**. |
+| Background | Pip opens another app on a selected secondary display. You can stay in chat or use another app. | Android 16+, one supported secondary display, Accessibility, a model, screen sharing and Quick navigation |
 
-**Chat** works with the floating Pip hidden. Tap the menu to find a conversation, start a temporary one, manage skills or open Settings. Select **Appearance** to match your phone, use light surfaces or switch to dark. **Phone control** lets you exclude apps, choose a workspace and adjust the time allowed to read each preview.
+**Chat** works with the floating Pip hidden. Tap the menu to find a conversation, start a temporary one, manage skills or open Settings. Select **Appearance** to match your phone, use light surfaces or switch to dark. **Phone control** has the Accessibility shortcut and options for where and how Pip works. Apps are allowed by default. Select **Blocked apps** to exclude any of them. To approve every step, use **Navigation → Review each step**.
 
 For tasks in apps, you can share visible text and controls with the chosen provider. Screenshots are a separate choice on Android 14+. Check the provider name before enabling either. Read [what goes to your model](custom-models.md). Android can restrict access to protected windows. A live call has its own consent and uses the main screen. End the call before switching displays.
 
@@ -28,7 +28,9 @@ Tap **See steps** for previews and elapsed time. A preview can be cancelled. It 
 
 ## Talk to Pip during a task
 
-While Pip floats over another app, the **Ask Pip…** bar keeps the same chat, options and microphone buttons when Pip listens, works or answers. Stop, Pause and previews appear separately. The controls can move clear of a target. In Freedive itself, chat has its own input and the idle bar stays out of Settings.
+While Pip floats over another app, tap **Ask Pip…** to type or tap the microphone to speak. Tap Pip to open chat and options. Drag Pip out of the way, or hold Pip while idle to hide the bar. Tap again to bring it back.
+
+During voice input, tap **Stop** to cancel or tap the transcript to switch to typing. Only the final transcript can start a task. In Chat, dictation adds words to the draft and waits for Send. While Pip works, the input stays available alongside Stop, Pause and previews. Replies have their own movable bubble.
 
 Tap the field to write a correction. While you type, the planner can finish thinking. Pip holds the next foreground action. A visible preview may pause. Tap Pip to discard a draft, or use Send or Enter to replace the old request with a new one. You can dismiss a separate answer without losing your text. Stop cancels pending work. An action already accepted by Android may still take effect.
 

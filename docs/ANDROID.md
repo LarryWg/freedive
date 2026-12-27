@@ -29,45 +29,44 @@ If a build, install or setup step fails, see [Troubleshooting](troubleshooting.m
 Choose **Let’s get started** for a guided setup, or **Set up later** to go straight to the [workspace](pip-workspace.md). Chat works without Accessibility. For phone tasks, follow these steps.
 
 1. Open **Freedive → Choose a model** and select a [connection](custom-models.md). You can sign in, enter a key or choose an available phone model. Connecting [your own server](local-models.md) is optional.
-2. Open **Settings → Accessibility**. Read what Accessibility allows, then enable **Freedive Control** in Android settings. If Android restricts a sideloaded app, review [Android’s guidance](https://support.google.com/android/answer/12623953) and the origin of the APK first.
-3. Return to Freedive, open **Settings** and choose **Agent mode** for tasks that need the screen. This shares visible text and controls with the selected model. **Share screenshots** is a separate choice on Android 14+.
-4. Leave **Quick navigation** on and **Classic planner**, **Plan while listening** and **Live mode** off. Some settings only appear for compatible models. Select **Watch Pip** in chat or tap **Show Pip** to use the floating button. Type `Open Clock and show me the stopwatch`.
+2. Open **Settings → Phone control → Accessibility**. Read what Accessibility allows, then enable **Freedive Control** in Android settings. If Android restricts a sideloaded app, review [Android’s guidance](https://support.google.com/android/answer/12623953) and the origin of the APK first.
+3. Open **Settings → Screen sharing**. The on-device model uses **Screen text and controls** by default. Other models start with **My request only**. Select **Screen text and controls** for phone tasks or **Screen text and screenshots** for image input on Android 14+.
+4. Select **Watch Pip** in chat or tap **Show Pip** to use the floating button. Type `Open Clock and show me the stopwatch`.
 5. Watch for the launch preview, then the next action. Pip checks the foreground app and looks again after each step. Check that the stopwatch tab is selected. Opening Clock alone only verifies the launch.
 
-To review each step, turn off **Quick navigation** in Settings. Pip remembers that choice across updates. For models that struggle to use the new tools, [Classic planner](control-commands.md#choose-how-pip-works) keeps the previous planning behavior.
+**Quick navigation** is the default. To approve individual steps, select **Settings → Phone control → Navigation → Review each step**. Pip remembers that choice across updates. For models that struggle to use the new tools, [Classic planner](control-commands.md#choose-how-pip-works) keeps the previous planning behavior.
 
 Tap **Pause** during planning or a quick preview. Resuming checks the screen again. Tap the red square to stop and cancel the current request. To disconnect, disable the Accessibility service in Android settings.
 
-Try `Set a timer for five minutes` from the floating button. [Pip can send a timer to Android](control-commands.md#timers) with Agent mode off. Check the timer in your clock app.
+Try `Set a timer for five minutes` from the floating button. [Pip can send a timer to Android](control-commands.md#timers) with **My request only**. Check the timer in your clock app.
 
 <p align="center">
   <img src="../website/assets/home.webp" width="30%" alt="Freedive with Pip sitting in the hills">
   <img src="../website/assets/models.webp" width="30%" alt="The model picker with account, phone, key and server options">
-  <img src="../website/assets/settings.webp" width="30%" alt="Settings with separate text and screenshot switches">
 </p>
 
 ### Answers
 
-Ask `Why do we have leap years?` with screen access off. Pip shows the answer in a separate bubble and keeps the **Ask Pip** bar available. With **Agent mode** on, you can also ask about a visible label. Pip tries to keep the referenced text in view. [Moving and dismissing answers](control-commands.md#answers-over-apps).
+Ask `Why do we have leap years?` with screen access off. Pip shows the answer in a separate bubble and keeps the **Ask Pip** bar available. With screen sharing enabled, you can also ask about a visible label. Pip tries to keep the referenced text in view. [Moving and dismissing answers](control-commands.md#answers-over-apps).
 
 ### Voice
 
-Grant access in Freedive under **Settings → Microphone** or tap the microphone on Freedive’s home screen. Then tap the floating microphone and speak after the listening indicator appears. Android recognizes speech on the phone. Partial words can help [prepare a request](custom-models.md#plan-while-listening). Only the final transcript can start a task. If recognition fails, check the installed speech language and **Settings → Microphone**.
+Grant access in Freedive under **Settings → Voice & live sessions → Microphone** or tap the microphone on Freedive’s home screen. Then tap the floating microphone and speak after the listening indicator appears. Android recognizes speech on the phone. Partial words can help [prepare a request](custom-models.md#plan-while-listening). Only the final transcript can start a task. If recognition fails, check the installed speech language and **Settings → Voice & live sessions → Microphone**.
 
-With a standard model, two optional settings control hands-free use. Both start off. Tap the microphone to begin.
+For a standard model, choose when the mic listens in **Voice & live sessions**. **Tap to talk** is the default. Pick a hands-free option and tap the microphone to begin.
 
 - **Keep listening after a task** turns the mic back on after a verified result or displayed answer. Each request starts fresh. The mic pauses during work and approval. Hands-free requests skip partial-transcript planning.
-- **Talk while Pip works** appears when the first option is on. While **Listening** is visible, start speaking to cancel the current task or pending approval. Finish your correction to start a new request. The selected model can receive up to three recent exchanges from the same window and the current drawing. After Pip switches apps, it checks the new window locally before reopening the mic. Only your last spoken request carries over. Each approval applies once. If an action was already sent, check its effect before asking Pip to repeat it.
+- **Talk while Pip works** also listens during tasks. While **Listening** is visible, start speaking to cancel the current task or pending approval. Finish your correction to start a new request. The selected model can receive up to three recent exchanges from the same window and the current drawing. After Pip switches apps, it checks the new window locally before reopening the mic. Only your last spoken request carries over. Each approval applies once. If an action was already sent, check its effect before asking Pip to repeat it.
 
 Tap the square **Stop** button at any time or say “stop listening” while the mic is active. Each listening window lasts up to 12 seconds. Hands-free listening ends after two minutes or sooner if you stay silent, change models or lock the screen. It also ends if a task fails or needs a sensitive handoff.
 
-For continuous screen video and microphone audio, open **Settings → [Live sessions](custom-models.md#live-sessions)**. Choose GPT-Live for conversation and Android actions or Gemini Live for conversation about your screen. Both require an eligible API key and Android’s screen-sharing approval. Tap **Stop** on Pip, in Settings or on the notification if visible. You can also say “stop sharing”. ChatGPT sign-in supports text and images in Pip.
+For continuous screen video and microphone audio, open **Settings → Voice & live sessions → [Live sessions](custom-models.md#live-sessions)**. Choose GPT-Live for conversation and Android actions or Gemini Live for conversation about your screen. Both require an eligible API key and Android’s screen-sharing approval. Tap **Stop** on Pip, in Settings or on the notification if visible. You can also say “stop sharing”. ChatGPT sign-in supports text and images in Pip.
 
 ### Drawing
 
 Ask `Draw a curious little otter holding a flower`. With Quick navigation on, Pip can show strokes on a temporary page while the model streams. Tap **Save** after the drawing passes its final check to put the PNG in **Pictures/Freedive**. Closing it without saving discards it.
 
-To draw inside a compatible app, open a blank canvas and name it in your request. The app must expose a visible, unobstructed drawing area through Accessibility. With the default screen controls, strokes can go straight to the canvas after a preview. Turn off Quick navigation to review the stroke count first. Check the drawing and save it in the receiving app. [Drawing behavior and limits](control-commands.md#drawing).
+To draw inside a compatible app, open a blank canvas and name it in your request. The app must expose a visible, unobstructed drawing area through Accessibility. With the default screen controls, strokes can go straight to the canvas after a preview. Choose **Review each step** to check the stroke count first. Check the drawing and save it in the receiving app. [Drawing behavior and limits](control-commands.md#drawing).
 
 ## Phone tools
 

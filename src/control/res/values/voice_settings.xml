@@ -1,0 +1,13 @@
+<resources>
+    <item type="id" name="pip_push_to_talk" />
+    <string name="pip_voice_settings">Voice &amp; live sessions</string>
+    <string name="pip_hands_free_setup">Hands-free mode</string>
+    <string name="pip_hands_free_model">Choose a model to keep talking after a task</string>
+    <string name="pip_listening_mode">When Pip listens</string>
+    <string name="pip_push_to_talk">Tap to talk</string>
+    <string name="pip_push_to_talk_detail">Tap the mic for each request.</string>
+    <string name="pip_voice_after_detail">Pip listens again when a task succeeds.</string>
+    <string name="pip_voice_during_detail">Pip listens during and after tasks. Speaking stops the task. Your model may receive your final words, recent messages and Pip’s drawing.</string>
+    <string name="pip_hands_free_limit">Hands-free listening lasts up to two minutes. Tap Stop or say “stop listening” to end it sooner.</string>
+    <string name="pip_early_tap_required">Choose Tap to talk to let Pip plan as you speak.</string>
+</resources>

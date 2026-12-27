@@ -115,7 +115,7 @@ adb uninstall dev.freedive.control
 
 ## Pip doesn’t appear
 
-- If the main button says **Set up Pip** instead of **Show Pip**, the service is off. Tap it and turn on **Freedive Control** in Accessibility. **Settings → Accessibility** shows **Connected** when it works.
+- If the main button says **Enable screen controls** instead of **Show Pip**, the service is off. Tap it and turn on **Freedive Control** in Accessibility. **Settings → Phone control → Accessibility** shows **Connected** when it works.
 - *Pip couldn’t open. Check Accessibility in Android Settings.* means the service disconnected or Android refused the overlay. Turn **Freedive Control** off and on again.
 - Pip hides when the screen turns off or locks. Unlock the phone and tap **Show Pip**.
 - After you uninstall and reinstall, Android turns the service off. Enable it again.
@@ -127,8 +127,8 @@ Pip uses Android’s on-device speech recognizer. You can always type instead.
 | Message | What to do |
 | --- | --- |
 | Microphone off. Type a command instead. | Tap the mic again and allow access when Android asks. |
-| Enable the microphone in App info › Permissions. | Android stopped asking. Open **Settings → Microphone** and allow it in App info. |
-| Enable Speak in Freedive first, or type here. | Pip was opened over another app without microphone access. Allow it in **Settings → Microphone**. |
+| Enable the microphone in App info › Permissions. | Android stopped asking. Open **Settings → Voice & live sessions → Microphone** and allow it in App info. |
+| Enable Speak in Freedive first, or type here. | Pip was opened over another app without microphone access. Allow it in **Settings → Voice & live sessions → Microphone**. |
 | On-device voice is unavailable. Type a command instead. | The phone or emulator image has no on-device recognizer. Type, or try another device. |
 | Install this language pack in your phone’s voice settings, or type. | Download the language in Android’s speech settings or type your request. |
 | No speech detected. Try again. | Speak after the listening indicator appears. |
@@ -162,17 +162,17 @@ Keys, the model selection and screen consent stay in memory. If Android ends the
 
 | Setting | Requirement |
 | --- | --- |
-| **Agent mode** | Choose a model first. It turns off for each new model selection. |
-| **Share screenshots** | Turn on Agent mode on Android 14 or later. Pick a model with image input. Check the model list if support is unknown. |
+| **Screen sharing** | Choose a model first. Remote models start with **My request only**. The on-device model uses **Screen text and controls** by default. |
+| **Screen text and screenshots** | Open **Screen sharing** on Android 14 or later. Pick a model with image input. Check the model list if support is unknown. |
 | **Keep listening after a task** | Choose a standard chat model and allow the microphone. Listening ends after silence, an unsuccessful task or two minutes. |
-| **Talk while Pip works** | Turn on **Keep listening after a task** first. Speak to interrupt. Pip waits for the final words before starting a new request. |
-| **Live mode** | Select a supported Realtime conversation model or a custom `realtime/` model and enable Agent mode. This sends transcripts and selected screen context. |
-| **Plan while listening** | Sign in with ChatGPT, turn on Agent mode and **Quick navigation**, and turn off **Keep listening after a task**. You must enable partial transcript sharing again after turning off hands-free listening. |
-| **Live sessions** | Use a regular OpenAI or Gemini chat model with that provider’s API key, turn on Agent mode and grant Android screen and mic access for each call. ChatGPT sign-in cannot start a video call. |
+| **Talk while Pip works** | Select this option under **Voice & live sessions**. Speak to interrupt. Pip waits for the final words before starting a new request. |
+| **Live mode** | Select a supported Realtime conversation model or a custom `realtime/` model and allow screen text in **Screen sharing**. This sends transcripts and selected screen context. |
+| **Plan while listening** | Sign in with ChatGPT, allow screen text, choose **Quick navigation** and select **Tap to talk**. You must enable partial transcript sharing again after turning off hands-free listening. |
+| **Live sessions** | Use a regular OpenAI or Gemini chat model with that provider’s API key, allow screen text and grant Android screen and mic access for each call. ChatGPT sign-in cannot start a video call. |
 
 See [model capabilities](custom-models.md) and [Live sessions](custom-models.md#live-sessions) for data sharing, billing and which connections can perform actions. After a dropped video call, check what happened in the app before starting a new session.
 
-During a run, *This needs screen access. You can enable it in Settings.* means the model asked for the screen with Agent mode off. Turn on **Settings → Agent mode** and ask again.
+If Pip asks for screen access, open **Settings → Screen sharing**, check the recipient and choose **Screen text and controls**. Then ask again.
 
 ## Pip stops early
 
@@ -192,7 +192,7 @@ Each run has [fixed limits](control-commands.md#limits). Pip stops after 20 deci
 | I couldn’t verify that this control is safe to use. Check it in the app. | The proposed control failed a safety check. | Check the action and its effects before continuing yourself. |
 | The list didn’t move. I stopped before scrolling it again. | A search proposed scrolling the same stationary area. | Identify another list or search field. |
 | Pip could not verify the result. Check the app. | The outcome couldn’t be confirmed. | Check the app. |
-| Finish this step in the app. I left the control untouched. | Quick navigation stopped before a step that needs review. | Complete the step yourself. To review individual steps on a new run, turn off **Quick navigation** in Settings. |
+| Finish this step in the app. I left the control untouched. | Quick navigation stopped before a step that needs review. | Complete the step yourself. To review individual steps on a new run, choose **Phone control → Navigation → Review each step**. |
 | Choose a default timer app on this phone first. | Android couldn’t identify a suitable app for the timer. | Check your clock app and choose a default timer app. |
 | Preview expired. Try again. | With Quick navigation off, the review expired after 25 seconds. | Ask again, check the preview and tap **Confirm step**. |
 | Kept on device. Try one clear goal without sensitive data or conflicting instructions. | The goal was refused before sending. Email addresses, links, long numbers and phrases such as “don’t” or “cancel that” trigger this. | Remove them and state one goal. |

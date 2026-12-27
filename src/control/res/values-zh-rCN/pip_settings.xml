@@ -1,0 +1,22 @@
+<resources>
+    <string name="pip_personalize">个性化</string>
+    <string name="pip_manage">管理</string>
+    <string name="pip_phone_connected">无障碍服务已连接</string>
+    <string name="pip_connect">连接</string>
+    <string name="pip_access_hint">允许 Pip 点按、滚动和输入</string>
+    <string name="pip_actions_group">Pip 的操作方式</string>
+    <string name="pip_share_goal">仅我的请求</string>
+    <string name="pip_share_controls">屏幕文字和控件</string>
+    <string name="pip_share_images">屏幕文字和截屏</string>
+    <string name="pip_request_detail">不分享屏幕内容。</string>
+    <string name="pip_recipient">接收方为 %1$s</string>
+    <string name="pip_voice_summary">麦克风和免提模式</string>
+    <string name="pip_no_blocks">已允许所有应用</string>
+    <string name="pip_review_steps">逐步确认</string>
+    <string name="pip_review_detail">Pip 会在操作前等待你的确认。</string>
+    <string name="pip_navigation">导航方式</string>
+    <string name="pip_review_hint">你可以随时叫停 Pip。付款和登录等敏感步骤由你亲自完成。</string>
+    <plurals name="pip_block_count">
+        <item quantity="other">已屏蔽 %1$d 个应用</item>
+    </plurals>
+</resources>

@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.os.SystemClock
@@ -19,8 +20,8 @@ import kotlin.math.sin
 
 internal enum class PipMood(val art: Int, val accent: Int) {
     IDLE(R.drawable.pip_button_idle, 0xFFFF8B59.toInt()),
-    LISTENING(R.drawable.pip_listening, 0xFFFF7146.toInt()),
-    SPEAKING(R.drawable.pip_working, 0xFF63D7D1.toInt()),
+    LISTENING(R.drawable.pip_listening, 0xFFEB527B.toInt()),
+    SPEAKING(R.drawable.pip_voice_face, 0xFF42B9AE.toInt()),
     THINKING(R.drawable.pip_thinking, 0xFF52396F.toInt()),
     WORKING(R.drawable.pip_working, 0xFF4E96F9.toInt()),
     PAUSED(R.drawable.pip_paused, 0xFFF6A722.toInt()),
@@ -38,11 +39,23 @@ internal class PipButton(context: Context) : ImageButton(context) {
     private var downY = 0f
     private var dragging = false
     private var tracking = false
+    private val hold = Runnable {
+        if (tracking && !dragging && isShown && performLongClick()) {
+            tracking = false
+            isPressed = false
+        }
+    }
     private var since = SystemClock.uptimeMillis()
     private var sampled = 0L
     private var volume = 0f
     private val redraw = Runnable { invalidate() }
-    private var eyesClosed = false
+    private val sparkle = Path().apply {
+        moveTo(0f, -1f)
+        quadTo(.14f, -.16f, .8f, 0f)
+        quadTo(.14f, .16f, 0f, 1f)
+        quadTo(-.14f, .16f, -.8f, 0f)
+        quadTo(-.14f, -.16f, 0f, -1f)
+    }
 
     var move: (Int, Int) -> Unit = { _, _ -> }
     enum class Badge { NONE, STOP, CLOSE }
@@ -60,14 +73,16 @@ internal class PipButton(context: Context) : ImageButton(context) {
             if (field == value) return
             field = value
             since = SystemClock.uptimeMillis()
+            volume = 0f
+            sampled = 0L
             setImageResource(value.art)
+            setImageLevel(0)
             invalidate()
         }
     var level = 0f
         set(value) {
             field = if (value.isFinite()) value.coerceIn(0f, 1f) else 0f
             sampled = SystemClock.uptimeMillis()
-            if (mood == PipMood.LISTENING) invalidate()
         }
 
     init {
@@ -87,7 +102,7 @@ internal class PipButton(context: Context) : ImageButton(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        val animate = ValueAnimator.areAnimatorsEnabled()
+        val animate = ValueAnimator.areAnimatorsEnabled() && isShown && windowVisibility == VISIBLE
         val now = SystemClock.uptimeMillis()
         val elapsed = if (animate) now - since else 0L
         val x = width / 2f
@@ -99,36 +114,45 @@ internal class PipButton(context: Context) : ImageButton(context) {
         var rotate = 0f
         var rise = 0f
         var shake = 0f
-        var frame = 0L
-        var blinking = false
+        val breath = if (animate) sin((elapsed % 3980L) * 2 * PI / 3980).toFloat() else 0f
+        // Slow breathing needs fewer redraws than a tap or a moving mouth.
+        var frame = 96L
+        var alternate = false
         brush.style = Paint.Style.STROKE
         brush.strokeWidth = density
         brush.color = mood.accent
         val saved = canvas.save()
         when (mood) {
             PipMood.IDLE -> {
-                val drift = elapsed % 6600L
-                if (drift < 1760L) {
-                    blinking = drift in 820L..960L
-                    rise = 0.5f * (1f - kotlin.math.cos(2 * PI * drift / 1760).toFloat())
-                    rotate = -2.8f * rise
-                    frame = 42L
-                } else frame = 6600L - drift
+                val drift = elapsed % 9100L
+                alternate = drift in 1820L..1970L || drift in 6360L..6500L
+                val peek = sin(PI * ((drift - 930) / 2040f).coerceIn(0f, 1f)).toFloat()
+                rise = .75f + 1.08f * breath + .36f * peek
+                rotate = 1.6f * breath - 5f * peek * peek
+                scale *= .955f + .011f * breath
+                if (peek > 0f) frame = 65L
             }
             PipMood.SPEAKING -> {
-                val beat = sin(elapsed * 2 * PI / 560).toFloat()
-                scale *= 0.83f + 0.025f * beat
-                rise = 0.7f * beat
+                val beat = sin((elapsed % 760L) * 2 * PI / 760).toFloat()
+                alternate = when (elapsed % 1520L) {
+                    in 0L..220L, in 338L..516L, in 745L..960L, in 1030L..1260L -> true
+                    else -> false
+                }
+                scale *= 0.86f + 0.014f * beat
+                rise = 0.84f * beat
+                rotate = 2.4f * breath
                 brush.strokeWidth = density * 1.8f
                 val r = half * (0.9f + 0.035f * beat)
                 canvas.drawArc(x - r, y - r, x + r, y + r, 158f, 44f, false, brush)
                 canvas.drawArc(x - r, y - r, x + r, y + r, -22f, 44f, false, brush)
-                frame = 32L
+                frame = 40L
             }
             PipMood.LISTENING -> {
                 val strength = if (animate) level * (1f - (now - sampled) / 360f).coerceIn(0f, 1f) else 0f
                 volume += (strength - volume) * if (strength > volume) 0.48f else 0.22f
-                scale *= 0.82f + 0.065f * volume
+                scale *= 0.845f + 0.061f * volume
+                rotate = 2.1f * breath + 2.4f * volume
+                rise = 0.58f * breath + 0.9f * volume
                 repeat(2) { i ->
                     val cycle = ((elapsed + i * 590L) % 1180L) / 1180f
                     val r = half * (0.74f + 0.22f * cycle + 0.045f * volume)
@@ -136,14 +160,14 @@ internal class PipButton(context: Context) : ImageButton(context) {
                     brush.strokeWidth = (1.25f + 1.6f * volume) * density
                     canvas.drawCircle(x, y, r, brush)
                 }
-                frame = 28L
+                frame = if (volume > .06f) 32L else 46L
             }
             PipMood.THINKING -> {
                 val tilt = sin((elapsed % 2600L) * 2 * PI / 2600).toFloat()
                 rotate = -3f + 4f * tilt
                 scale *= 0.85f
                 canvas.translate(half * 0.1f, half * (0.11f - 0.035f * tilt))
-                frame = 32L
+                frame = 48L
             }
             PipMood.WORKING -> {
                 val cycle = (elapsed % 1360L) / 1360f
@@ -158,6 +182,7 @@ internal class PipButton(context: Context) : ImageButton(context) {
                 frame = 32L
             }
             PipMood.PAUSED -> {
+                rise = .62f * breath
                 brush.alpha = 210
                 canvas.drawCircle(x, y, half * 0.93f, brush)
                 scale *= 0.9f
@@ -165,9 +190,11 @@ internal class PipButton(context: Context) : ImageButton(context) {
             PipMood.ERROR, PipMood.DONE -> {
                 if (mood == PipMood.ERROR) shake = 2.5f * bounce * sin(moodTime * 6 * PI).toFloat()
                 else rise = 2.8f * bounce
+                rise += .86f * breath
+                rotate = 1.5f * breath
                 brush.alpha = (230 * (1f - moodTime)).roundToInt()
                 brush.strokeWidth = density * 1.6f
-                scale *= 0.92f + 0.08f * moodTime
+                scale *= 0.92f + 0.065f * moodTime
                 canvas.drawCircle(x, y, half * (0.91f + 0.05f * moodTime), brush)
             }
         }
@@ -184,22 +211,35 @@ internal class PipButton(context: Context) : ImageButton(context) {
         brush.shader = shade
         canvas.drawCircle(x, height * 0.54f, half * 1.02f, brush)
         brush.shader = null
-        if (blinking != eyesClosed) {
-            eyesClosed = blinking
-            setImageLevel(if (blinking) 1 else 0)
-        }
+        val face = if (alternate) 1 else 0
+        if (drawable.level != face) setImageLevel(face)
         super.onDraw(canvas)
+        if (mood == PipMood.IDLE && badge == Badge.NONE) {
+            val pulse = sin((elapsed % 5100L) * PI / 5100).toFloat()
+            val radius = density * (3.25f + 1.6f * pulse * pulse)
+            canvas.translate(x - .73f * half, y - .63f * half - breath * density)
+            canvas.rotate(16f * breath)
+            canvas.scale(radius, radius)
+            brush.color = 0xFFFFB548.toInt()
+            canvas.drawPath(sparkle, brush)
+        }
         canvas.restoreToCount(saved)
         if (mood == PipMood.THINKING) drawThought(canvas, elapsed)
         if (badge != Badge.NONE) drawBadge(canvas)
         removeCallbacks(redraw)
-        if (animate && frame > 0 && isShown) {
+        if (animate) {
             if (frame <= 16L) postInvalidateOnAnimation() else postOnAnimationDelayed(redraw, frame - 8L)
         }
     }
 
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (isVisible) invalidate() else removeCallbacks(redraw)
+    }
+
     override fun onDetachedFromWindow() {
         removeCallbacks(redraw)
+        removeCallbacks(hold)
         tracking = false
         isPressed = false
         super.onDetachedFromWindow()
@@ -259,23 +299,27 @@ internal class PipButton(context: Context) : ImageButton(context) {
                 dragging = false
                 tracking = true
                 isPressed = true
+                if (isLongClickable) postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
             }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> if (tracking) {
                 val dx = event.rawX - downX
                 val dy = event.rawY - downY
                 if (abs(dx) > slop || abs(dy) > slop) dragging = true
                 if (dragging) {
+                    removeCallbacks(hold)
                     move(dx.roundToInt(), dy.roundToInt())
                     downX = event.rawX
                     downY = event.rawY
                 }
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    removeCallbacks(hold)
                     isPressed = false
                     tracking = false
                     if (!dragging) performClick()
                 }
             }
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(hold)
                 tracking = false
                 isPressed = false
             }

@@ -57,7 +57,7 @@ class LiveSettingsTest {
 
     @Test fun liveSessionsAreVisibleBeforeModelSelection() {
         ModelSession.current = null
-        open(PipSettings::class.java)
+        open(VoiceSettings::class.java)
         inst.runOnMainSync {
             val entry = host.findViewById<View>(R.id.live_sessions)
             assertTrue(entry.isShown && entry.isEnabled && entry.filterTouchesWhenObscured)
@@ -153,7 +153,7 @@ class LiveSettingsTest {
         inst.runOnMainSync {
             val action = host.findViewById<TextView>(R.id.live_action)
             assertTrue(action.filterTouchesWhenObscured)
-            assertEquals(context.getString(R.string.pip_settings), action.text)
+            assertEquals(context.getString(R.string.pip_privacy), action.text)
             assertEquals(context.getString(R.string.live_needs_agent), host.findViewById<TextView>(R.id.live_notice).text)
             assertFalse(context.agentScreenAccess)
         }

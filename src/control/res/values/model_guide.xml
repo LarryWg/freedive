@@ -3,7 +3,6 @@
     <item type="id" name="model_advice" />
     <string name="model_guide_title">Model guide</string>
     <string name="model_guide_intro">Compare models for phone tasks</string>
-    <string name="model_guide_selected">Current model · %1$s</string>
     <string name="model_guide_connect">Connect a provider or a local server</string>
     <string name="model_guide_current">Current model</string>
     <string name="model_guide_compare">Which model should I use?</string>

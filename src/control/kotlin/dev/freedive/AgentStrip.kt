@@ -11,6 +11,7 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 
@@ -20,9 +21,11 @@ internal class AgentStrip(
 ) : AutoCloseable {
     var outside: ((MotionEvent) -> Unit)? = null
     private val ui = ControlViews(service)
-    private val bar get() = service.barFrame()
+    private var sharing = false
+    private val bar get() = service.barFrame(belowHandle = sharing && ui.compact)
     private val gap get() = ui.dp(5)
-    private val anchor get() = if (service.background == null) bar.bottom + gap
+    private val anchor get() = if (service.background == null)
+        minOf(bar.bottom + gap, service.area.bottom - service.size - 2 * gap)
         else maxOf(service.area.top, service.area.bottom - ui.dp(168))
     private val params = service.layout(bar.width()).apply {
         flags = flags or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
@@ -42,21 +45,19 @@ internal class AgentStrip(
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.TOP
         clipChildren = false
-        background = ui.shape(ui.ink, 30).apply {
+        background = ui.shape(ui.card, 27).apply {
             setStroke(ui.dp(1), ui.stroke)
         }
-        elevation = ui.dp(6).toFloat()
-        setPadding(ui.dp(6), ui.dp(6), ui.dp(8), ui.dp(6))
+        elevation = ui.dp(3).toFloat()
+        setPadding(ui.dp(2), ui.dp(3), ui.dp(6), ui.dp(3))
         importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
     private val controls = LinearLayout(service).apply { gravity = Gravity.CENTER_VERTICAL }
     private val words = ui.column()
     private var withInput = false
-    private var sharing = false
     private var stopping = true
-    private val cancel = ui.iconButton(R.drawable.pip_stop, R.string.stop, ui.surface, ui.rose).apply {
+    private val cancel = StopButton(service).apply {
         id = R.id.screen_cancel
-        filterTouchesWhenObscured = true
         contentDescription = service.getString(R.string.stop)
         setOnClickListener {
             if (stopping) PipTiming.mark("stop_requested")
@@ -113,7 +114,9 @@ internal class AgentStrip(
     }
     var onBoundsChange: ((Rect) -> Unit)? = null
     private var thinking = false
+    private var voiceCaption = false
     private var currentHeading = ""
+    private var sharingLabelWidth = 0
     private var targets = emptyList<Rect>()
 
     fun refreshVoice() {
@@ -121,17 +124,17 @@ internal class AgentStrip(
             service.getString(R.string.pip_voice_working, service.getString(it), currentHeading)
         } ?: currentHeading
         if (subtitle.text != caption) subtitle.text = caption
-        val compact = thinking && service.voiceStatus == null && !LiveCallService.active
+        // When the microphone closes keep the heading in place until this turn ends.
+        if (service.voiceStatus != null) voiceCaption = true
+        val compact = thinking && !voiceCaption && !LiveCallService.active
         words.visibility = if (compact) View.GONE else View.VISIBLE
-        val width = if (sharing) minOf(bar.width(), ui.dp(if (ui.compact) 344 else 292))
-        else if (compact) {
+        val width = if (compact && !sharing) {
             action.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
             val extra = if (action.isVisible) action.measuredWidth else 0
             (root.paddingLeft + service.size + extra + root.paddingRight).coerceAtMost(bar.width())
         } else bar.width()
         if (params.width != width) {
             params.width = width
-            if (sharing) params.x = bar.right - width
             if (root.parent != null) manager.updateViewLayout(root, params)
         }
     }
@@ -146,6 +149,10 @@ internal class AgentStrip(
                     manager.updateViewLayout(root, params)
                 }
             } else if (targets.isNotEmpty()) place()
+            else if (params.y + root.height > service.area.bottom && root.isAttachedToWindow) {
+                params.y = service.area.bottom - root.height
+                manager.updateViewLayout(root, params)
+            }
             syncPosition()
             onBoundsChange?.invoke(bounds)
         }
@@ -161,7 +168,7 @@ internal class AgentStrip(
 
     private fun syncInput() {
         if (!withInput || root.parent == null || params.alpha == 0f) return
-        val input = bar
+        val input = service.barFrame()
         if (service.background == null) input.offsetTo(input.left, params.y - gap - input.height())
         service.positionInput(input)
     }
@@ -200,12 +207,21 @@ internal class AgentStrip(
         this.sharing = sharing
         withInput = sharing || service.taskInput
         if (sharing) {
-            root.background = ui.shape(0xed19191d.toInt(), 28)
+            root.background = ui.shape(service.getColor(R.color.pip_night), 26)
             root.setPadding(ui.dp(4), ui.dp(3), ui.dp(4), ui.dp(3))
             cancel.background = ui.ripple(Color.TRANSPARENT, 24)
-            subtitle.setTextColor(0xffcfcafc.toInt())
+            subtitle.setTextColor(0xffffc6d7.toInt())
+            if (ui.compact) {
+                // Use the space below Pip without widening the input beside it.
+                alignBar()
+                action.setPadding(ui.dp(6), 0, ui.dp(6), 0)
+            }
             title.setTextColor(Color.WHITE)
             words.setPadding(0, ui.dp(2), ui.dp(4), ui.dp(2))
+            action.setText(R.string.stop)
+            action.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            sharingLabelWidth = params.width - root.paddingLeft - root.paddingRight -
+                service.size - action.measuredWidth - words.paddingLeft - words.paddingRight
         }
         controls.addView(words, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         controls.addView(action, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
@@ -242,12 +258,17 @@ internal class AgentStrip(
     fun resizeForLaunch() {
         revision++
         targets = emptyList()
-        params.width = bar.width()
+        alignBar()
         require(params.width >= ui.dp(180))
-        params.x = bar.left
         params.y = anchor
-        action.maxWidth = params.width / 3
         manager.updateViewLayout(root, params)
+    }
+
+    private fun alignBar() {
+        val frame = bar
+        params.width = frame.width()
+        params.x = frame.left
+        action.maxWidth = params.width / 3
     }
 
     fun reveal(target: ControlTarget? = null, destination: ControlTarget? = null) =
@@ -284,9 +305,10 @@ internal class AgentStrip(
             }
             return null
         }
-        val candidate = room(margin) ?: room(0) ?: anchor
-        val y = if (candidate != anchor && candidate + height > service.area.centerY() && service.keyboardVisible())
-            anchor else candidate
+        val dock = minOf(anchor, bottom - height)
+        val candidate = room(margin) ?: room(0) ?: dock
+        val y = if (candidate != dock && candidate + height > service.area.centerY() && service.keyboardVisible())
+            dock else candidate
         if (params.y != y) {
             params.y = y
             manager.updateViewLayout(root, params)
@@ -322,21 +344,28 @@ internal class AgentStrip(
         cancel.visibility = if (!stopping && button == R.string.close) View.GONE else View.VISIBLE
         cancel.setImageDrawable(when {
             sharing -> ui.icon(R.drawable.pip_sharing, Color.WHITE)
-            stopping -> ui.icon(R.drawable.pip_stop, ui.rose)
+            stopping -> ContextCompat.getDrawable(service, R.drawable.pill_record_stop)
             else -> ui.icon(R.drawable.answer_close, ui.muted)
         })
         cancel.contentDescription = service.getString(if (stopping) R.string.stop else R.string.close)
         // Pip conveys thinking through motion. Keep the words for captions, previews and results.
-        thinking = mood == PipMood.THINKING && (withInput || LiveCallService.active)
+        thinking = mood == PipMood.THINKING && withInput && !sharing
         title.visibility = if (thinking) View.GONE else View.VISIBLE
-        words.minimumHeight = if (thinking) 0 else service.size
+        words.minimumHeight = when {
+            // Reserve two caption lines so Stop stays under the same finger.
+            sharing -> subtitle.lineHeight * subtitle.maxLines + 2 * title.lineHeight +
+                words.paddingTop + words.paddingBottom
+            thinking -> 0
+            else -> service.size
+        }
         if (finished && !keepStop && edit == null && service.background == null) {
             targets = emptyList()
             params.y = anchor
             if (root.isAttachedToWindow) manager.updateViewLayout(root, params)
             syncInput()
         }
-        currentHeading = heading
+        currentHeading = if (sharing && subtitle.paint.measureText(heading) > sharingLabelWidth)
+            service.getString(R.string.call_title_short) else heading
         val caption = !approve && !finished && (mood == PipMood.LISTENING || mood == PipMood.SPEAKING)
         setTitle(text, if (approve) 12 else if (finished) 4 else 2, caption)
         if (edit != null) {
@@ -349,10 +378,10 @@ internal class AgentStrip(
             action.id = actionId
             if (sharing) {
                 action.setTextColor(Color.WHITE)
-                action.background = ui.ripple(0x28ffffff, 24)
+                action.background = ui.ripple(0xffbe315c.toInt(), 24)
             } else {
-                action.setTextColor(if (approve) Color.WHITE else ui.mint)
-                action.background = ui.ripple(if (approve) service.getColor(R.color.pip_iris) else ui.surface, 24)
+                action.setTextColor(if (approve) Color.WHITE else ui.primaryText)
+                action.background = ui.ripple(if (approve) service.getColor(R.color.pip_iris) else Color.TRANSPARENT, 24)
             }
         }
         action.visibility = if (button == 0) View.GONE else View.VISIBLE

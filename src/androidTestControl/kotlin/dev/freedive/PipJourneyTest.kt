@@ -89,6 +89,7 @@ class PipJourneyTest : SessionFixture(classic = false) {
             assertTrue(dock.visibleBounds.centerY() < device.displayHeight / 4)
             assertFalse(Rect.intersects(dock.visibleBounds, visible("agent_panel").visibleBounds))
             val input = visible("pip_redirect_input")
+            val available = input.visibleBounds.width()
             assertFalse(input.isFocused)
             checkBar("pip_redirect_input")
             assertFalse(device.hasObject(view("pip_redirect_send")))
@@ -97,7 +98,11 @@ class PipJourneyTest : SessionFixture(classic = false) {
             input.click()
             visible("pip_redirect_input").text = second
             stale.reply("""{"tool":"do","mode":"act","tap":$target}""")
-            checkBar("pip_redirect_input")
+            val draft = visible("pip_redirect_input").visibleBounds
+            assertTrue(draft.width() > available)
+            assertFalse(device.hasObject(view("screen_options")))
+            assertFalse(Rect.intersects(draft, visible("pip_redirect_send").visibleBounds))
+            assertFalse(device.hasObject(view("screen_voice")))
             capture("redirect")
             shows(By.text("No taps"))
             visible("pip_redirect_send").click()
@@ -235,6 +240,12 @@ class PipJourneyTest : SessionFixture(classic = false) {
         }
         assertTrue(holds(800) { !device.hasObject(By.text("Opened")) })
         shows(By.text("Indigo"))
+        val resting = visible("pip_redirect_input").visibleBounds
+        assertFalse(Rect.intersects(resting, visible("screen_voice").visibleBounds))
+        assertFalse(device.hasObject(view("chat_open")))
+        visible("pip_redirect_input").click()
+        shows(view("pip_redirect_input").focused(true))
+        assertTrue(visible("pip_redirect_input").visibleBounds.width() > resting.width())
         checkBar("pip_redirect_input")
     }
 

@@ -1,5 +1,6 @@
 <resources>
     <string name="call_title">Pip · 实时屏幕与麦克风</string>
+    <string name="call_title_short">屏幕与麦克风</string>
     <string name="call_connecting">正在连接 GPT-Live…</string>
     <string name="call_prompt">我在听</string>
     <string name="call_active">正在与 OpenAI 共享</string>

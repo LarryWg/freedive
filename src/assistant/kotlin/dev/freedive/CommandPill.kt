@@ -46,6 +46,12 @@ internal class CommandPill @JvmOverloads constructor(
     val speak = icon(R.string.speak, R.id.screen_voice, R.drawable.pill_microphone)
     val more = icon(R.string.pill_options, R.id.screen_options, R.drawable.pill_options)
     var options: () -> Unit = {}
+    var compact = false
+        set(value) {
+            if (field == value) return
+            field = value
+            refresh()
+        }
 
     init {
         pillSurface(palette = colors)
@@ -54,13 +60,10 @@ internal class CommandPill @JvmOverloads constructor(
         addView(leading ?: more, target, target)
         addView(input, LayoutParams(0, WRAP_CONTENT, 1f))
         if (leading != null) {
-            addView(submit, target, target)
             addView(more, target, target)
-            addView(speak, target, target)
-        } else {
-            addView(speak, target, target)
-            addView(submit, target, target)
         }
+        addView(speak, target, target)
+        addView(submit, target, target)
         more.setOnClickListener { options() }
         val optionsAction = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
@@ -81,8 +84,11 @@ internal class CommandPill @JvmOverloads constructor(
 
     fun refresh(showActions: Boolean = true) {
         val empty = input.text.isNullOrBlank()
-        leading?.isEnabled = input.text.isNullOrEmpty()
-        speak.visibility = if (showActions && (empty || leading != null)) VISIBLE else GONE
+        if (leading != null) {
+            leading.visibility = if (!compact && input.text.isNullOrEmpty()) VISIBLE else GONE
+            more.visibility = if (!compact && more.isEnabled) VISIBLE else GONE
+        }
+        speak.visibility = if (showActions && empty) VISIBLE else GONE
         submit.visibility = if (showActions && !empty) VISIBLE else GONE
     }
 

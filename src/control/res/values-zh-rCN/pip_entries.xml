@@ -1,10 +1,9 @@
 <resources>
-    <string name="assistant_disclosure">可设置助理手势唤起 Pip。屏幕控制需要无障碍权限。如需向模型分享可见文字和控件，请另行开启智能体模式。</string>
+    <string name="assistant_disclosure">助理手势可唤起 Pip。手机控制需要无障碍权限。你可以在「屏幕共享」中选择模型能看到的内容。</string>
     <string name="assistant_unavailable">请在“设置 › 默认应用 › 数字助理”中选择 Freedive。</string>
     <string name="quick_tile">问问 Pip</string>
     <string name="quick_description">在当前应用上方打开 Pip</string>
     <string name="pip_entries">随时打开 Pip</string>
-    <string name="pip_entries_detail">快捷设置、助手手势和快捷方式</string>
     <string name="pip_entries_intro">无需离开当前应用就能向 Pip 提问。想说话时，点按麦克风。</string>
     <string name="pip_tile">快捷设置</string>
     <string name="pip_tile_help">从屏幕顶部向下滑动两次，点按“编辑”，将“问问 Pip”拖到快捷设置中。</string>

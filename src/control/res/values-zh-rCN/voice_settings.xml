@@ -1,0 +1,12 @@
+<resources>
+    <string name="pip_voice_settings">语音与实时会话</string>
+    <string name="pip_hands_free_setup">免提模式</string>
+    <string name="pip_hands_free_model">选择模型，在任务完成后继续对话</string>
+    <string name="pip_listening_mode">Pip 何时聆听</string>
+    <string name="pip_push_to_talk">点按说话</string>
+    <string name="pip_push_to_talk_detail">每次发出请求时点按麦克风。</string>
+    <string name="pip_voice_after_detail">任务成功后，Pip 会再次聆听。</string>
+    <string name="pip_voice_during_detail">Pip 会在任务执行期间和结束后聆听。开口说话即停止当前任务。模型可能会收到最终语音转写、近期对话和 Pip 的画作。</string>
+    <string name="pip_hands_free_limit">免提聆听最长持续两分钟。点按「停止」或说「停止聆听」即可提前结束。</string>
+    <string name="pip_early_tap_required">选择「点按说话」，即可让 Pip 边听边规划。</string>
+</resources>

@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.view.View
 import android.widget.EditText
-import android.widget.Switch
+import android.widget.CompoundButton
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -49,12 +49,12 @@ class ProviderCapabilitiesTest {
 
     private fun checkImages(provider: ModelProvider, id: String, compatible: Boolean) {
         val config = PlannerConfig(provider.url, id, "synthetic", provider = provider)
-        settings(config, PipSettings::class.java) {
-            val images = findViewById<Switch>(R.id.agent_vision)
+        settings(config, ScreenSharing::class.java) {
+            val images = findViewById<CompoundButton>(R.id.agent_vision)
             assertFalse(images.isChecked)
-            assertFalse(images.isEnabled)
-            findViewById<Switch>(R.id.agent_screen_access).performClick()
             val allowed = compatible && Build.VERSION.SDK_INT >= 34
+            assertEquals(id, allowed, images.isEnabled)
+            findViewById<CompoundButton>(R.id.agent_screen_access).performClick()
             assertEquals(id, allowed, images.isEnabled)
             if (!compatible) assertTrue(images.text.contains(getString(R.string.pip_vision_unsupported)))
             assertFalse(agentVision)
@@ -74,9 +74,9 @@ class ProviderCapabilitiesTest {
 
     @Test fun unconfirmedImagesWarnBeforeOptInForBothRequestsAndLiveMode() {
         val config = PlannerConfig("https://example.test/v1", "realtime/demo")
-        settings(config, PipSettings::class.java) {
-            findViewById<Switch>(R.id.agent_screen_access).performClick()
-            val images = findViewById<Switch>(R.id.agent_vision)
+        settings(config, ScreenSharing::class.java) {
+            findViewById<CompoundButton>(R.id.agent_screen_access).performClick()
+            val images = findViewById<CompoundButton>(R.id.agent_vision)
             assertFalse(images.isChecked)
             if (Build.VERSION.SDK_INT < 34) {
                 assertFalse(images.isEnabled)
@@ -84,7 +84,7 @@ class ProviderCapabilitiesTest {
                 return@settings
             }
             assertTrue(images.text.contains(getString(R.string.pip_vision_unknown)))
-            findViewById<Switch>(R.id.agent_live).performClick()
+            findViewById<CompoundButton>(R.id.agent_live).performClick()
             assertTrue(images.text.contains(getString(R.string.pip_vision_unknown_live)))
             assertFalse(agentVision)
             images.performClick()
@@ -188,9 +188,9 @@ class ProviderCapabilitiesTest {
             .put("scope", "chatgpt.tokens.use.direct").put("expires_in", 3600))
         val provider = ModelProvider.CHATGPT
         val config = PlannerConfig(provider.url, entry.id, provider = provider, account = account, catalogImages = entry.images)
-        settings(config, PipSettings::class.java) {
-            findViewById<Switch>(R.id.agent_screen_access).performClick()
-            assertFalse(findViewById<Switch>(R.id.agent_vision).isEnabled)
+        settings(config, ScreenSharing::class.java) {
+            findViewById<CompoundButton>(R.id.agent_screen_access).performClick()
+            assertFalse(findViewById<CompoundButton>(R.id.agent_vision).isEnabled)
             assertFalse(agentVision)
         }
     }

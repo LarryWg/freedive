@@ -122,7 +122,9 @@ internal class VoiceSequence(
                 monitorReady = true
                 strip.refreshVoice()
             }
-            override fun level(rmsDb: Float) = Unit
+            override fun level(rmsDb: Float) {
+                if (correction != null) service.voiceLevel(rmsDb)
+            }
             override fun processing() {
                 if (interrupt(current, goal)) correction?.finishingVoice(model.config.model)
             }

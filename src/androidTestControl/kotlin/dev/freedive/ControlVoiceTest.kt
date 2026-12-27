@@ -166,25 +166,72 @@ class ControlVoiceTest {
         }
     }
 
+    @Test fun aSlowLauncherTransitionStartsVoiceOnlyAfterStopIsVisible() {
+        try {
+            main {
+                service.chatVisible = true
+                check(service.startListening(voice))
+            }
+            SystemClock.sleep(650)
+            main {
+                assertFalse(voice.isListening)
+                service.chatVisible = false
+            }
+            val recognizer = awaitRecognizer()
+            assertTrue(stopReady)
+            visible("pill_stop").click()
+            main {
+                assertFalse(voice.isListening)
+                recognizer.result("Open Clock")
+            }
+            assertFalse(device.hasObject(By.pkg(clock)))
+        } finally {
+            main { service.chatVisible = false }
+        }
+    }
+
+    @Test fun cancelledLauncherVoiceDoesNotStartOnReturnToThePhone() {
+        try {
+            main {
+                service.chatVisible = true
+                check(service.startListening(voice))
+                check(service.showHandle())
+                service.chatVisible = false
+            }
+            visible("control_handle")
+            visible("pip_redirect_input")
+            assertFalse(device.wait(Until.hasObject(view("pill_stop")), 1400))
+            main { assertFalse(voice.isListening || stopReady) }
+        } finally {
+            main { service.chatVisible = false }
+        }
+    }
+
     @Test fun microphoneOpensOnlyOnTapAndStopIgnoresLateSpeech() {
         val editor = visible("screen_panel").visibleBounds
+        val microphone = visible("screen_voice").visibleBounds
         visible("screen_voice").click()
         assertEquals("Starting voice…", visible("pill_message").text)
         awaitRecognizer()
         assertTrue("Microphone opened before Stop was visible", stopReady)
+        val target = visible("pill_stop").visibleBounds
+        assertEquals(microphone.centerX(), target.centerX())
         assertFalse(device.hasObject(view("pill_logo")))
         main { latest.ready() }
         check(device.wait(Until.hasObject(view("pill_message").text("Listening")), 4000))
         val listening = visible("screen_panel").visibleBounds
         assertEquals(editor.width(), listening.width())
         assertEquals(editor.top, listening.top)
-        val field = visible("screen_text").visibleBounds
-        assertTrue(visible("pill_message").visibleBounds.top >= field.bottom)
-        visible("chat_open")
-        visible("screen_options")
-        visible("screen_voice")
-        visible("pill_logo")
-        visible("pill_stop").click()
+        assertTrue(listening.height() <= maxOf(editor.height(), target.height() * 2))
+        assertFalse(device.hasObject(view("screen_voice")))
+        assertFalse(device.hasObject(view("pill_logo")))
+        val pip = visible("control_handle").visibleBounds
+        assertFalse(Rect.intersects(pip, listening))
+        visible("pill_options")
+        assertEquals(target, visible("pill_stop").visibleBounds)
+        visible("pill_stop").whileHeld {
+            main { assertFalse("Stop must act on touch down", voice.isListening) }
+        }
         visible("screen_text")
         main {
             latest.partial("Open")
@@ -222,7 +269,7 @@ class ControlVoiceTest {
         visible("screen_voice").click()
         visible("pill_message")
         main { latest.ready() }
-        visible("pill_logo")
+        visible("control_handle")
         device.executeShellCommand("am start -W -a android.settings.SETTINGS")
         visible("control_handle")
         main {
@@ -516,11 +563,12 @@ class ControlVoiceTest {
         server.accept().use { socket ->
             RealtimeChannelTest.Peer(socket).item()
             val start = visible("pill_message").text
+            val stop = visible("pill_stop").visibleBounds
             assertTrue(stopReady)
             main { latest.ready() }
             assertEquals(context.getString(R.string.agent_live_listening), visible("pill_message").text)
             main { latest.partial("Find the label under the river crossing, actually the second field") }
-            visible("pill_stop")
+            assertEquals(stop, visible("pill_stop").visibleBounds)
             assertEquals("Find the label under the river crossing, actually the second field", visible("pill_message").text)
             renderSyntheticResult(31)
             main {
@@ -540,8 +588,8 @@ class ControlVoiceTest {
             renderSyntheticResult(32)
             assertEquals(context.getString(R.string.agent_live_active, context.getString(R.string.pill_finishing)), end)
             assertEquals(context.getString(R.string.agent_live_active, context.getString(R.string.pill_starting)), start)
-            visible("pill_stop").click()
-            assertFalse(voice.isListening)
+            assertEquals(stop, visible("pill_stop").visibleBounds)
+            visible("pill_stop").whileHeld { main { assertFalse(voice.isListening) } }
         }
     }
 
@@ -709,21 +757,14 @@ class ControlVoiceTest {
         withSignedInFollowUp({ spokenReply("No speech yet.") }) {
             visible("screen_voice").click()
             expectFollowUpIndicator()
-            assertTrue(device.wait({
-                var compact = false
-                main {
-                    val panel = WindowInspector.getGlobalWindowViews().firstOrNull {
-                        it.findViewById<View>(R.id.pill_stop)?.isShown == true
-                    }
-                    compact = panel != null && !panel.findViewById<View>(R.id.pill_meter).isShown &&
-                        !panel.isLayoutRequested
-                }
-                compact
-            }, 4_000))
+            val panel = visible("screen_panel").visibleBounds
+            assertFalse(Rect.intersects(panel, visible("control_handle").visibleBounds))
+            assertFalse(device.hasObject(view("screen_text")))
             val stop = visible("pill_stop")
             renderSyntheticResult(33)
             val size = (48 * context.resources.displayMetrics.density).toInt()
-            assertTrue("Stop at ${stop.visibleBounds} needs $size pixels", stop.visibleBounds.width() >= size)
+            assertTrue("Stop at ${stop.visibleBounds} needs $size pixels",
+                stop.visibleBounds.width() >= size && stop.visibleBounds.height() >= size)
             main {
                 val label = WindowInspector.getGlobalWindowViews().mapNotNull {
                     it.findViewById<android.widget.TextView>(R.id.pill_message)
@@ -1436,7 +1477,8 @@ class ControlVoiceTest {
             latest.partial("Open Clock")
         }
         assertEquals("Open Clock", visible("pill_message").text)
-        visible("pill_logo")
+        visible("control_handle")
+        assertFalse(device.hasObject(view("pill_logo")))
         assertFalse(device.hasObject(By.pkg(clock)))
         main { latest.processing() }
         assertEquals("Finishing…", visible("pill_message").text)

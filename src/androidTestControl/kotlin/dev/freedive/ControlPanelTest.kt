@@ -1,8 +1,10 @@
 package dev.freedive
 
 import android.app.UiAutomation
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.Uri
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.inspector.WindowInspector
 import android.widget.ScrollView
@@ -12,13 +14,77 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.util.concurrent.TimeUnit
 
 class ControlPanelTest {
+    private fun atPhoneSizes(check: ControlViews.(String) -> Unit) {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val app = inst.targetContext
+        inst.runOnMainSync {
+            for (locale in listOf(Locale.US, Locale.SIMPLIFIED_CHINESE)) {
+                for (width in listOf(320, 360, 411)) for (scale in listOf(1f, 1.55f, 2f)) {
+                    val config = Configuration(app.resources.configuration).apply {
+                        setLocale(locale)
+                        screenWidthDp = width
+                        fontScale = scale
+                    }
+                    val context = ContextThemeWrapper(app.createConfigurationContext(config), R.style.Freedive)
+                    val ui = ControlViews(context)
+                    ui.check("$locale, ${width}dp at $scale")
+                }
+            }
+        }
+    }
+
+    @Test fun homeModesFitOnOneLineAtLargeTextSizes() = atPhoneSizes { size ->
+        val modes = ChatModes(this) {}
+        val width = dp(config.screenWidthDp) - 2 * dp(if (compact) 12 else 16)
+        for (selected in ChatMode.entries) {
+            modes.select(selected)
+            modes.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(dp(600), View.MeasureSpec.AT_MOST))
+            modes.layout(0, 0, width, modes.measuredHeight)
+            for (mode in ChatMode.entries) {
+                val item = modes.findViewById<TextView>(mode.id)
+                val label = "$size, ${item.text}"
+                assertTrue(label, item.width >= dp(48) && item.height >= dp(48))
+                assertEquals(label, 1, item.lineCount)
+                assertEquals(label, 0, item.layout.getEllipsisCount(0))
+            }
+        }
+    }
+
+    @Test fun handsFreeLabelsFitWithoutMovingStop() = atPhoneSizes { size ->
+        val pill = VoicePill(context, partner = PipButton(context)).apply { options = {} }
+        val label = pill.findViewById<TextView>(R.id.pill_message)
+        val stop = pill.findViewById<View>(R.id.pill_stop)
+        val barWidth = minOf(dp(320), dp(config.screenWidthDp) - dp(48) - 3 * dp(8))
+        fun checkLabel(): Rect {
+            pill.measure(View.MeasureSpec.makeMeasureSpec(barWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(dp(600), View.MeasureSpec.AT_MOST))
+            pill.layout(0, 0, pill.measuredWidth, pill.measuredHeight)
+            val room = label.height - label.paddingTop - label.paddingBottom
+            val details = "$size, ${label.text} needs ${label.layout.height}px in ${room}px"
+            assertTrue(details, label.layout.height <= room)
+            assertTrue(details, stop.width >= dp(48) && stop.height >= dp(48))
+            return Rect(stop.left, stop.top, stop.right, stop.bottom)
+        }
+        pill.begin(context.getString(R.string.pip_follow_up_listening),
+            context.getString(R.string.pip_follow_up_starting))
+        val bounds = checkLabel()
+        pill.ready()
+        assertEquals(bounds, checkLabel())
+        pill.processing()
+        assertEquals(bounds, checkLabel())
+        pill.reset()
+    }
+
     @Test fun aClippedSearchPreviewCannotAuthorizeRun() =
         search("WILLOW MEADOW NORTHWEST WOODED MEADOW SUMMIT WILLOW MEADOW MOUNTAIN RIDGE", clipped = true)
 

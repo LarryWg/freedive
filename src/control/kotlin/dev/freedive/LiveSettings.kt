@@ -142,8 +142,10 @@ class LiveSettings : PipSettingsPage() {
                     startActivity(Intent(this, ModelSettings::class.java).setAction(CHOOSE_PLANNER))
                 }
             }
-            !agentScreenAccess -> offer(R.string.pip_settings,
-                getString(if (google) R.string.gemini_needs_agent else R.string.live_needs_agent)) { finish() }
+            !agentScreenAccess -> offer(R.string.pip_privacy,
+                getString(if (google) R.string.gemini_needs_agent else R.string.live_needs_agent)) {
+                startActivity(Intent(this, ScreenSharing::class.java))
+            }
             controls == null -> offer(R.string.control_open_settings,
                 getString(if (google) R.string.gemini_needs_access else R.string.live_needs_access)) {
                 accessSettings()

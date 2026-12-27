@@ -1,0 +1,9 @@
+<resources>
+    <string name="pip_blocked_apps">已屏蔽的应用</string>
+    <string name="pip_blocked_hint">执行手机任务时，Pip 不会打开或读取你勾选的应用。</string>
+    <string name="pip_apps_loading">正在查找应用…</string>
+    <string name="pip_apps_empty">暂无可用应用。</string>
+    <string name="pip_apps_no_match">没有找到匹配的应用。</string>
+    <string name="pip_app_blocked">已屏蔽</string>
+    <string name="pip_app_allowed">已允许</string>
+</resources>

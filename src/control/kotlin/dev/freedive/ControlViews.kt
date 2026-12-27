@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
@@ -18,6 +19,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityManager
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.CheckBox
@@ -31,7 +33,20 @@ import androidx.core.text.buildSpannedString
 import androidx.core.text.color
 import androidx.core.text.inSpans
 import androidx.core.text.scale
+import androidx.core.view.doOnPreDraw
 import kotlin.math.roundToInt
+
+internal fun View.arrive(delay: Long = 0) {
+    if (!ValueAnimator.areAnimatorsEnabled() ||
+        context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled) return
+    doOnPreDraw {
+        if (!isShown) return@doOnPreDraw
+        alpha = .56f
+        translationY = 6 * resources.displayMetrics.density
+        animate().alpha(1f).translationY(0f).setStartDelay(delay).setDuration(210)
+            .setInterpolator(DecelerateInterpolator()).start()
+    }
+}
 
 abstract class PipSettingsPage : Activity() {
     internal companion object {

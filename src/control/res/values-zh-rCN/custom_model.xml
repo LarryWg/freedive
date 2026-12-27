@@ -8,7 +8,7 @@
     <string name="model_id_hint">输入模型 ID</string>
     <string name="model_live_key">如需实时模式，请选择 gpt-realtime 系列模型。需开通付费的 OpenAI API 服务。</string>
     <string name="model_live_server">如需实时模式，请使用兼容 Realtime 的服务器，选择 gpt-realtime 系列模型或在模型 ID 前加上 realtime/。</string>
-    <string name="model_live_ready">实时模式默认关闭。保存后，可前往“设置”开启“智能体模式”和“实时模式”。</string>
+    <string name="model_live_ready">保存后，在「设置 › 屏幕共享」中选择屏幕文字或截屏，再开启实时模式。</string>
     <string name="model_key">API 密钥（可选）</string>
     <string name="model_key_hint">粘贴 API 密钥</string>
     <string name="model_memory">密钥仅保存在本次会话的内存中，只会发送到此服务器。</string>
@@ -47,7 +47,7 @@
     <string name="model_on_phone">在本机运行，无需密钥</string>
     <string name="provider_phone">Gemini Nano</string>
     <string name="phone_usage">由本机安卓系统处理，无词元费用。</string>
-    <string name="phone_disclosure">手机处理请求，无需 API 密钥或词元费用。ML Kit 会向 Google 发送使用情况和诊断数据。</string>
+    <string name="phone_disclosure">Gemini Nano 在本机处理请求、可见文字和控件。你可以在「屏幕共享」中更改此设置。无需 API 密钥或词元费用。ML Kit 会向 Google 发送使用情况和诊断数据。</string>
     <string name="phone_checking">正在检查 Gemini Nano 是否可用…</string>
     <string name="phone_ready">Gemini Nano 已就绪。</string>
     <string name="phone_unavailable">这部手机暂时无法使用 Gemini Nano。请选择其他服务商或稍后重试。</string>

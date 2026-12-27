@@ -46,7 +46,7 @@
     <string name="agent_outside_goal">That action didn’t match your request. Which step should I take?</string>
     <string name="agent_search_scope">I couldn’t confirm where or what to search. Name the app and the search terms.</string>
     <string name="agent_draft_only">I can only draft from your words. I can’t use the screen or open another app for this.</string>
-    <string name="agent_needs_screen">This needs screen access. You can enable it in Settings.</string>
+    <string name="agent_needs_screen">I need to see the screen. Choose what to share in Settings › Screen sharing.</string>
     <string name="agent_ask_over_app">To ask about a screen, enable screen access and open Pip over that app.</string>
     <string name="agent_wait">Waiting for the app…</string>
     <string name="agent_check_prompt">Waiting for the app. Check for a prompt.</string>

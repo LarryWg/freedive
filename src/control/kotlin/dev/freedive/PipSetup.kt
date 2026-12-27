@@ -14,8 +14,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.CompoundButton
-import android.widget.Switch
 import androidx.core.content.edit
 
 internal enum class PipWorkspace { SCREEN, BACKGROUND }
@@ -114,7 +112,8 @@ class PipSetup : PipSettingsPage() {
         root.addView(header, MATCH_PARENT, WRAP_CONTENT)
         val content = column().apply { gravity = Gravity.CENTER }
         val hero = PipPortrait(context, scene = first || last, pose = poses[page])
-        val height = (config.screenHeightDp * if (first) .38 else .25).toInt().coerceIn(110, 320)
+        val height = if (page == 3 && model != null) 112
+            else (config.screenHeightDp * if (first) .38 else .25).toInt().coerceIn(110, 320)
         content.addView(hero, MATCH_PARENT, dp(height))
         val body = column().apply { setPadding(margin, dp(10), margin, dp(12)) }
         body.line(title(titles[page], if (compact) 28 else 32).apply { gravity = Gravity.CENTER }, 4)
@@ -128,40 +127,7 @@ class PipSetup : PipSettingsPage() {
             2 -> body.line(option(R.string.pip_access, if (ControlService.connected == null)
                 R.string.pip_setup_step else R.string.control_enabled, R.drawable.pip_access,
                 R.drawable.model_external, R.id.control_access).apply { setOnClickListener { accessSettings() } }, 24)
-            3 -> {
-                fun choice(name: Int, detail: String, checked: Boolean, enabled: Boolean): CompoundButton =
-                    Switch(context).apply {
-                        text = itemText(name, detail)
-                        typeface = font
-                        textSize = 16f
-                        setTextColor(primaryText)
-                        setPadding(dp(16), dp(14), dp(16), dp(14))
-                        switchPadding = dp(12)
-                        background = ripple(card, 22)
-                        isChecked = checked
-                        isEnabled = enabled
-                        isSaveEnabled = false
-                        filterTouchesWhenObscured = true
-                    }
-                val controls = choice(R.string.pip_agent, if (model != null)
-                    getString(R.string.pip_agent_detail, model.recipient(context)) else getString(R.string.pip_choose_first),
-                    agentScreenAccess, model != null)
-                val images = choice(R.string.pip_vision, getString(if (model?.config?.supportsVision != true)
-                    R.string.pip_vision_off else R.string.pip_vision_detail), agentVision,
-                    agentScreenAccess && model?.config?.supportsVision == true)
-                controls.setOnCheckedChangeListener { _, checked ->
-                    if (model == null || model !== ModelSession.current) return@setOnCheckedChangeListener render()
-                    agentScreenAccess = checked
-                    images.isEnabled = agentScreenAccess && model.config.supportsVision
-                    images.isChecked = agentVision
-                }
-                images.setOnCheckedChangeListener { _, checked ->
-                    if (model == null || model !== ModelSession.current) return@setOnCheckedChangeListener render()
-                    if (images.isEnabled) agentVision = checked
-                }
-                body.line(controls, 20)
-                body.line(images)
-            }
+            3 -> body.line(sharingChoices(this@PipSetup), 18)
         }
         content.addView(body, MATCH_PARENT, WRAP_CONTENT)
         root.addView(ScrollView(context).apply {
