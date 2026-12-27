@@ -3,6 +3,7 @@ package dev.freedive
 import android.app.UiAutomation
 import android.graphics.Outline
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.inspector.WindowInspector
@@ -46,6 +47,7 @@ class LiveConversationTest {
     private val acknowledged = LinkedBlockingQueue<String>()
     private val requests = LinkedBlockingQueue<JSONObject>()
     @Volatile private var proposal = """{"answer":"A paper airplane."}"""
+    @Volatile private var plan: (JSONObject) -> String = { proposal }
     @Volatile private var online = true
     private var ended: Int? = null
     private lateinit var device: UiDevice
@@ -64,8 +66,9 @@ class LiveConversationTest {
         val transport = ModelTransport(OkHttpClient.Builder().addInterceptor { chain ->
             val body = Buffer().apply { chain.request().body!!.writeTo(this) }.readUtf8()
             val data = JSONObject(body).getJSONArray("messages").getJSONObject(1)
-            requests.add(JSONObject(data.getString("content")))
-            val reply = JSONObject.quote(proposal)
+            val request = JSONObject(data.getString("content"))
+            requests.add(request)
+            val reply = JSONObject.quote(plan(request))
             val json = """{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":$reply}}]}"""
             Response.Builder().request(chain.request()).code(200).message("OK").protocol(Protocol.HTTP_1_1)
                 .body(json.toResponseBody()).build()
@@ -137,11 +140,27 @@ class LiveConversationTest {
         assertTrue(requests.isEmpty())
     }
 
-    @Test fun aDelegatedSearchUsesTheConfirmedWordsAndOnlyOnePlannerRequest() {
+    @Test fun aDelegatedSearchUsesTheConfirmedWordsAndVerifiesTheResult() {
         try {
             device.enablePanel(true)
             val goal = "Search Orchard Gallery for amber"
             proposal = """{"appSearch":"Orchard Gallery","query":"amber","only":true}"""
+            fun JSONObject.row(label: String): Int? {
+                val rows = optJSONArray("screen") ?: return null
+                return (0 until rows.length()).map(rows::getJSONArray).singleOrNull {
+                    it.getString(1) == label
+                }?.getInt(0)
+            }
+            // Older Android versions require a new decision on the visible Find button.
+            if (Build.VERSION.SDK_INT < 33) plan = { request ->
+                val find = request.row("Find")
+                when {
+                    request.optString("lastResult").contains("No Search key") && find != null -> """{"tap":$find}"""
+                    request.row("Loading clips") != null -> """{"wait":true}"""
+                    !request.has("lastResult") -> proposal
+                    else -> """{"blocked":true}"""
+                }
+            }
             speak(goal, 100)
             delegate("lookup", 350)
             val result = checkNotNull(sent.poll(12, SECONDS))
@@ -149,6 +168,16 @@ class LiveConversationTest {
             assertEquals(context.getString(R.string.agent_results, "amber"), result.getString("content"))
             assertTrue(device.hasObject(By.text("Amber orchard")))
             assertEquals(goal, requests.remove().getString("goal"))
+            if (Build.VERSION.SDK_INT < 33) {
+                val submit = requests.remove()
+                assertEquals(goal, submit.getString("goal"))
+                assertTrue(submit.getString("lastResult").contains("No Search key"))
+                assertTrue(submit.row("Find") != null)
+                requests.poll()?.let { loading ->
+                    assertEquals(goal, loading.getString("goal"))
+                    assertTrue(loading.row("Loading clips") != null)
+                }
+            }
             assertTrue(requests.isEmpty())
         } finally {
             device.enablePanel(false)
