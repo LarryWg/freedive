@@ -1500,7 +1500,9 @@ class AgentSessionTest : SessionFixture(classic = true) {
             assertTrue("Missing permission prompt. $focused", focused.contains(".permissioncontroller/"))
             assertFalse(device.hasObject(view("screen_progress").text(evidence)))
         } else {
-            assertEquals(app.packageName, service.tree.launchWindow().destination?.packageName)
+            // A splash window can lose focus while Android attaches the app window.
+            val destination = waitFor(2_000) { service.tree.launchWindow().destination }
+            assertEquals(app.packageName, destination?.packageName)
         }
         assertNoRequest()
     }
@@ -1629,18 +1631,30 @@ class AgentSessionTest : SessionFixture(classic = true) {
         val next = nextTurnOrResult(view("screen_progress").text(done))
         assertEquals(clock.packageName, device.currentPackageName)
         // Some Clock versions expose plain buttons instead of a verifiable tab group.
-        next?.use {
+        if (next != null) {
             val source = checkNotNull(service.tree.selectionSource())
-            val page = checkNotNull(service.tree.agentSnapshot(source) { true }).forAgent("Clock")
             assertEquals(clock.packageName, source.packageName)
-            it.readGoal(goal)
-            val rows = lastRequest.getJSONArray("screen")
-            assertTrue("A native Timer tab should finish in one reply. The model saw $rows",
-                page.namedTarget(goal, "Timer") == null)
-            assertEquals("Clock", lastRequest.getString("app"))
-            assertTrue((0 until rows.length()).any { rows.getJSONArray(it).getString(1).equals("Timer", true) })
-            // A running clock can invalidate the first observation while we inspect the tab group.
-            it.lateReply("""{"blocked":true}""")
+            fun decline(socket: Socket): String = socket.use {
+                it.readGoal(goal)
+                val rows = lastRequest.getJSONArray("screen")
+                val page = checkNotNull(waitFor(2_000) { service.tree.agentSnapshot(source) { true } })
+                assertTrue("A native Timer tab should finish in one reply. The model saw $rows",
+                    page.forAgent("Clock").namedTarget(goal, "Timer") == null)
+                assertEquals("Clock", lastRequest.getString("app"))
+                assertTrue((0 until rows.length()).any { rows.getJSONArray(it).getString(1).equals("Timer", true) })
+                it.lateReply("""{"blocked":true}""")
+                rows.toString()
+            }
+            val initial = decline(next)
+            // Clock's notification banner can disappear while the first read is in flight.
+            server.soTimeout = 500
+            val replacement = try {
+                server.accept()
+            } catch (_: SocketTimeoutException) {
+                return
+            }
+            assertTrue("Clock rows did not change", decline(replacement) != initial)
+            assertTrue(lastRequest.getString("lastResult").startsWith("The screen changed"))
             return
         }
         val selected = By.pkg(clock.packageName).selected(true)
@@ -2149,6 +2163,8 @@ class AgentSessionTest : SessionFixture(classic = true) {
 
     @Test fun anOptionOnADifferentPageCannotBeChanged() {
         val origin = openFixture("--ez captions true --ez studio false", "Captions")
+        val page = service.tree.settledFixture(origin)
+        assertTrue(page.targets.any { it.label == "Track" && it.selected })
         val goal = "Go to Studio and enable Captions"
         request(goal).use { it.reply("""{"inspect":true}""") }
         request(goal, false).use {
