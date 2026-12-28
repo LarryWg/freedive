@@ -92,6 +92,10 @@ def snapshot(package="dev.freedive", rotation=None, *, check=None):
         except subprocess.TimeoutExpired:
             failures["UI read timed out"] += 1
             continue
+        except subprocess.CalledProcessError:
+            failures["UI read failed"] += 1
+            time.sleep(.3)
+            continue
         except (ET.ParseError, KeyError, ValueError):
             failures["no UI snapshot" if xml == "" else "invalid UI snapshot"] += 1
             time.sleep(.3)
