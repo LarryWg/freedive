@@ -35,6 +35,12 @@ internal fun UiDevice.withPreviewSetting(key: String, value: String, test: () ->
         test()
     } finally {
         executeShellCommand(if (previous == "null") "settings delete $key" else "settings put $key $previous")
+        if (key == "system font_scale") {
+            // Let System UI finish rebuilding the navigation bar before accessibility reconnects.
+            val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+            check(waitUntil(5_000) { resources.configuration.fontScale == (previous.toFloatOrNull() ?: 1f) })
+            waitForIdle(5_000)
+        }
     }
 }
 
