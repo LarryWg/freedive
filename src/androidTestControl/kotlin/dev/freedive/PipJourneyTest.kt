@@ -68,6 +68,8 @@ class PipJourneyTest : SessionFixture(classic = false) {
         visible("pip_follow_up").text = message
         shows(view("pip_follow_up").text(message))
         checkNotNull(device.wait(Until.findObject(view("pip_follow_up_send").enabled(true)), 4_000)).click()
+        check(device.wait(Until.gone(view("pip_follow_up").text(message)), 6_000))
+        service.awaitKeyboard(false)
     }
 
     private fun checkBar(field: String) {
@@ -366,7 +368,6 @@ class PipJourneyTest : SessionFixture(classic = false) {
         val beforeTyping = Rect(service.area)
         val command = "Open that one"
         followUp(command)
-        service.awaitKeyboard(false)
         assertEquals("The answer must not shrink the gesture area", beforeTyping, service.area)
         request(command, false).use {
             shows(By.text("Canopy"))

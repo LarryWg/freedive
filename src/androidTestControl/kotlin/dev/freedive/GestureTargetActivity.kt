@@ -142,6 +142,8 @@ class GestureTargetActivity : Activity() {
             val title = TextView(this).apply { text = "Loading" }
             page.addView(title)
             setContentView(page)
+            // Announce progress while the search is still pending, before a poll can see the result.
+            title.postDelayed({ if (title.isAttachedToWindow) title.text = "Loading results" }, 500)
             title.postDelayed({
                 if (!isFinishing && !isDestroyed) {
                     title.text = "Search results for $query"
