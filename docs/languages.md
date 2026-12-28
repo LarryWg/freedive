@@ -15,6 +15,7 @@ For a language or dialect outside these patterns, open **Browse commands → My 
 - This is an exact shortcut. Use the same case and punctuation. Canonically equivalent Unicode characters match. You can use letters and marks from different scripts, numbers, spaces and common punctuation within 96 UTF-16 units.
 - Built-in commands and duplicate phrases are reserved. A spoken phrase needs an on-device recognizer that returns that wording. Only a final transcript can produce a preview.
 - The phrase and its destination are saved in the private storage of the app where you entered them. Typed, Assist and Control keep separate lists. Avoid sensitive text. Use **Remove** in **My phrases** to forget an entry. The apps exclude preferences from Android backup and device transfer.
+- To keep your own copy, use **Export** in **My phrases** and save the phrases file wherever you like. On another device or after reinstalling, use **Import** in the same dialog and pick that file. Import checks every phrase against the same rules as saving, skips duplicates without overwriting, and reports how many phrases were imported and skipped. Nothing is uploaded: the file only goes where you put it.
 
 ## Open or stop
 

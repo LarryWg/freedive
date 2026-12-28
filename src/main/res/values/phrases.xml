@@ -13,4 +13,12 @@
     <string name="phrase_inactive">Unavailable</string>
     <string name="phrase_remove">Remove</string>
     <string name="phrase_forget">Remove “%1$s”</string>
+    <string name="phrase_export">Export</string>
+    <string name="phrase_import">Import</string>
+    <string name="phrase_export_done">Exported %1$d phrases to the file you chose.</string>
+    <string name="phrase_export_failed">Export failed. No file was written.</string>
+    <string name="phrase_import_result">Imported %1$d new phrases. Skipped %2$d that were duplicates or not allowed.</string>
+    <string name="phrase_import_unreadable">That is not a Freedive phrases file. Nothing was imported.</string>
+    <string name="phrase_import_failed">Import failed. The file could not be read.</string>
+    <string name="phrase_transfer_unavailable">No app on this device can handle files.</string>
 </resources>

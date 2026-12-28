@@ -9,4 +9,12 @@
     <string name="phrase_inactive">不可用</string>
     <string name="phrase_remove">移除</string>
     <string name="phrase_forget">移除“%1$s”</string>
+    <string name="phrase_export">导出</string>
+    <string name="phrase_import">导入</string>
+    <string name="phrase_export_done">已将 %1$d 条短语导出到所选文件。</string>
+    <string name="phrase_export_failed">导出失败，未写入任何文件。</string>
+    <string name="phrase_import_result">已导入 %1$d 条新短语，跳过 %2$d 条重复或不允许的短语。</string>
+    <string name="phrase_import_unreadable">该文件不是 Freedive 短语文件，未导入任何内容。</string>
+    <string name="phrase_import_failed">导入失败，无法读取该文件。</string>
+    <string name="phrase_transfer_unavailable">此设备上没有可处理文件的应用。</string>
 </resources>
