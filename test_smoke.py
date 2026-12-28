@@ -101,6 +101,30 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(smoke.snapshot(rotation=1)[0], 1)
         self.assertEqual(run.call_count, 4)
 
+    def test_retries_a_failed_adb_read_and_waits_for_a_valid_snapshot(self, run):
+        screen = '<hierarchy rotation="1"><node package="dev.freedive"/></hierarchy>'
+        run.side_effect = [
+            subprocess.CalledProcessError(1, "adb", output="synthetic failed read"),
+            screen.replace('rotation="1"', 'rotation="0"'),
+            screen,
+        ]
+        self.assertEqual(smoke.snapshot(rotation=1)[0], 1)
+        self.assertEqual(run.call_count, 3)
+
+    def test_keeps_read_failures_in_the_budget_summary(self, run):
+        run.side_effect = subprocess.CalledProcessError(1, "adb", output="synthetic failed read")
+        with patch("smoke.time.monotonic", side_effect=[0, 0, 18, 30]):
+            with self.assertRaisesRegex(AssertionError, "UI read failed x2") as error:
+                smoke.snapshot(rotation=1)
+        self.assertNotIn("synthetic failed read", str(error.exception))
+        self.assertEqual([call.kwargs["timeout"] for call in run.call_args_list], [15, 12])
+
+    def test_missing_adb_executable_still_fails_immediately(self, run):
+        run.side_effect = FileNotFoundError("adb")
+        with self.assertRaises(FileNotFoundError):
+            smoke.snapshot(rotation=1)
+        run.assert_called_once()
+
     def test_caps_each_read_by_the_remaining_budget(self, run):
         run.side_effect = subprocess.TimeoutExpired("adb", 15)
         with patch("smoke.time.monotonic", side_effect=[0, 0, 18, 30]):
@@ -134,6 +158,12 @@ class SnapshotTest(unittest.TestCase):
     def test_never_retries_a_timed_out_tap(self, run):
         run.side_effect = subprocess.TimeoutExpired("adb", 20)
         with self.assertRaises(subprocess.TimeoutExpired):
+            smoke.touch(confirm())
+        run.assert_called_once()
+
+    def test_never_retries_a_failed_tap(self, run):
+        run.side_effect = subprocess.CalledProcessError(1, "adb")
+        with self.assertRaises(subprocess.CalledProcessError):
             smoke.touch(confirm())
         run.assert_called_once()
 
