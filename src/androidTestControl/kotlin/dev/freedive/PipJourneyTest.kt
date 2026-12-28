@@ -257,6 +257,7 @@ class PipJourneyTest : SessionFixture(classic = false) {
         scene("--ez observation true", "Ready", true)
         request(goal).use { old ->
             val initial = requireNotNull(picture)
+            shows(view("screen_progress").text(context.getString(R.string.agent_seeing)))
             val source = checkNotNull(service.tree.selectionSource())
             val root = checkNotNull(service.windows.single { it.id == source.windowId }.root)
             val node = root.findAccessibilityNodeInfosByText("Draft").single()
@@ -333,9 +334,10 @@ class PipJourneyTest : SessionFixture(classic = false) {
                 it.reply("""{"tool":"annotate","circle":${ref("Ridgeline")}}""")
             }
             finish(true, "No taps")
+            // Continue moves focus to Pip. Keep the fixture window for the external change.
+            val source = device.awaitFixtureSource(service.tree)
             ready(R.string.agent_continue).click()
             if (changed) {
-                val source = checkNotNull(service.tree.selectionSource())
                 val root = checkNotNull(service.windows.single { it.id == source.windowId }.root)
                 assertTrue(root.findAccessibilityNodeInfosByText("Overview").single()
                     .performAction(AccessibilityNodeInfo.ACTION_CLICK))

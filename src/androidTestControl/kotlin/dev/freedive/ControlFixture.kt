@@ -132,7 +132,12 @@ internal fun ControlService.awaitKeyboard(showing: Boolean) {
 internal fun UiDevice.withTypedEditor(service: ControlService, run: (UiObject2) -> Unit) {
     assumeTrue(executeShellCommand("pm path dev.freedive").startsWith("package:"))
     openTypedApp()
-    val field = By.res("dev.freedive", "command")
+    // Android 12 drops taps while the task snapshot still covers the focused app.
+    check(waitUntil(5_000) {
+        service.tree.launchWindow().destination?.packageName == "dev.freedive" &&
+            "SnapshotStartingWindow" !in executeShellCommand("dumpsys input")
+    }) { "The typed app is still covered or unfocused" }
+    val field = By.res("dev.freedive", "command").enabled(true)
     val editor = checkNotNull(wait(Until.findObject(field), 5_000))
     editor.click()
     try {

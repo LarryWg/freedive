@@ -859,8 +859,11 @@ internal class AgentRun(
             return fail(lastIssue)
         }
         val early = prepared
-        val status = if (turn.frame != null) R.string.agent_seeing else R.string.agent_thinking
-        strip.update(PipMood.THINKING, heading, text(status), pauseButton, clicked = ::pause)
+        if (turn.frame != null) {
+            strip.update(PipMood.WORKING, heading, text(R.string.agent_seeing), pauseButton, clicked = ::pause)
+        } else {
+            strip.update(PipMood.THINKING, heading, text(R.string.agent_thinking), pauseButton, clicked = ::pause)
+        }
         val request = model.newRequest()
         val connection = channel
         client = request

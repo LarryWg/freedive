@@ -643,7 +643,8 @@ internal class PipRun(
     }
 
     private suspend fun propose(turn: AgentTurn, current: SelectionSource, observer: PipObserver): PipProposal = coroutineScope {
-        status(PipMood.THINKING, text(if (turn.frame != null) R.string.agent_seeing else R.string.agent_thinking))
+        if (turn.frame != null) status(PipMood.WORKING, text(R.string.agent_seeing))
+        else status(PipMood.THINKING, text(R.string.agent_thinking))
         val client = model.newRequest()
         request = client
         val connection = channel
