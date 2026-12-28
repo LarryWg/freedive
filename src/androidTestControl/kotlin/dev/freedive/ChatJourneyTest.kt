@@ -225,8 +225,9 @@ class ChatJourneyTest : SessionFixture(classic = false) {
             turn("Can you open the calendar?", """{"open":"Calendar"}""")
             shows(By.text(context.getString(R.string.chat_hint_action)))
             assertFalse(lastRequest.has("conversation"))
-            assertFalse(ChatTasks.active)
+            main { assertFalse(ChatTasks.active) }
             visible("chat_new").click()
+            shows(By.text(context.getString(R.string.chat_welcome)))
             visible("chat_menu").click()
             shows(By.textStartsWith("What makes the sea"))
             capture("drawer")
@@ -240,11 +241,17 @@ class ChatJourneyTest : SessionFixture(classic = false) {
             turn(temporary, """{"answer":"Sea stars use hundreds of tube feet to move."}""")
             shows(By.textStartsWith("Sea stars use"))
             assertFalse(lastRequest.has("conversation"))
-            assertTrue(ChatTasks.privateMode)
-            assertFalse(ChatTasks.history.any { it.messages.any { row -> row.question == temporary } })
+            main {
+                assertTrue(ChatTasks.privateMode)
+                assertFalse(ChatTasks.history.any { it.messages.any { row -> row.question == temporary } })
+            }
             visible("chat_new").click()
-            assertFalse(ChatTasks.privateMode)
-            assertTrue(ChatTasks.messages.isEmpty())
+            shows(By.text(context.getString(R.string.chat_welcome)))
+            assertFalse(device.hasObject(view("chat_private")))
+            main {
+                assertFalse(ChatTasks.privateMode)
+                assertTrue(ChatTasks.messages.isEmpty())
+            }
         } finally {
             main {
                 ChatTasks.history.firstOrNull { it.title == question }?.let { ChatTasks.delete(it.id) }
