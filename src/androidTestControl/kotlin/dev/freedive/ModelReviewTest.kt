@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.app.SearchManager
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.widget.EditText
@@ -27,18 +28,29 @@ import java.net.Socket
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
+private fun UiDevice.visibleNavigationBar() = executeShellCommand("dumpsys window visible")
+    .lineSequence().firstOrNull { it.endsWith(" NavigationBar0}:") }?.substringAfter("Window{")
+
 internal fun UiDevice.withPreviewSetting(key: String, value: String, test: () -> Unit) {
     assumeTrue(executeShellCommand("getprop ro.boot.qemu").trim() == "1")
     val previous = executeShellCommand("settings get $key").trim()
+    val fontScale = if (key == "system font_scale") previous.toFloatOrNull() ?: 1f else null
+    var oldBar: String? = null
     try {
         executeShellCommand("settings put $key $value")
         test()
+        if (Build.VERSION.SDK_INT == 31 && fontScale != null && fontScale != value.toFloat()) {
+            oldBar = visibleNavigationBar()
+        }
     } finally {
         executeShellCommand(if (previous == "null") "settings delete $key" else "settings put $key $previous")
-        if (key == "system font_scale") {
-            // Let System UI finish rebuilding the navigation bar before accessibility reconnects.
+        if (fontScale != null) {
             val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
-            check(waitUntil(5_000) { resources.configuration.fontScale == (previous.toFloatOrNull() ?: 1f) })
+            check(waitUntil(5_000) { resources.configuration.fontScale == fontScale })
+            // Android 12 can crash if accessibility reconnects while the navigation bar is detached.
+            if (oldBar != null) check(waitUntil(5_000) {
+                visibleNavigationBar()?.let { it != oldBar } == true
+            }) { "The navigation bar did not return after restoring text size" }
             waitForIdle(5_000)
         }
     }

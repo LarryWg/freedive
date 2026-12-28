@@ -1615,6 +1615,8 @@ class PipJourneyTest : SessionFixture(classic = false) {
             assertFalse(lastRequest.toString().contains("Archipelago"))
             assertFalse(lastRequest.toString().contains("Sunlit ochre"))
             assertEquals(previous.goal, lastRequest.getJSONObject("previous").getString("goal"))
+            // The title alone must be insufficient even after the result row is on screen.
+            shows(By.text("cedar grove").pkg(inst.context.packageName))
             it.reply("""{"tool":"finish","done":"Results found","proof":[${ref("Search results for cedar")}]}""")
         }
         request(goal, false).use {

@@ -2343,6 +2343,8 @@ class AgentSessionTest : SessionFixture(classic = true) {
 
     private fun checkCaptions(initial: Boolean, desired: Boolean, revert: Boolean = false, quick: Boolean = false) {
         val origin = openFixture("--ez captions $initial --ez revert $revert", "Captions")
+        val page = service.tree.settledFixture(origin)
+        assertEquals(initial, page.targets.single { it.label == "Captions" }.checked)
         main { context.quickNavigation = quick }
         val goal = if (desired) "Enable Captions" else "Disable Captions"
         fun assertFixture(checked: Boolean, receipt: String) {
