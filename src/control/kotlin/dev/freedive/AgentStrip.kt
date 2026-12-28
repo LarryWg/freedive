@@ -274,11 +274,11 @@ internal class AgentStrip(
     fun reveal(target: ControlTarget? = null, destination: ControlTarget? = null) =
         reveal(listOfNotNull(target, destination))
 
-    fun reveal(controls: List<ControlTarget>) {
+    fun reveal(controls: List<ControlTarget>, afterKeyboard: Boolean = false) {
         if (service.background != null) return
         targets = controls
             .map { Rect(it.left, it.top, it.right, it.bottom) }.sortedBy { it.top }
-        place()
+        place(afterKeyboard)
     }
 
     fun reveal(bounds: Rect) {
@@ -288,7 +288,7 @@ internal class AgentStrip(
     }
 
     // A drag needs both ends visible. Keep Stop in place whenever the strip still fits.
-    private fun place() {
+    private fun place(afterKeyboard: Boolean = false) {
         if (!root.isAttachedToWindow) return
         val height = root.height
         val above = if (withInput) bar.height() + gap else 0
@@ -299,6 +299,9 @@ internal class AgentStrip(
         if (targets.isNotEmpty() && available(params.y, margin)) return syncPosition()
         fun room(space: Int): Int? {
             if (available(anchor, space)) return anchor
+            // Use the space the keyboard just vacated, clear of the draft and its buttons.
+            val lower = bottom - height - space
+            if (afterKeyboard && available(lower, space)) return lower
             for (target in targets) {
                 val top = target.bottom + space + above
                 if (available(top, space)) return top

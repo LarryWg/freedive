@@ -1,5 +1,6 @@
 package dev.freedive
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -168,6 +169,12 @@ class AgentSessionTest : SessionFixture(classic = true) {
         assertTrue(device.wait(Until.hasObject(hidden), 5_000))
         assertFalse(service.keyboardVisible())
         assertEquals("cat", editor.text)
+        assertTrue("Pip covered the draft", waitUntil(3_000) {
+            val draft = editor.visibleBounds
+            listOf("agent_panel", "pip_redirect_input", "control_handle").none {
+                Rect.intersects(visible(it).visibleBounds, draft)
+            }
+        })
         assertNoRequest()
     }
 

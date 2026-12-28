@@ -209,8 +209,9 @@ class ControlService : AccessibilityService() {
                 return area.contains(candidate) && candidate.bottom <= limit &&
                     occupied.none { Rect.intersects(it, candidate) }
             }
-            val adjacent = occupied.flatMap { listOf(it.top - size - margin, it.bottom + margin) }
-                .filter { fits(x, it) }.minByOrNull { kotlin.math.abs(it - y) }
+            val adjacent = composerBounds?.top?.takeIf { fits(x, it) }
+                ?: occupied.flatMap { listOf(it.top - size - margin, it.bottom + margin) }
+                    .filter { fits(x, it) }.minByOrNull { kotlin.math.abs(it - y) }
             if (adjacent != null) y = adjacent
             else for ((px, py) in listOf(right to top, left to top, right to bottom, left to bottom)) {
                 if (!fits(px, py)) continue

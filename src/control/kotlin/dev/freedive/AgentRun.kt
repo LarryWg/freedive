@@ -2180,6 +2180,9 @@ internal class AgentRun(
                         val matched = journal.progress.navigated(key, keyboardOnly, reached)
                         if ((keyboardOnly || destination != null) && !matched) return fail(R.string.agent_unverified)
                         if (matched && !action.follow && journal.progress.allObserved) {
+                            if (keyboardOnly && baseline != null) {
+                                strip.reveal(baseline.targets.filter { it.editorFocused }, afterKeyboard = true)
+                            }
                             val status = when {
                                 home -> R.string.agent_at_home
                                 keyboardOnly -> R.string.agent_keyboard_hidden
@@ -2211,7 +2214,8 @@ internal class AgentRun(
                         }
                     }
                     if (home || changed) return@settled arrived()
-                    if (hide) return@settled later(80) { check(now) }
+                    // A closing keyboard can reveal rows before its window disappears.
+                    if (ime) return@settled later(80) { check(now) }
                     // Back can replace an app fragment without replacing its Android window.
                     read({ tree.agentSnapshot(now, ::valid) }) verified@{ after ->
                         if (!valid() || !strip.visible) return@verified fail(R.string.agent_focus)
