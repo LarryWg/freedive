@@ -765,27 +765,43 @@ class LiveConversationTest {
         fun ask(id: String, goal: String, reply: String): JSONObject {
             proposal = reply
             time += 500
-            speak(goal, time)
-            delegate(id, time + 200)
-            return checkNotNull(requests.poll(8, SECONDS)) { "No planner turn for $id. Reply ${sent.peek()?.optString("content")}" }
+            // Deliver the two events for one utterance in the same main loop turn.
+            inst.runOnMainSync {
+                call.event(JSONObject(speech(goal, time)))
+                call.event(JSONObject(delegation(id, time + 200)))
+            }
+            val request = checkNotNull(requests.poll(8, SECONDS)) { "No planner turn for $id. Reply ${sent.peek()?.optString("content")}" }
+            assertEquals(goal, request.getString("goal"))
+            return request
         }
-        fun finish(id: String): String {
+        // A redraw can repeat the read, but must not change the goal, app or history.
+        fun verifyRepeatedReads(original: JSONObject) {
+            while (true) {
+                val retry = requests.poll() ?: return
+                for (key in listOf("goal", "app", "previous", "earlier")) {
+                    assertEquals(key, original.opt(key)?.toString(), retry.opt(key)?.toString())
+                }
+                assertTrue(retry.getString("lastResult").startsWith("The screen changed"))
+            }
+        }
+        fun finish(id: String, read: JSONObject? = null): String {
             val result = checkNotNull(sent.poll(10, SECONDS)) { "No response for $id" }
             assertEquals(id, result.getString("delegation_id"))
+            if (read != null) verifyRepeatedReads(read)
             return result.getString("content")
         }
         val intro = ask("intro", "What can I fold?", """{"answer":"A paper airplane."}""")
         assertFalse(intro.has("previous"))
-        assertEquals("A paper airplane.", finish("intro"))
+        assertEquals("A paper airplane.", finish("intro", intro))
         val question = ask("clarify", "Which one here?", """{"answer":"Do you mean the first item?"}""")
         assertEquals("A paper airplane.", question.getJSONObject("previous").getString("answer"))
-        assertEquals("Do you mean the first item?", finish("clarify"))
+        assertEquals("Do you mean the first item?", finish("clarify", question))
         val point = ask("point", "Point to the first item here", """{"point":1}""")
         assertEquals("A paper airplane.", point.getJSONArray("earlier").getJSONObject(0).getString("answer"))
         assertEquals("Do you mean the first item?", point.getJSONObject("previous").getString("answer"))
         assertEquals("blocked", point.getJSONObject("previous").getString("status"))
         val label = point.getJSONArray("screen").getJSONArray(0).getString(1)
-        assertEquals(context.getString(R.string.agent_point, label), finish("point"))
+        assertEquals(context.getString(R.string.agent_point, label), finish("point", point))
 
         val launch = """{"open":"Clock","only":true}"""
         inst.runOnMainSync { context.quickNavigation = false }
@@ -804,7 +820,7 @@ class LiveConversationTest {
         }
         val explanation = ask("why", "Can you explain why that happened?", """{"answer":"The request was interrupted."}""")
         assertEquals(context.getString(R.string.call_interrupted), finish("open"))
-        assertEquals("The request was interrupted.", finish("why"))
+        assertEquals("The request was interrupted.", finish("why", explanation))
         inst.runOnMainSync { assertSame(input, composer()) }
         assertFalse(device.hasObject(approve))
         assertEquals("dev.freedive", device.currentPackageName)
@@ -828,26 +844,19 @@ class LiveConversationTest {
         fresh.click()
         val receipt = finish("resume")
         assertTrue("Expected a verified Clock launch, got $receipt", receipt.contains("Clock"))
+        // Let Clock and the launch caption draw before starting the next utterance.
+        device.waitForIdle(1200)
         assertTrue(device.currentPackageName in setOf("com.android.deskclock", "com.google.android.deskclock"))
         requests.poll()?.let { checked ->
             assertEquals("Continue what you were doing", checked.getString("goal"))
             assertNotEquals(intro.getString("app"), checked.getString("app"))
             assertFalse(checked.has("previous"))
+            verifyRepeatedReads(checked)
         }
-        val questionAboutClock = "What app did we open?"
-        val current = ask("where", questionAboutClock, """{"answer":"Clock."}""")
-        assertEquals("Clock.", finish("where"))
-        assertEquals(questionAboutClock, current.getString("goal"))
+        val current = ask("where", "What app did we open?", """{"answer":"Clock."}""")
+        assertEquals("Clock.", finish("where", current))
         assertFalse(current.has("earlier"))
         assertNotEquals(intro.getString("app"), current.getString("app"))
-        // Clock can redraw before the answer. Only the same question may be rechecked.
-        while (true) {
-            val retry = requests.poll() ?: break
-            assertEquals(questionAboutClock, retry.getString("goal"))
-            assertEquals(current.getString("app"), retry.getString("app"))
-            assertTrue(retry.getString("lastResult").isNotBlank())
-            assertFalse(retry.has("earlier"))
-        }
         speak("Stop sharing", time + 500)
         assertEquals(R.string.call_ended, ended)
         speak("Open Contacts", time + 1000)
