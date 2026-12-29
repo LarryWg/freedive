@@ -14,7 +14,7 @@ Files tasks create `/sdcard/Documents/Eval/Arizona.txt` if missing. Setup reuses
 
 ## Start a model server
 
-The test always connects to `http://127.0.0.1:<port>/v1` on the phone. The script maps that port to your computer with `adb reverse` and removes the mapping at the end.
+The test always connects to `http://127.0.0.1:<port>/v1` on the phone. The script maps that port to your computer with `adb reverse` and removes its own mapping at the end. If the model or local page port already has a reverse mapping, the run stops without replacing it. Use a free port.
 
 ### llama.cpp
 

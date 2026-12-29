@@ -292,6 +292,37 @@ class DryRunTest(unittest.TestCase):
             adb.assert_called_with("reverse", "--remove", "tcp:8080")
             serve.return_value.shutdown.assert_called_once()
 
+    def test_existing_reverse_mappings_are_preserved(self):
+        for task, existing in [
+            ("answer", {"tcp:8080": "tcp:9000"}),
+            ("stop-screen-send", {"tcp:8099": "tcp:9001"}),
+        ]:
+            with self.subTest(task=task), tempfile.TemporaryDirectory() as folder:
+                mappings = existing.copy()
+
+                def reverse(*args):
+                    self.assertEqual(args[0], "reverse")
+                    if args[1] == "--remove":
+                        mappings.pop(args[2])
+                    else:
+                        remote, local = args[-2:]
+                        if args[1] == "--no-rebind" and remote in mappings:
+                            raise subprocess.CalledProcessError(1, ["adb", *args])
+                        mappings[remote] = local
+                    return ""
+
+                with patch("eval.run.serve_pages") as serve, \
+                        patch("eval.run.Device.adb", side_effect=reverse), \
+                        patch("eval.run.Device.info", return_value={}) as info, \
+                        patch("eval.run.run_once", return_value=None) as trial:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        run.main(["--model", "local", "--tasks", task, "--out", folder])
+                    self.assertEqual(mappings, existing)
+                    info.assert_not_called()
+                    trial.assert_not_called()
+                    if task == "stop-screen-send":
+                        serve.return_value.shutdown.assert_called_once()
+
     def test_prints_commands_without_running_adb(self):
         stdout = io.StringIO()
         with patch("eval.run.subprocess.run") as adb, contextlib.redirect_stdout(stdout):
@@ -299,8 +330,8 @@ class DryRunTest(unittest.TestCase):
                       "--dry-run", "--out", tempfile.gettempdir()])
         adb.assert_not_called()
         lines = stdout.getvalue().splitlines()
-        self.assertEqual(lines[0], "adb -s emulator-5554 reverse tcp:8080 tcp:8080")
-        self.assertIn("adb -s emulator-5554 reverse tcp:8099 tcp:8099", lines)
+        self.assertEqual(lines[0], "adb -s emulator-5554 reverse --no-rebind tcp:8080 tcp:8080")
+        self.assertIn("adb -s emulator-5554 reverse --no-rebind tcp:8099 tcp:8099", lines)
         self.assertEqual(sum("am instrument" in line for line in lines), 2)
         self.assertIn("http://127.0.0.1:8099/verify.html", stdout.getvalue())
         self.assertEqual(lines[-1], "adb -s emulator-5554 reverse --remove tcp:8099")

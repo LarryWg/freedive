@@ -396,7 +396,7 @@ def main(argv=None):
     rows, file, info = [], None, None
     try:
         for port in ports:
-            device.adb("reverse", f"tcp:{port}", f"tcp:{port}")
+            device.adb("reverse", "--no-rebind", f"tcp:{port}", f"tcp:{port}")
             mapped.append(port)
         if not options.dry_run:
             info = device.info() | {"model": options.model}
