@@ -9,4 +9,14 @@
     <string name="phrase_inactive">不可用</string>
     <string name="phrase_remove">移除</string>
     <string name="phrase_forget">移除“%1$s”</string>
+    <string name="phrase_export">导出</string>
+    <string name="phrase_import">导入</string>
+    <string name="phrase_export_empty">还没有可导出的短语。</string>
+    <string name="phrase_exported">短语已导出。请妥善保管该文件。</string>
+    <string name="phrase_imported">短语已导入。</string>
+    <string name="phrase_imported_some">短语已导入，原有短语保持不变。</string>
+    <string name="phrase_imported_none">没有新短语，它们已经保存过了。</string>
+    <string name="phrase_import_bad">该文件不是 Freedive 短语文件，或其中没有有效短语。</string>
+    <string name="phrase_transfer_failed">无法读写该文件，请换一个位置重试。</string>
+    <string name="phrase_transfer_unavailable">此手机没有可用的文件选择器。</string>
 </resources>

@@ -42,4 +42,38 @@ internal class PersonalPhrases(context: Context) {
     fun forget(name: String) {
         saved.edit().remove(name).apply()
     }
+
+    // Only phrases that still resolve are exported. Inactive entries have no destination to restore.
+    fun export(): List<Pair<String, Destination>> =
+        entries.mapNotNull { (name, target) -> target?.let { name to it } }
+
+    // Existing phrases are never overwritten. A repeated phrase in the same file counts as a duplicate.
+    fun import(entries: List<PhraseEntry>): PhraseImport {
+        var added = 0
+        var duplicates = 0
+        var invalid = 0
+        val pending = LinkedHashMap<String, String>()
+        for (entry in entries) {
+            val key = phraseName(entry.phrase)
+            if (key == null) {
+                invalid++
+                continue
+            }
+            val target = Destination.entries.firstOrNull { it.name == entry.destination }
+            if (target == null) {
+                invalid++
+                continue
+            }
+            if (saved.contains(key) || pending.containsKey(key)) {
+                duplicates++
+                continue
+            }
+            pending[key] = target.name
+            added++
+        }
+        if (pending.isNotEmpty()) saved.edit().apply {
+            for ((key, target) in pending) putString(key, target)
+        }.apply()
+        return PhraseImport(added, duplicates, invalid)
+    }
 }
